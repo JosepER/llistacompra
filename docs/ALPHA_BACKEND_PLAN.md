@@ -10,14 +10,16 @@ This plan replaces, for now, the earlier
 on branch `production-agent`. It keeps what fits (Cloudflare Workers, the
 `server/` folder, local-first sync, reuse of the pure modules, rate limits)
 and changes three things: **no agent / MCP part yet**, a **NoSQL document
-database** instead of SQL, and **email + password accounts** for a small
-group instead of one household.
+database** instead of SQL, and **a personal access link per member**
+instead of passwords.
 
 ## 1. Goal
 
 An alpha for the owner, family and friends (roughly 5 to 30 people):
 
-1. **Accounts**: each person signs up and logs in with email and password.
+1. **Accounts without passwords**: the owner creates an account for each
+   person and sends them a **personal link**. Opening the link logs them
+   in. No email, no password (section 6).
 2. **Each person's own checklist**: everyone starts from the default
    products and shapes them into their own default list: hide what they
    never buy (a vegetarian hides meat, someone who never buys ice cream
@@ -41,7 +43,7 @@ refreshes every 30 seconds instead (section 7.4).
 |---|---|---|
 | Backend | **One Cloudflare Worker** (JavaScript ES modules + JSDoc, like the app) that serves both the app's static files and a JSON API under `api/v1/` | Free plan (about 100,000 Worker requests a day; static file requests are free and do not count) |
 | Database | **MongoDB Atlas, free M0 cluster**, in an EU region (e.g. Frankfurt or Paris) | Free: 0.5 GB storage, 100 operations a second, 500 connections |
-| Auth | Own email + password login in the Worker (section 6), sessions in MongoDB | Free |
+| Auth | A personal access link per member, checked by the Worker (section 6); sessions in MongoDB | Free |
 | Optional | A custom domain | About €10 a year; not needed for the alpha |
 
 Total: **€0 a month** for the alpha.
@@ -69,7 +71,7 @@ Total: **€0 a month** for the alpha.
 
 | Option | For | Against | Verdict |
 |---|---|---|---|
-| **Workers + MongoDB Atlas M0** | Own API (ready for MCP later), real document DB with a UI, free | Two accounts (Cloudflare, Atlas); password reset emails are ours to build; first request after a pause opens a new DB connection (about 0.3 s) | **Recommended** |
+| **Workers + MongoDB Atlas M0** | Own API (ready for MCP later), real document DB with a UI, free | Two accounts (Cloudflare, Atlas); first request after a pause opens a new DB connection (about 0.3 s) | **Recommended** |
 | Firebase Auth + Firestore | Email/password, password-reset and verification emails built in; generous free tier (1 GiB, 50,000 reads and 20,000 writes a day); fastest to build | No backend of our own: rules live in Firestore security rules; the app would need the Firebase SDK (a large runtime dependency) or hand-written REST calls; MCP later needs a separate server | Good fallback if building auth ourselves looks like too much |
 | Workers + Durable Objects storage | One provider, key-value storage, very fast | Unusual model, harder to browse and back up the data | Not for now |
 | Workers + Cloudflare KV | One provider, simple | Eventually consistent (a change can take up to a minute to show on another device); low free write limit | Rejected |
@@ -85,7 +87,7 @@ flowchart LR
   subgraph W ["Cloudflare Worker (alpha address)"]
     S["Static files<br/>index.html, css, js, i18n, data"]
     A["JSON API<br/>api/v1/*"]
-    AU["Auth: passwords,<br/>sessions, rate limits"]
+    AU["Auth: personal links,<br/>sessions, rate limits"]
   end
   DB[("MongoDB Atlas M0<br/>EU region")]
   GH["GitHub Pages<br/>(production, guest only)"]
@@ -99,7 +101,8 @@ flowchart LR
 
 - The app finds out whether it has a backend by calling `api/v1/me` with a
   relative path. On GitHub Pages that call fails, so the app runs in guest
-  mode exactly as today. On the alpha address it shows the login screen.
+  mode exactly as today. On the alpha address, without a session, it shows a
+  welcome screen (section 7.2).
 - Pure logic (`js/catalogue.js`, `js/shopping-list.js`, `js/i18n.js`) is
   imported by the Worker as well, so validation, name matching and list
   text are the same on both sides.
@@ -111,11 +114,11 @@ Ids: the app's own string ids for products and categories (`carrots`,
 are stored as dates (UTC).
 
 **Data belongs to a household, not to a user.** Every user is in exactly
-one household. At sign-up it is a household of one; linking accounts
+one household. When the account is created it is a household of one; linking accounts
 (section 4.5) puts two or more users in the same household. Products,
 hidden categories and the current list carry `householdId`, and **every
 query filters on the `householdId` of the logged-in user, read from the
-database, never from the request**. Personal things (password, languages,
+database, never from the request**. Personal things (access link, languages,
 folded categories) stay on the user.
 
 The default catalogue (`data/products.json`, schema version 2 with
@@ -129,13 +132,10 @@ variants, fixed translations) reach everyone.
 ```json
 {
   "_id": "ObjectId",
-  "email": "anna@example.com",
   "displayName": "Anna",
-  "password": {
-    "algo": "pbkdf2-sha256",
-    "iterations": 100000,
-    "salt": "base64",
-    "hash": "base64"
+  "accessKey": {
+    "hash": "sha256 of the key in the personal link",
+    "createdAt": "date"
   },
   "role": "member",
   "householdId": "ObjectId",
@@ -145,16 +145,19 @@ variants, fixed translations) reach everyone.
     "groupByCategory": true,
     "foldedCategories": ["household"]
   },
-  "failedLogins": 0,
-  "lockedUntil": null,
   "createdAt": "date",
-  "lastLoginAt": "date"
+  "lastSeenAt": "date"
 }
 ```
 
-- `email` is stored lower-case and has a unique index.
-- `role` is `member` or `admin` (the owner), for invites and password
-  resets.
+- No email and no password: the account is the person's name plus the
+  hash of the key in their personal link. `accessKey.hash` has a unique
+  index. The key itself is never stored, so a database leak does not give
+  working links.
+- `displayName` only needs to be clear to the owner ("Anna", "Marc
+  (cousin)"); it is shown to linked members.
+- `role` is `member` or `admin` (the owner), for creating accounts and
+  new links.
 - `prefs` replaces the `llistacompra.uiLanguage`, `listLanguage`,
   `settings` and `foldedCategories` keys in `localStorage`. They stay
   personal when accounts are linked: each person keeps their own languages.
@@ -171,7 +174,7 @@ variants, fixed translations) reach everyone.
 }
 ```
 
-- Created at sign-up with one member. At most 6 members.
+- Created with the account, with one member. At most 6 members.
 - `hiddenCategoryIds`: whole categories the household never buys from
   (e.g. "Meat and fish" for vegetarians). Their products do not show in the
   checklist; a single product of a hidden category can still be shown on
@@ -275,9 +278,9 @@ Worker.
 
 Linking moves a user into another user's household:
 
-1. Anna opens "Share my list" and gets a link code (valid 48 hours), which
-   she sends to Marc by WhatsApp.
-2. Marc opens the link while logged in. The app says what will happen:
+1. Anna opens "Share my list" and gets a sharing link (valid 48 hours, not
+   the same as her personal link), which she sends to Marc by WhatsApp.
+2. Marc opens the sharing link on a device where he is logged in. The app says what will happen:
    "You will share Anna's checklist and current list. Your own products
    will be added to it." Marc confirms.
 3. Marc's user products are copied into Anna's household (same id: skipped),
@@ -293,8 +296,7 @@ household's products and hidden categories in a new household of their own,
 and an empty current list. The others keep everything. A household whose
 last member leaves is deleted.
 
-Link codes use the same collection as invites (section 4.7, `kind:
-"link"`, with `householdId`).
+Link codes live in their own small collection (section 4.7).
 
 ### 4.6 `sessions`
 
@@ -312,16 +314,15 @@ A TTL index on `expiresAt` makes MongoDB delete expired sessions by itself.
 Only the hash of the token is stored, so a database leak does not give
 working sessions.
 
-### 4.7 `invites`, `resets` and links
+### 4.7 `linkCodes` (for linking accounts)
 
 ```json
-{ "_id": "sha256 of the code", "kind": "invite", "email": "optional",
+{ "_id": "sha256 of the code", "householdId": "ObjectId",
   "createdBy": "ObjectId", "expiresAt": "date", "usedAt": null }
 ```
 
-Same collection for invite codes, password-reset codes (`kind: "reset"`,
-with `userId`) and link codes (`kind: "link"`, with `householdId`). TTL
-index on `expiresAt`.
+TTL index on `expiresAt`. (No invite or password-reset collections: the
+personal link replaces both.)
 
 ### 4.8 Size check
 
@@ -339,15 +340,13 @@ status; the app translates `error` codes through the i18n files.
 
 | Method and path | Body | Does |
 |---|---|---|
-| `POST auth/register` | `{ inviteCode, email, password, displayName }` | Creates the account (invite only), logs in |
-| `POST auth/login` | `{ email, password }` | Sets the session cookie |
-| `POST auth/logout` | | Deletes the session |
-| `POST auth/reset` | `{ resetCode, newPassword }` | Sets a new password from a reset link, logs out other sessions |
-| `GET me` | | `{ email, displayName, role, prefs }` |
-| `PATCH me` | `{ displayName?, prefs? }` | Saves languages, grouping, folded categories |
-| `POST me/password` | `{ currentPassword, newPassword }` | Changes the password, logs out other sessions |
+| `POST auth/key` | `{ key }` | Checks the key from a personal link and sets the session cookie |
+| `POST auth/logout` | | Deletes this device's session |
+| `GET me` | | `{ displayName, role, prefs, devices }` (`devices`: sessions with "iPhone, last used today") |
+| `PATCH me` | `{ prefs? }` | Saves languages, grouping, folded categories |
+| `DELETE me/sessions/:id` | | Logs out another device |
 | `GET me/export` | | Everything of this person as JSON (catalogue file + lists + prefs) |
-| `DELETE me` | `{ password }` | Deletes the account; also deletes its household's data unless other linked members remain |
+| `DELETE me` | `{ confirm: true }` | Deletes the account; also deletes its household's data unless other linked members remain |
 
 ### 5.2 Catalogue and products
 
@@ -390,50 +389,71 @@ few seconds, and changes to different products never clash.
 
 | Method and path | Does |
 |---|---|
-| `POST admin/invites` | Creates an invite code valid for 7 days; returns a link `…/?invite=<code>` to send on WhatsApp |
-| `GET admin/users` | Lists accounts (email, name, created, last login) |
-| `POST admin/users/:id/reset` | Creates a reset link valid for 24 hours, for when someone forgets their password |
+| `POST admin/users` | `{ displayName }`: creates the account and its household; returns the personal link `…/#key=<key>` to send on WhatsApp |
+| `GET admin/users` | Lists accounts (name, household, created, last seen, number of devices) |
+| `POST admin/users/:id/new-link` | Makes a new personal link; the old link stops working and every device of that person is logged out |
+| `DELETE admin/users/:id` | Deletes an account (as `DELETE me`) |
 
 ### 5.6 Other
 
 `GET health` returns `{ ok: true }` and checks the database connection
 (used for monitoring and by the app to detect the backend).
 
-## 6. Authentication
+## 6. Authentication: personal links
 
-Simple, but done properly, because real email addresses and passwords are
-involved.
+For the alpha there is no email and no password. Each member has a
+**personal link** that works like a house key: whoever opens it is logged
+in as that person. This keeps the alpha simple to build and to use, and
+collects no email addresses. Email + password can be added later on top of
+the same accounts (section 9).
 
-- **Sign-up by invite only.** The owner creates an invite link and sends it
-  by WhatsApp. No open sign-up page, so strangers who find the address
-  cannot create accounts. The first admin account is created with a small
-  script (`npm run create-admin` in `server/`).
-- **Passwords**: at least 10 characters, checked against a short list of
-  very common passwords. Stored as PBKDF2-SHA256 through Web Crypto with a
-  random 16-byte salt per user and a server-side secret ("pepper") from the
-  Worker's secret store. Workers currently refuse more than 100,000 PBKDF2
-  iterations, which is below today's recommendation for PBKDF2 alone; the
-  pepper makes a stolen database useless without the Worker's secret. The
-  `algo` and `iterations` fields allow a stronger scheme later (re-hashed
-  at the next login).
-- **Sessions**: a random 32-byte token in a cookie with `HttpOnly; Secure;
-  SameSite=Lax; Path=/`, valid 60 days and renewed on use. The database
-  only keeps its SHA-256 hash.
+### 6.1 How it works
+
+1. The owner creates the account on the admin page ("Anna") and gets a link
+   such as `https://llistacompra-alpha.<account>.workers.dev/#key=Xb3…`.
+   The key is 32 random bytes (43 characters), so it cannot be guessed.
+2. The owner sends the link to Anna by WhatsApp.
+3. Anna opens it. The app reads the key from the part after `#` (which
+   browsers never send to servers or put in logs), posts it to
+   `auth/key`, and removes it from the address bar right away, so it does
+   not stay in the history or get copied by accident.
+4. The Worker finds the user by the key's SHA-256 hash and sets a session
+   cookie: a different random 32-byte token, `HttpOnly; Secure;
+   SameSite=Lax; Path=/`, valid one year and renewed on use. The database
+   keeps only its hash.
+5. From then on that browser stays logged in. Anna does not need the link
+   again on that device.
+
+The link keeps working, so Anna can open it on her laptop too. Each opening
+creates a separate session, listed under "My devices" in the account menu,
+where she can log out a device.
+
+### 6.2 Changing phone, losing the link, a stolen phone
+
+| Situation | What to do |
+|---|---|
+| New phone, or a second device | Open the same personal link on it (it is still in the WhatsApp chat). The account, checklist and list are all there |
+| Cleared the browser data, or "Add to Home Screen" app not logged in | Same: open the link again, or paste it into the welcome screen's "Paste your personal link" field (the iPhone home-screen app keeps its own cookies, so it may need this once) |
+| Link lost (WhatsApp chat deleted) | Ask the owner. The owner taps "New link" for that person and sends it. Nothing is lost: the data belongs to the account, not to the link |
+| Phone lost or stolen, or the link was forwarded to someone else | The owner taps "New link". The old link stops working and **every** device of that person is logged out; the person opens the new link on their devices |
+| The owner loses their own link | The `npm run new-admin-link` script in `server/` makes a new one (needs the database secret, so only the owner can run it) |
+
+### 6.3 Protections
+
+- **Only the owner creates accounts**: there is no sign-up page. The first
+  admin account and its link are made with `npm run create-admin`.
+- **Guessing limits**: keys cannot be guessed, but `auth/key` is still
+  limited (for example 10 attempts a minute per IP, with Cloudflare's
+  rate-limiting binding) so nobody can flood it.
 - **CSRF**: `SameSite=Lax` plus a check that every non-GET request has
   `Content-Type: application/json` and an `Origin` header equal to the
   alpha address.
-- **Guessing limits**: Cloudflare's rate-limiting binding (for example 10
-  login attempts a minute per IP), plus a per-account counter: after 10
-  wrong passwords the account is locked for 15 minutes. Login errors never
-  say whether the email exists.
-- **Forgotten password**: for the alpha the owner creates a reset link
-  (`admin/users/:id/reset`) and sends it by WhatsApp. Sending emails
-  ourselves (a transactional email service with a free tier) can come after
-  the alpha.
-- **No email verification** in the alpha: invites already limit who can
-  join.
-- Secrets (pepper, MongoDB connection string) live in Wrangler secrets, never
-  in the repository, which is public.
+- **The weak point is the WhatsApp message**: anyone who can read it can log
+  in as that person. That is acceptable for a shopping list among family
+  and friends, and "New link" fixes it in one tap. The welcome screen says
+  "Do not forward your personal link".
+- Secrets (MongoDB connection string) live in Wrangler secrets, never in
+  the repository, which is public.
 
 ## 7. Changes to the web app
 
@@ -456,11 +476,12 @@ relative URLs.
 
 ### 7.2 New screens and controls
 
-- **Login / sign-up screen**: email, password, (name and invite code when
-  arriving from an invite link), "Continue without account" (guest).
-- **Account menu**: name, change password, export my data, delete my
-  account, log out.
-- **"Choose your products" after sign-up** (and later from the account
+- **Welcome screen** (no session yet): "Open your personal link to start",
+  a "Paste your personal link" field, and "Continue without account"
+  (guest).
+- **Account menu**: name, my devices (log out one), export my data, delete
+  my account, log out.
+- **"Choose your products" on first use** (and later from the account
   menu): one switch per category ("I buy meat and fish"), then the
   products of the categories kept on, with every product ticked; untick
   what you never buy. Skippable: everything stays on.
@@ -472,13 +493,13 @@ relative URLs.
 - **Who ticked it**: in a shared list, a small initial next to items ticked
   by someone else on another device ("A" for Anna). Only when the household
   has more than one member.
-- **Admin page** (owner only): create invite link, list users, create reset
-  link.
+- **Admin page** (owner only): add a person (gives their personal link,
+  with a "Share on WhatsApp" button), list people, "New link", delete.
 
-### 7.3 First login on a device that already has data
+### 7.3 First time on a device that already has data
 
-If `localStorage` holds a catalogue or ticked items when someone logs in
-for the first time, the app offers: "Bring the products and list from this
+If `localStorage` holds a catalogue or ticked items when someone opens
+their personal link for the first time, the app offers: "Bring the products and list from this
 device into your account?". Yes sends them to `catalogue/import` (merge)
 and to the current list. User products (`user-…` ids) become user
 products; default products missing from the saved catalogue become hidden.
@@ -505,10 +526,10 @@ llistacompra/
 │   ├── src/
 │   │   ├── index.js        # routing: static files, api/v1/*
 │   │   ├── routes/         # auth, me, catalogue, products, lists, admin
-│   │   ├── auth/           # password hashing, sessions, rate limits
+│   │   ├── auth/           # personal keys, sessions, rate limits
 │   │   ├── db/             # one module per collection; indexes setup
 │   │   └── validate.js     # request validation (reuses js/catalogue.js)
-│   ├── scripts/            # create-admin, setup-indexes
+│   ├── scripts/            # create-admin, new-admin-link, setup-indexes
 │   ├── test/
 │   ├── wrangler.jsonc      # Worker config (no secrets)
 │   └── package.json        # mongodb (runtime), wrangler (dev)
@@ -543,7 +564,7 @@ Each phase ends with something that works and can be tried.
 |---|---|---|
 | 0. Decisions and accounts | Last open question in section 11; Cloudflare and Atlas accounts (EU region); secrets set | The accounts exist and the secrets are set |
 | 1. Skeleton | Worker serving the app at the alpha address; `health`; MongoDB connection; indexes script; test setup; deploy Action | The alpha address shows today's app, and `health` says the database is reachable |
-| 2. Accounts | Invites, register, login, logout, sessions, rate limits, change password, admin reset link, login screen, guest option | The owner and one invited person can log in on a phone; wrong passwords are limited |
+| 2. Accounts | Personal links, `auth/key`, sessions, my devices, admin page (add person, new link), welcome screen, guest option, rate limits | The owner and one other person are logged in on their phones from their links; "New link" logs the old devices out |
 | 3. Own checklist | Households, `GET catalogue` merge, "Choose your products", hide / show products and categories, add / edit products, variants, restore defaults, import from this device, prefs saved | A vegetarian test account sees no meat, on phone and laptop |
 | 4. Lists | Current list synced per item, offline queue, refresh every 30 seconds | Ticking on the phone shows on the laptop within 30 seconds |
 | 5. Linked accounts | Link codes, join, leave, who-ticked initials | Two linked phones: one ticks at home, the other sees it in the shop |
@@ -553,16 +574,19 @@ Rough size: phases 1 and 2 are the largest (about half the work); 3 and 4
 reuse most of today's logic; 5 is small because the data already belongs to
 households from phase 3.
 
-After the alpha, in no fixed order: live updates, history of sent lists, password-reset emails, custom domain, then the MCP / Claude part from
+After the alpha, in no fixed order: email + password login (if the group
+grows beyond people the owner knows), live updates, history of sent lists,
+custom domain, then the MCP / Claude part from
 the earlier plan, added to the same Worker.
 
 ## 10. Privacy
 
-- Data kept: email, display name, password hash, products, lists, settings.
-  Nothing else; no analytics, no tracking.
+- Data kept: a display name, the hash of the personal key, products,
+  lists, settings, and for each device a short description ("iPhone").
+  No email, no password, no analytics, no tracking.
 - Atlas cluster in the EU. Cloudflare serves from its global network.
 - Anyone can export their data and delete their account from the app.
-- A short privacy note (a few lines, in three languages) on the login
+- A short privacy note (a few lines, in three languages) on the welcome
   screen says what is stored and who can see it (the owner, as admin, and
   the people a person links their account with).
 
@@ -575,8 +599,8 @@ Decided on 2026-12-06:
 | Default list | Each person's own set of products shown in the checklist (hide what you never buy) |
 | Sharing | Linked accounts share one checklist and one current list |
 | Stack | Cloudflare Worker + MongoDB Atlas M0 (EU) |
-| Sign-up | Invite links only |
-| Forgotten passwords | Reset link created by the admin and sent by the owner |
+| Accounts | No email or password in the alpha: the owner creates each account and sends a personal link (section 6) |
+| Recovery | The owner makes a new personal link; the old one and its devices stop working |
 | Guest mode | The public GitHub Pages app stays, without accounts |
 | Dependencies | `mongodb` and `wrangler`, in `server/` only |
 | Address | Free `…workers.dev` address for the alpha |
