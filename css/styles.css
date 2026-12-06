@@ -1,0 +1,703 @@
+/*
+ * Styles for llistacompra. Mobile first: the base rules target phones and
+ * the media query at the end adds a two-column layout on wide screens.
+ */
+
+/* Design tokens ----------------------------------------------------------- */
+
+:root {
+  color-scheme: light dark;
+
+  --color-bg: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-text: #1f2420;
+  --color-muted: #5f6861;
+  --color-border: #e2ded4;
+  --color-accent: #2e6b4a;
+  --color-accent-text: #ffffff;
+  --color-accent-soft: #e6f0e9;
+  --color-whatsapp: #1f8f4e;
+  --color-danger: #b3362c;
+  --color-focus: #2b6cb0;
+  --color-toast: #1f2420;
+  --color-toast-text: #ffffff;
+
+  --radius: 12px;
+  --radius-small: 8px;
+  --space: 16px;
+  --tap-size: 44px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161816;
+    --color-surface: #202320;
+    --color-text: #e9ece9;
+    --color-muted: #a2aba4;
+    --color-border: #343934;
+    --color-accent: #7cc49a;
+    --color-accent-text: #0f1a13;
+    --color-accent-soft: #24352a;
+    --color-whatsapp: #3fbf74;
+    --color-danger: #ff8a80;
+    --color-focus: #8ab4f8;
+    --color-toast: #e9ece9;
+    --color-toast-text: #161816;
+    --shadow: none;
+  }
+}
+
+/* Base -------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0 max(var(--space), env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom))
+    max(var(--space), env(safe-area-inset-left));
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* 16px minimum stops iOS Safari from zooming in on focused fields. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.hint {
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+}
+
+/* Header ------------------------------------------------------------------ */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: calc(var(--space) + env(safe-area-inset-top)) 0 var(--space);
+}
+
+.brand h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* Language switchers ------------------------------------------------------ */
+
+.language-switcher {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.language-button {
+  min-width: var(--tap-size);
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.language-button[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.language-switcher.compact .language-button {
+  min-width: 40px;
+  min-height: 32px;
+}
+
+/* Buttons ----------------------------------------------------------------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap-size);
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.button.primary {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.button.secondary {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.button.secondary[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.button.text {
+  min-height: 36px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--color-accent);
+}
+
+.button.text.danger {
+  color: var(--color-danger);
+}
+
+.button.text.inverse {
+  color: var(--color-toast-text);
+  text-decoration: underline;
+}
+
+.button.danger-fill {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+.button.whatsapp {
+  background: var(--color-whatsapp);
+  color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .button.whatsapp,
+  .button.danger-fill {
+    color: #0f1a13;
+  }
+}
+
+@media (hover: hover) {
+  .button.secondary:hover {
+    border-color: var(--color-muted);
+  }
+
+  .button.primary:hover,
+  .button.whatsapp:hover {
+    filter: brightness(1.08);
+  }
+}
+
+/* Layout ------------------------------------------------------------------ */
+
+.layout {
+  display: grid;
+  gap: calc(var(--space) * 1.5);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.output-panel {
+  display: grid;
+  gap: var(--space);
+  align-content: start;
+}
+
+/* Toolbar and search ------------------------------------------------------ */
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--color-bg);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+}
+
+/* Add-product form -------------------------------------------------------- */
+
+.add-form {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 var(--space);
+  padding: var(--space);
+  border: 1px dashed var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  min-height: var(--tap-size);
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-bg);
+  font-weight: 400;
+}
+
+.translations summary {
+  cursor: pointer;
+  color: var(--color-accent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  min-height: 32px;
+}
+
+.translations > div {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.form-error {
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+.form-error:empty {
+  display: none;
+}
+
+/* Checklist --------------------------------------------------------------- */
+
+.checklist {
+  display: grid;
+  gap: var(--space);
+}
+
+.category-name {
+  margin: 0 4px 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.product-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.product {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 12px;
+  border-top: 1px solid var(--color-border);
+  transition: background-color 150ms ease-out;
+}
+
+.product:first-child {
+  border-top: 0;
+}
+
+.product[data-ticked] {
+  background: var(--color-accent-soft);
+}
+
+.product-checkbox {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+/* The label fills the row so a tap anywhere on the name toggles it. */
+.product-name {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 8px 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow-wrap: anywhere;
+}
+
+.product[data-ticked] .product-name {
+  font-weight: 600;
+}
+
+/* In edit mode the row is name + delete button (no checkbox). */
+.product:has(.delete-button) {
+  grid-template-columns: 1fr auto;
+}
+
+.product:has(.delete-button) .product-name {
+  cursor: default;
+}
+
+.delete-button {
+  width: var(--tap-size);
+  height: var(--tap-size);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-danger);
+  font-size: 1.125rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* Quantity stepper and comment of a ticked product ------------------------ */
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.stepper-button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.stepper-button:disabled {
+  color: var(--color-border);
+  cursor: default;
+}
+
+.quantity-input {
+  width: 2.5em;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-weight: 700;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.quantity-input::-webkit-outer-spin-button,
+.quantity-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.comment-input {
+  grid-column: 2 / -1;
+  min-height: 40px;
+  margin-bottom: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+}
+
+/* Generated list ---------------------------------------------------------- */
+
+.output-card,
+.tools-card {
+  display: grid;
+  gap: 12px;
+  padding: var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  scroll-margin-top: var(--space);
+}
+
+.output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.count {
+  color: var(--color-accent);
+}
+
+.output-text {
+  width: 100%;
+  max-height: 60vh;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-bg);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.output-options {
+  display: grid;
+  gap: 8px;
+  font-size: 0.9375rem;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.checkbox-option {
+  justify-content: flex-start;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.checkbox-option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.output-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.output-actions .whatsapp {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  font-size: 1.0625rem;
+}
+
+/* Catalogue tools --------------------------------------------------------- */
+
+.tool-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Mobile jump bar --------------------------------------------------------- */
+
+.jump-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space) + env(safe-area-inset-bottom));
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 8px 0 20px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+  transform: translateX(-50%);
+}
+
+.jump-count {
+  min-width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-accent-text);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* Toast ------------------------------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 2 * var(--space));
+  min-height: 48px;
+  padding: 6px 8px 6px 16px;
+  border-radius: var(--radius-small);
+  background: var(--color-toast);
+  color: var(--color-toast-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 8px);
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+
+.toast.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+/* Dialogs ----------------------------------------------------------------- */
+
+.dialog {
+  width: min(420px, calc(100% - 2 * var(--space)));
+  padding: calc(var(--space) * 1.25);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: var(--space);
+}
+
+/* Start-up error ---------------------------------------------------------- */
+
+.load-error {
+  max-width: 600px;
+  margin: var(--space) auto;
+  padding: var(--space);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  color: var(--color-danger);
+}
+
+/* Reduced motion ---------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .product,
+  .toast {
+    transition: none;
+  }
+}
+
+/* Wide screens: checklist and list side by side --------------------------- */
+
+@media (min-width: 900px) {
+  body {
+    padding-bottom: var(--space);
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: start;
+  }
+
+  .output-panel {
+    position: sticky;
+    top: var(--space);
+  }
+
+  .jump-bar {
+    display: none !important;
+  }
+
+  .toast {
+    bottom: calc(var(--space) * 2);
+  }
+}

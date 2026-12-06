@@ -3,7 +3,7 @@
 Version 0.2 (draft), 2026-12-06
 
 Repository: <https://github.com/JosepER/llistacompra>, published with GitHub
-Pages at <https://josepER.github.io/llistacompra/>.
+Pages at <https://joseper.github.io/llistacompra/>.
 
 ## 1. Purpose
 
@@ -215,7 +215,7 @@ the ticked shopping list.
 
 - An **Edit products** toggle switches the checklist into edit mode. Edit mode
   avoids deleting products by accident while ticking.
-- In edit mode:
+- In edit mode (checkboxes are hidden; ticks are kept):
   - Each product shows a delete button (🗑). Deleting removes the product from
     the catalogue (and its tick, if any). An "Undo" message appears for a few
     seconds.
@@ -363,7 +363,6 @@ When the format or size matters, it goes in the product name in brackets
 | `butter` | dairy-eggs | Butter | Mantega | Mantequilla |
 | `eggs` | dairy-eggs | Eggs | Ous | Huevos |
 | `bread` | bakery | Bread | Pa | Pan |
-| `pan-no-pan` | bakery | Pan no pan | Pan no pan | Pan no pan |
 | `chicken` | meat-fish | Chicken | Pollastre | Pollo |
 | `salmon` | meat-fish | Salmon | Salmó | Salmón |
 | `tuna-tin` | meat-fish | Tuna (tin) | Tonyina (llauna) | Atún (lata) |
@@ -445,6 +444,10 @@ llistacompra/
 │   └── en.json
 ├── data/
 │   └── products.json    # default catalogue (format of section 7.1)
+├── tests/
+│   └── logic.test.js    # unit tests of the pure functions (`npm test`)
+├── package.json         # only to run the tests; no dependencies
+├── .nojekyll            # tells GitHub Pages to serve the files as they are
 ├── SPEC.md              # this document
 └── README.md
 ```
@@ -498,7 +501,7 @@ Design notes:
 11. Importing a malformed file shows an error and changes nothing.
 12. The app works with no network access to third-party servers (only its own
     files).
-13. The site works at `https://josepER.github.io/llistacompra/` (relative
+13. The site works at `https://joseper.github.io/llistacompra/` (relative
     paths load correctly under the `/llistacompra/` sub-path).
 
 ## 13. Possible later additions
@@ -514,12 +517,12 @@ Design notes:
 ## 14. Open questions
 
 Resolved in version 0.2: quantities and comments are in version 1; English
-is the default language; hosting on GitHub Pages; no offline mode.
+is the default language; hosting on GitHub Pages; no offline mode;
+"Pan no pan" is just bread (merged into "Bread").
 
 Still open:
 
 1. "Yogur de los dos": which two yoghurts? They could be two separate
    products (e.g. "Yoghurt (natural)" and "Yoghurt (Greek)") instead of one.
-2. "Pan no pan": a brand or product name? Kept untranslated for now.
-3. Coconut milk size: the spec uses 200 ml (a small brick); 200 cl would be
+2. Coconut milk size: the spec uses 200 ml (a small brick); 200 cl would be
    2 litres.

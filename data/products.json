@@ -32,7 +32,6 @@
     { "id": "butter", "categoryId": "dairy-eggs", "name": { "en": "Butter", "ca": "Mantega", "es": "Mantequilla" } },
     { "id": "eggs", "categoryId": "dairy-eggs", "name": { "en": "Eggs", "ca": "Ous", "es": "Huevos" } },
     { "id": "bread", "categoryId": "bakery", "name": { "en": "Bread", "ca": "Pa", "es": "Pan" } },
-    { "id": "pan-no-pan", "categoryId": "bakery", "name": { "en": "Pan no pan", "ca": "Pan no pan", "es": "Pan no pan" } },
     { "id": "chicken", "categoryId": "meat-fish", "name": { "en": "Chicken", "ca": "Pollastre", "es": "Pollo" } },
     { "id": "salmon", "categoryId": "meat-fish", "name": { "en": "Salmon", "ca": "Salmó", "es": "Salmón" } },
     { "id": "tuna-tin", "categoryId": "meat-fish", "name": { "en": "Tuna (tin)", "ca": "Tonyina (llauna)", "es": "Atún (lata)" } },

@@ -1,0 +1,146 @@
+/**
+ * Saving and loading the app state in the browser's localStorage, and
+ * loading the default catalogue shipped with the app (SPEC.md, 7.2).
+ *
+ * Everything read back is validated, so a corrupted or hand-edited entry
+ * falls back to defaults instead of breaking the app.
+ * @module state
+ */
+
+import { validateCatalogue } from "./catalogue.js";
+import { isSupportedLanguage } from "./i18n.js";
+import { sanitizeTicked } from "./shopping-list.js";
+
+// Types ----------------------------------------------------------------------
+
+/** @typedef {import("./i18n.js").Language} Language */
+/** @typedef {import("./catalogue.js").Catalogue} Catalogue */
+/** @typedef {import("./shopping-list.js").TickedItems} TickedItems */
+
+/**
+ * User settings.
+ * @typedef {object} Settings
+ * @property {boolean} groupByCategory - Category headings in the list text.
+ */
+
+/**
+ * The part of the app state that is kept between visits.
+ * @typedef {object} PersistedState
+ * @property {Catalogue} catalogue - Product catalogue.
+ * @property {TickedItems} ticked - Ticked products.
+ * @property {Language} uiLanguage - Interface language.
+ * @property {Language | null} listLanguage - Language of the list text;
+ *   null means "same as the interface".
+ * @property {Settings} settings - User settings.
+ */
+
+/**
+ * What was found in localStorage; null where nothing valid was stored.
+ * @typedef {object} StoredState
+ * @property {Catalogue | null} catalogue - Stored catalogue.
+ * @property {TickedItems} ticked - Stored ticks ({} when none).
+ * @property {Language | null} uiLanguage - Stored interface language.
+ * @property {Language | null} listLanguage - Stored list language.
+ * @property {Settings} settings - Stored settings (defaults when none).
+ */
+
+// Constants ------------------------------------------------------------------
+
+const STORAGE_KEYS = Object.freeze({
+  catalogue: "llistacompra.catalogue",
+  ticked: "llistacompra.ticked",
+  uiLanguage: "llistacompra.uiLanguage",
+  listLanguage: "llistacompra.listLanguage",
+  settings: "llistacompra.settings",
+});
+
+const DEFAULT_CATALOGUE_PATH = "data/products.json";
+
+/** @type {Readonly<Settings>} */
+export const DEFAULT_SETTINGS = Object.freeze({ groupByCategory: true });
+
+// localStorage helpers -------------------------------------------------------
+
+/**
+ * Read and parse a JSON value from localStorage.
+ * @param {string} key - Storage key.
+ * @returns {unknown} Parsed value, or null when missing or unreadable.
+ */
+function readJson(key) {
+  try {
+    const text = localStorage.getItem(key);
+    return text === null ? null : JSON.parse(text);
+  } catch {
+    // Corrupted entry or storage blocked (e.g. private mode): use defaults.
+    return null;
+  }
+}
+
+/**
+ * Write a value to localStorage as JSON, ignoring storage errors.
+ * @param {string} key - Storage key.
+ * @param {unknown} value - Value to store.
+ * @returns {void}
+ */
+function writeJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or blocked: the app still works for this visit.
+  }
+}
+
+// Load and save --------------------------------------------------------------
+
+/**
+ * Read the saved state from localStorage.
+ * @returns {StoredState} Valid stored values, or nulls/defaults.
+ */
+export function loadStoredState() {
+  const catalogueResult = validateCatalogue(readJson(STORAGE_KEYS.catalogue));
+  const uiLanguage = readJson(STORAGE_KEYS.uiLanguage);
+  const listLanguage = readJson(STORAGE_KEYS.listLanguage);
+  const settings = readJson(STORAGE_KEYS.settings);
+  return {
+    catalogue: catalogueResult.valid ? catalogueResult.catalogue : null,
+    ticked: sanitizeTicked(readJson(STORAGE_KEYS.ticked)),
+    uiLanguage: isSupportedLanguage(uiLanguage) ? uiLanguage : null,
+    listLanguage: isSupportedLanguage(listLanguage) ? listLanguage : null,
+    settings: {
+      groupByCategory:
+        typeof settings?.groupByCategory === "boolean"
+          ? settings.groupByCategory
+          : DEFAULT_SETTINGS.groupByCategory,
+    },
+  };
+}
+
+/**
+ * Save the persistent part of the state to localStorage.
+ * @param {PersistedState} state - State to save.
+ * @returns {void}
+ */
+export function saveState(state) {
+  writeJson(STORAGE_KEYS.catalogue, state.catalogue);
+  writeJson(STORAGE_KEYS.ticked, state.ticked);
+  writeJson(STORAGE_KEYS.uiLanguage, state.uiLanguage);
+  writeJson(STORAGE_KEYS.listLanguage, state.listLanguage);
+  writeJson(STORAGE_KEYS.settings, state.settings);
+}
+
+/**
+ * Fetch and validate the default catalogue shipped with the app.
+ * @returns {Promise<Catalogue>} The default catalogue.
+ * @throws {Error} When the file cannot be loaded or is invalid.
+ */
+export async function fetchDefaultCatalogue() {
+  const response = await fetch(DEFAULT_CATALOGUE_PATH);
+  if (!response.ok) {
+    throw new Error(`Could not load ${DEFAULT_CATALOGUE_PATH}`);
+  }
+  const result = validateCatalogue(await response.json());
+  if (!result.valid) {
+    throw new Error(`Invalid ${DEFAULT_CATALOGUE_PATH}: ${result.reason}`);
+  }
+  return result.catalogue;
+}

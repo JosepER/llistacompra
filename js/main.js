@@ -1,0 +1,712 @@
+/**
+ * Entry point of llistacompra: loads the data, owns the app state and
+ * connects user actions to state changes.
+ *
+ * Pattern: one state object plus "state → render". Each user action builds
+ * a new state with the pure functions of catalogue.js and shopping-list.js,
+ * saves it, and redraws the parts of the page that depend on it.
+ * @module main
+ */
+
+import {
+  addProduct,
+  createUserProduct,
+  exportFileName,
+  FALLBACK_CATEGORY_ID,
+  groupProducts,
+  isDuplicateName,
+  MAX_IMPORT_BYTES,
+  mergeCatalogues,
+  removeProduct,
+  restoreProduct,
+  toExportFile,
+  validateCatalogue,
+} from "./catalogue.js";
+import {
+  detectLanguage,
+  isSupportedLanguage,
+  loadTranslations,
+  localizedName,
+  translate,
+} from "./i18n.js";
+import {
+  applyStaticTranslations,
+  renderCategoryOptions,
+  renderChecklist,
+  renderLanguageSwitcher,
+  renderOutput,
+  renderTranslationFields,
+} from "./render.js";
+import {
+  buildShoppingListText,
+  clampQuantity,
+  MAX_COMMENT_LENGTH,
+  NEW_TICKED_ITEM,
+  pruneTicked,
+  setTickedItem,
+} from "./shopping-list.js";
+import { fetchDefaultCatalogue, loadStoredState, saveState } from "./state.js";
+
+// Types ----------------------------------------------------------------------
+
+/** @typedef {import("./i18n.js").Language} Language */
+/** @typedef {import("./i18n.js").Translations} Translations */
+/** @typedef {import("./catalogue.js").Catalogue} Catalogue */
+
+/**
+ * Full app state: the saved part plus what only lasts for this visit.
+ * @typedef {import("./state.js").PersistedState & {
+ *   editMode: boolean,
+ *   search: string,
+ * }} AppState
+ */
+
+/**
+ * Optional "Undo" action of a toast message.
+ * @typedef {object} UndoAction
+ * @property {() => void} onUndo - What to do when "Undo" is pressed.
+ */
+
+// Constants ------------------------------------------------------------------
+
+const TOAST_DURATION_MS = 5000;
+
+// DOM elements ---------------------------------------------------------------
+
+/**
+ * Get an element by id, failing loudly if the page is missing it.
+ * @template {HTMLElement} T
+ * @param {string} id - Element id.
+ * @returns {T} The element.
+ */
+function byId(id) {
+  const element = document.getElementById(id);
+  if (element === null) {
+    throw new Error(`Missing element #${id}`);
+  }
+  return /** @type {T} */ (element);
+}
+
+// Module scripts run after the page is parsed, so the elements exist.
+const dom = {
+  app: byId("app"),
+  loadError: byId("load-error"),
+  uiLanguage: byId("ui-language"),
+  search: /** @type {HTMLInputElement} */ (byId("search")),
+  editToggle: /** @type {HTMLButtonElement} */ (byId("edit-toggle")),
+  addForm: /** @type {HTMLFormElement} */ (byId("add-form")),
+  addName: /** @type {HTMLInputElement} */ (byId("add-name")),
+  addCategory: /** @type {HTMLSelectElement} */ (byId("add-category")),
+  addTranslations: byId("add-translations"),
+  addError: byId("add-error"),
+  checklist: byId("checklist"),
+  listLanguage: byId("list-language"),
+  groupToggle: /** @type {HTMLInputElement} */ (byId("group-toggle")),
+  importFile: /** @type {HTMLInputElement} */ (byId("import-file")),
+  importButton: byId("import-button"),
+  exportButton: byId("export-button"),
+  restoreButton: byId("restore-button"),
+  restoreDialog: /** @type {HTMLDialogElement} */ (byId("restore-dialog")),
+  importDialog: /** @type {HTMLDialogElement} */ (byId("import-dialog")),
+  importQuestion: byId("import-question"),
+  toast: byId("toast"),
+  toastMessage: byId("toast-message"),
+  toastUndo: /** @type {HTMLButtonElement} */ (byId("toast-undo")),
+  output: {
+    textArea: /** @type {HTMLTextAreaElement} */ (byId("output-text")),
+    emptyHint: byId("output-empty"),
+    count: byId("ticked-count"),
+    whatsappLink: /** @type {HTMLAnchorElement} */ (byId("whatsapp-link")),
+    copyButton: /** @type {HTMLButtonElement} */ (byId("copy-button")),
+    shareButton: /** @type {HTMLButtonElement} */ (byId("share-button")),
+    clearButton: /** @type {HTMLButtonElement} */ (byId("clear-ticks")),
+    jumpBar: byId("jump-bar"),
+    jumpCount: byId("jump-count"),
+  },
+};
+
+// App state ------------------------------------------------------------------
+
+/** @type {AppState} */
+let state;
+
+/** @type {Record<Language, Translations>} */
+let translations;
+
+/**
+ * Replace parts of the state and save it.
+ * @param {Partial<AppState>} changes - Fields to change.
+ * @returns {void}
+ */
+function updateState(changes) {
+  state = { ...state, ...changes };
+  saveState(state);
+}
+
+/**
+ * Look up an interface string in the current interface language.
+ * @param {string} key - Message id.
+ * @param {Record<string, string | number>} [params] - Placeholder values.
+ * @returns {string} The text.
+ */
+function t(key, params) {
+  return translate(translations[state.uiLanguage], key, params);
+}
+
+/**
+ * Language of the generated list: the chosen one, or the interface one.
+ * @returns {Language} List language.
+ */
+function listLanguage() {
+  return state.listLanguage ?? state.uiLanguage;
+}
+
+/**
+ * Name of a product in the interface language.
+ * @param {string} productId - Product id.
+ * @returns {string} Product name, or "" if not found.
+ */
+function productName(productId) {
+  const product = state.catalogue.products.find((candidate) => candidate.id === productId);
+  return product ? localizedName(product.name, state.uiLanguage, product.createdIn) : "";
+}
+
+// Rendering ------------------------------------------------------------------
+
+/**
+ * Redraw the checklist, putting keyboard focus back on the same control
+ * (redrawing replaces the elements, which would otherwise lose focus).
+ * @returns {void}
+ */
+function renderChecklistKeepingFocus() {
+  const active = /** @type {HTMLElement | null} */ (document.activeElement);
+  const focusedProductId = active?.dataset.productId;
+  const focusedAction = active?.dataset.action;
+
+  renderChecklist(dom.checklist, {
+    groups: groupProducts(state.catalogue, state.uiLanguage, state.search),
+    ticked: state.ticked,
+    language: state.uiLanguage,
+    editMode: state.editMode,
+    t,
+  });
+
+  if (focusedProductId && focusedAction && dom.checklist.contains(active) === false) {
+    const selector = `[data-product-id="${CSS.escape(focusedProductId)}"][data-action="${focusedAction}"]`;
+    const replacement = /** @type {HTMLElement | null} */ (dom.checklist.querySelector(selector));
+    replacement?.focus();
+  }
+}
+
+/**
+ * Redraw the generated list text and its buttons.
+ * @returns {void}
+ */
+function renderShoppingList() {
+  const language = listLanguage();
+  const text = buildShoppingListText({
+    catalogue: state.catalogue,
+    ticked: state.ticked,
+    language,
+    title: translate(translations[language], "list.textTitle"),
+    groupByCategory: state.settings.groupByCategory,
+  });
+  renderOutput(dom.output, text, Object.keys(state.ticked).length);
+  renderLanguageSwitcher(dom.listLanguage, language);
+}
+
+/**
+ * Redraw the edit-mode toggle and the add-product form.
+ * @returns {void}
+ */
+function renderEditControls() {
+  dom.editToggle.textContent = t(state.editMode ? "edit.toggleOff" : "edit.toggleOn");
+  dom.editToggle.setAttribute("aria-pressed", String(state.editMode));
+  dom.addForm.hidden = !state.editMode;
+  const selectedCategory = dom.addCategory.value || FALLBACK_CATEGORY_ID;
+  renderCategoryOptions(dom.addCategory, state.catalogue.categories, state.uiLanguage, selectedCategory);
+}
+
+/**
+ * Redraw the whole page (start-up, language change, import...).
+ * @returns {void}
+ */
+function renderAll() {
+  document.documentElement.lang = state.uiLanguage;
+  applyStaticTranslations(document, t);
+  renderLanguageSwitcher(dom.uiLanguage, state.uiLanguage);
+  renderTranslationFields(dom.addTranslations, state.uiLanguage);
+  dom.addError.textContent = "";
+  dom.groupToggle.checked = state.settings.groupByCategory;
+  dom.output.shareButton.hidden = typeof navigator.share !== "function";
+  renderEditControls();
+  renderChecklistKeepingFocus();
+  renderShoppingList();
+}
+
+// Toast messages -------------------------------------------------------------
+
+/** @type {number | undefined} */
+let toastTimer;
+
+/** @type {(() => void) | null} */
+let pendingUndo = null;
+
+/**
+ * Show a short message at the bottom of the screen, optionally with "Undo".
+ * @param {string} message - Text to show.
+ * @param {UndoAction} [undo] - Undo action, if the change can be undone.
+ * @returns {void}
+ */
+function showToast(message, undo) {
+  window.clearTimeout(toastTimer);
+  pendingUndo = undo?.onUndo ?? null;
+  dom.toastMessage.textContent = message;
+  dom.toastUndo.hidden = pendingUndo === null;
+  dom.toast.classList.add("visible");
+  toastTimer = window.setTimeout(hideToast, TOAST_DURATION_MS);
+}
+
+/**
+ * Hide the toast message and forget its undo action.
+ * @returns {void}
+ */
+function hideToast() {
+  dom.toast.classList.remove("visible");
+  pendingUndo = null;
+}
+
+// Checklist actions ----------------------------------------------------------
+
+/**
+ * Tick or untick a product. Unticking forgets its quantity and comment.
+ * @param {string} productId - Product id.
+ * @param {boolean} isTicked - New ticked state.
+ * @returns {void}
+ */
+function toggleProduct(productId, isTicked) {
+  const item = isTicked ? { ...NEW_TICKED_ITEM } : null;
+  updateState({ ticked: setTickedItem(state.ticked, productId, item) });
+  renderChecklistKeepingFocus();
+  renderShoppingList();
+}
+
+/**
+ * Set the quantity of a ticked product (clamped to 1–99).
+ * @param {string} productId - Product id.
+ * @param {unknown} quantity - New quantity, possibly typed text.
+ * @returns {void}
+ */
+function setQuantity(productId, quantity) {
+  const item = state.ticked[productId];
+  if (!item) {
+    return;
+  }
+  const newItem = { ...item, quantity: clampQuantity(quantity) };
+  updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
+  renderChecklistKeepingFocus();
+  renderShoppingList();
+}
+
+/**
+ * Set the comment of a ticked product. Only the list text is redrawn, so
+ * the comment field keeps focus while typing.
+ * @param {string} productId - Product id.
+ * @param {string} comment - New comment.
+ * @returns {void}
+ */
+function setComment(productId, comment) {
+  const item = state.ticked[productId];
+  if (!item) {
+    return;
+  }
+  const newItem = { ...item, comment: comment.slice(0, MAX_COMMENT_LENGTH) };
+  updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
+  renderShoppingList();
+}
+
+/**
+ * Delete a product from the catalogue (and its tick), with undo.
+ * @param {string} productId - Product id.
+ * @returns {void}
+ */
+function deleteProduct(productId) {
+  const name = productName(productId);
+  const removal = removeProduct(state.catalogue, productId);
+  if (removal.removedProduct === null) {
+    return;
+  }
+  const removedProduct = removal.removedProduct;
+  const removedTick = state.ticked[productId] ?? null;
+  updateState({
+    catalogue: removal.catalogue,
+    ticked: setTickedItem(state.ticked, productId, null),
+  });
+  renderChecklistKeepingFocus();
+  renderShoppingList();
+
+  showToast(t("edit.deleted", { name }), {
+    onUndo: () => {
+      updateState({
+        catalogue: restoreProduct(state.catalogue, removedProduct, removal.removedIndex),
+        ticked: removedTick ? setTickedItem(state.ticked, productId, removedTick) : state.ticked,
+      });
+      renderChecklistKeepingFocus();
+      renderShoppingList();
+    },
+  });
+}
+
+/**
+ * Untick everything, with undo.
+ * @returns {void}
+ */
+function clearTicks() {
+  const previousTicked = state.ticked;
+  updateState({ ticked: {} });
+  renderChecklistKeepingFocus();
+  renderShoppingList();
+  showToast(t("list.cleared"), {
+    onUndo: () => {
+      updateState({ ticked: pruneTicked(previousTicked, state.catalogue) });
+      renderChecklistKeepingFocus();
+      renderShoppingList();
+    },
+  });
+}
+
+// Add-product form -----------------------------------------------------------
+
+/**
+ * Read the names typed in the add-product form.
+ * @returns {import("./i18n.js").LocalizedName} Names per language.
+ */
+function readFormNames() {
+  const formData = new FormData(dom.addForm);
+  /** @type {import("./i18n.js").LocalizedName} */
+  const names = { [state.uiLanguage]: String(formData.get("name") ?? "").trim() };
+  for (const [field, value] of formData.entries()) {
+    const language = field.startsWith("name-") ? field.slice("name-".length) : "";
+    if (isSupportedLanguage(language) && String(value).trim() !== "") {
+      names[language] = String(value).trim();
+    }
+  }
+  return names;
+}
+
+/**
+ * Validate the add-product form and add the product.
+ * @param {SubmitEvent} event - Form submit event.
+ * @returns {void}
+ */
+function handleAddProduct(event) {
+  event.preventDefault();
+  const names = readFormNames();
+  const name = names[state.uiLanguage] ?? "";
+  const categoryId = dom.addCategory.value;
+
+  if (name === "") {
+    dom.addError.textContent = t("edit.nameRequired");
+    dom.addName.focus();
+    return;
+  }
+  if (isDuplicateName(state.catalogue, categoryId, name, state.uiLanguage)) {
+    dom.addError.textContent = t("edit.duplicate");
+    dom.addName.focus();
+    return;
+  }
+
+  const product = createUserProduct({
+    id: `user-${crypto.randomUUID()}`,
+    categoryId,
+    name: names,
+    createdIn: state.uiLanguage,
+  });
+  updateState({ catalogue: addProduct(state.catalogue, product) });
+
+  dom.addForm.reset();
+  dom.addCategory.value = categoryId;
+  dom.addError.textContent = "";
+  dom.addName.focus();
+  renderChecklistKeepingFocus();
+  showToast(t("edit.added", { name }));
+}
+
+// Import, export and restore -------------------------------------------------
+
+/**
+ * Download the current catalogue as a JSON file.
+ * @returns {void}
+ */
+function exportCatalogue() {
+  const now = new Date();
+  const json = JSON.stringify(toExportFile(state.catalogue, now), null, 2);
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = exportFileName(now);
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Replace the catalogue and drop ticks of products that no longer exist.
+ * @param {Catalogue} catalogue - New catalogue.
+ * @returns {void}
+ */
+function replaceCatalogue(catalogue) {
+  updateState({ catalogue, ticked: pruneTicked(state.ticked, catalogue) });
+  renderAll();
+}
+
+/**
+ * Ask Replace / Merge / Cancel in a dialog.
+ * @param {number} productCount - Products in the imported file.
+ * @returns {Promise<string>} "replace", "merge" or "cancel".
+ */
+function askImportMode(productCount) {
+  dom.importQuestion.textContent = t("catalogue.importQuestion", { count: productCount });
+  dom.importDialog.returnValue = "cancel";
+  dom.importDialog.showModal();
+  return new Promise((resolve) => {
+    dom.importDialog.addEventListener("close", () => resolve(dom.importDialog.returnValue), {
+      once: true,
+    });
+  });
+}
+
+/**
+ * Read, validate and import a catalogue file chosen by the user.
+ * @param {File} file - Selected file.
+ * @returns {Promise<void>}
+ */
+async function importCatalogue(file) {
+  if (file.size > MAX_IMPORT_BYTES) {
+    showToast(t("catalogue.tooLarge"));
+    return;
+  }
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    showToast(t("catalogue.invalid"));
+    return;
+  }
+  const result = validateCatalogue(data);
+  if (!result.valid) {
+    console.warn(`[llistacompra] Import rejected: ${result.reason}`);
+    showToast(t("catalogue.invalid"));
+    return;
+  }
+
+  const mode = await askImportMode(result.catalogue.products.length);
+  if (mode === "replace") {
+    replaceCatalogue(result.catalogue);
+  } else if (mode === "merge") {
+    replaceCatalogue(mergeCatalogues(state.catalogue, result.catalogue));
+  } else {
+    return;
+  }
+  showToast(t("catalogue.imported", { count: result.catalogue.products.length }));
+}
+
+/**
+ * Ask for confirmation, then replace the catalogue with the default one.
+ * @returns {void}
+ */
+function confirmRestoreDefaults() {
+  dom.restoreDialog.returnValue = "cancel";
+  dom.restoreDialog.showModal();
+  dom.restoreDialog.addEventListener(
+    "close",
+    async () => {
+      if (dom.restoreDialog.returnValue !== "confirm") {
+        return;
+      }
+      replaceCatalogue(await fetchDefaultCatalogue());
+      showToast(t("catalogue.restored"));
+    },
+    { once: true },
+  );
+}
+
+// Sharing --------------------------------------------------------------------
+
+/**
+ * Copy the list text to the clipboard, or select it so the user can copy
+ * it by hand when the Clipboard API is not available.
+ * @returns {Promise<void>}
+ */
+async function copyListText() {
+  try {
+    await navigator.clipboard.writeText(dom.output.textArea.value);
+    showToast(t("list.copied"));
+  } catch {
+    dom.output.textArea.focus();
+    dom.output.textArea.select();
+    showToast(t("list.copyManual"));
+  }
+}
+
+/**
+ * Open the system share sheet with the list text (mostly on phones).
+ * @returns {Promise<void>}
+ */
+async function shareListText() {
+  try {
+    await navigator.share({ text: dom.output.textArea.value });
+  } catch {
+    // The user closed the share sheet: nothing to do.
+  }
+}
+
+// Event wiring ---------------------------------------------------------------
+
+/**
+ * Read the product id and action of the element an event came from.
+ * @param {Event} event - DOM event.
+ * @returns {{ element: HTMLElement, productId: string, action: string } | null}
+ *   Target details, or null when the event is not from a product control.
+ */
+function productTarget(event) {
+  const element = /** @type {HTMLElement} */ (event.target).closest("[data-action]");
+  if (!(element instanceof HTMLElement) || !element.dataset.productId) {
+    return null;
+  }
+  return { element, productId: element.dataset.productId, action: element.dataset.action ?? "" };
+}
+
+/**
+ * Connect every control of the page to its action.
+ * @returns {void}
+ */
+function wireEvents() {
+  dom.uiLanguage.addEventListener("click", (event) => {
+    const language = /** @type {HTMLElement} */ (event.target).closest("[data-language]")?.getAttribute("data-language");
+    if (isSupportedLanguage(language) && language !== state.uiLanguage) {
+      updateState({ uiLanguage: language });
+      renderAll();
+    }
+  });
+
+  dom.listLanguage.addEventListener("click", (event) => {
+    const language = /** @type {HTMLElement} */ (event.target).closest("[data-language]")?.getAttribute("data-language");
+    if (isSupportedLanguage(language)) {
+      updateState({ listLanguage: language });
+      renderShoppingList();
+    }
+  });
+
+  dom.search.addEventListener("input", () => {
+    state = { ...state, search: dom.search.value };
+    renderChecklistKeepingFocus();
+  });
+
+  dom.editToggle.addEventListener("click", () => {
+    state = { ...state, editMode: !state.editMode };
+    dom.addError.textContent = "";
+    renderEditControls();
+    renderChecklistKeepingFocus();
+    if (state.editMode) {
+      dom.addName.focus();
+    }
+  });
+
+  dom.addForm.addEventListener("submit", handleAddProduct);
+
+  dom.checklist.addEventListener("change", (event) => {
+    const target = productTarget(event);
+    if (target?.action === "toggle") {
+      toggleProduct(target.productId, /** @type {HTMLInputElement} */ (target.element).checked);
+    } else if (target?.action === "quantity") {
+      setQuantity(target.productId, /** @type {HTMLInputElement} */ (target.element).value);
+    }
+  });
+
+  dom.checklist.addEventListener("input", (event) => {
+    const target = productTarget(event);
+    if (target?.action === "comment") {
+      setComment(target.productId, /** @type {HTMLInputElement} */ (target.element).value);
+    }
+  });
+
+  dom.checklist.addEventListener("keydown", (event) => {
+    // Enter in a comment field closes the phone keyboard instead of nothing.
+    const target = productTarget(event);
+    if (target?.action === "comment" && event.key === "Enter") {
+      target.element.blur();
+    }
+  });
+
+  dom.checklist.addEventListener("click", (event) => {
+    const target = productTarget(event);
+    const quantity = target ? state.ticked[target.productId]?.quantity ?? 1 : 1;
+    if (target?.action === "increase") {
+      setQuantity(target.productId, quantity + 1);
+    } else if (target?.action === "decrease") {
+      setQuantity(target.productId, quantity - 1);
+    } else if (target?.action === "delete") {
+      deleteProduct(target.productId);
+    }
+  });
+
+  dom.groupToggle.addEventListener("change", () => {
+    updateState({ settings: { ...state.settings, groupByCategory: dom.groupToggle.checked } });
+    renderShoppingList();
+  });
+
+  dom.output.clearButton.addEventListener("click", clearTicks);
+  dom.output.copyButton.addEventListener("click", copyListText);
+  dom.output.shareButton.addEventListener("click", shareListText);
+  dom.exportButton.addEventListener("click", exportCatalogue);
+  dom.importButton.addEventListener("click", () => dom.importFile.click());
+  dom.importFile.addEventListener("change", async () => {
+    const file = dom.importFile.files?.[0];
+    dom.importFile.value = ""; // Allow choosing the same file again later.
+    if (file) {
+      await importCatalogue(file);
+    }
+  });
+  dom.restoreButton.addEventListener("click", confirmRestoreDefaults);
+
+  dom.toastUndo.addEventListener("click", () => {
+    const undo = pendingUndo;
+    hideToast();
+    undo?.();
+  });
+}
+
+// Start-up -------------------------------------------------------------------
+
+/**
+ * Load translations and data, build the initial state and draw the page.
+ * @returns {Promise<void>}
+ */
+async function start() {
+  translations = await loadTranslations();
+  const stored = loadStoredState();
+  // The default file is only fetched on the first visit (or after a reset);
+  // afterwards the saved catalogue is the source of truth (SPEC.md, 7.2).
+  const catalogue = stored.catalogue ?? (await fetchDefaultCatalogue());
+  const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
+
+  state = {
+    catalogue,
+    ticked: pruneTicked(stored.ticked, catalogue),
+    uiLanguage: stored.uiLanguage ?? detectLanguage(browserLanguages),
+    listLanguage: stored.listLanguage,
+    settings: stored.settings,
+    editMode: false,
+    search: "",
+  };
+  saveState(state);
+
+  wireEvents();
+  renderAll();
+  dom.app.hidden = false;
+}
+
+start().catch((error) => {
+  console.error("[llistacompra] Start-up failed", error);
+  dom.loadError.hidden = false;
+});
