@@ -126,6 +126,6 @@ Android still need a check.
 
 - **Alpha with accounts**: a backend (Cloudflare Worker + MongoDB Atlas),
   email and password login, each person's own checklist products, and
-  linked accounts that share a list, for family and friends. Proposal
-  only, waiting for the owner's answers:
+  linked accounts that share a list, for family and friends. Plan agreed
+  with the owner (one small question left), nothing built yet:
   [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md).

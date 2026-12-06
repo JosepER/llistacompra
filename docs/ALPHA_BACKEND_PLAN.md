@@ -1,9 +1,9 @@
 # Plan: alpha with a backend (accounts, products and lists per user)
 
-Status: proposal, 2026-12-06, updated the same day with the owner's
-answers on the default list and linked accounts. Nothing here is built
-yet. The live app on GitHub Pages (`main`) is not affected by anything in
-this plan until the owner decides to switch.
+Status: agreed with the owner on 2026-12-06 (see section 11); one small
+question is still open. Nothing here is built yet. The live app on GitHub
+Pages (`main`) is not affected by anything in this plan until the owner
+decides to switch.
 
 This plan replaces, for now, the earlier
 [backend + MCP plan](https://github.com/JosepER/llistacompra/blob/production-agent/docs/PRODUCTION_AGENT_PLAN.md)
@@ -541,7 +541,7 @@ Each phase ends with something that works and can be tried.
 
 | Phase | Delivers | Done when |
 |---|---|---|
-| 0. Decisions and accounts | Answers to section 11; Cloudflare and Atlas accounts (EU region); secrets set | The owner signs off this plan |
+| 0. Decisions and accounts | Last open question in section 11; Cloudflare and Atlas accounts (EU region); secrets set | The accounts exist and the secrets are set |
 | 1. Skeleton | Worker serving the app at the alpha address; `health`; MongoDB connection; indexes script; test setup; deploy Action | The alpha address shows today's app, and `health` says the database is reachable |
 | 2. Accounts | Invites, register, login, logout, sessions, rate limits, change password, admin reset link, login screen, guest option | The owner and one invited person can log in on a phone; wrong passwords are limited |
 | 3. Own checklist | Households, `GET catalogue` merge, "Choose your products", hide / show products and categories, add / edit products, variants, restore defaults, import from this device, prefs saved | A vegetarian test account sees no meat, on phone and laptop |
@@ -566,24 +566,25 @@ the earlier plan, added to the same Worker.
   screen says what is stored and who can see it (the owner, as admin, and
   the people a person links their account with).
 
-## 11. Open questions for the owner
+## 11. Owner decisions
 
-Answered on 2026-12-06: the "default list" is each person's own set of
-products shown in the checklist (hide what you never buy); linked accounts
-share one checklist and one current list (confirmed: one shared checklist,
-not one each).
+Decided on 2026-12-06:
 
-1. **Stack**: Cloudflare Worker + MongoDB Atlas (recommended), or Firebase
-   (less to build, but more lock-in and a big SDK in the app)?
-2. **Sign-up**: invite links only (recommended), open sign-up, or the owner
-   creates every account?
-3. **Forgotten passwords**: is a reset link sent by the owner on WhatsApp
-   fine for the alpha?
-4. **Default catalogue updates**: today a saved catalogue never changes when
+| Topic | Decision |
+|---|---|
+| Default list | Each person's own set of products shown in the checklist (hide what you never buy) |
+| Sharing | Linked accounts share one checklist and one current list |
+| Stack | Cloudflare Worker + MongoDB Atlas M0 (EU) |
+| Sign-up | Invite links only |
+| Forgotten passwords | Reset link created by the admin and sent by the owner |
+| Guest mode | The public GitHub Pages app stays, without accounts |
+| Dependencies | `mongodb` and `wrangler`, in `server/` only |
+| Address | Free `…workers.dev` address for the alpha |
+
+Still open:
+
+1. **Default catalogue updates**: today a saved catalogue never changes when
    `data/products.json` changes. With accounts, improvements to the default
-   list (new products, translations) reach everyone, except in categories
-   they hid; their own changes stay. OK?
-5. **Guest mode**: keep the public GitHub Pages app without accounts while
-   the alpha runs (recommended)?
-6. **Dependencies**: OK to add `mongodb` and `wrangler` in `server/` only?
-7. **Address**: free `…workers.dev` address for the alpha, or buy a domain?
+   list (new products, translations) would reach everyone, except in
+   categories they hid; their own changes stay. Recommended, and the plan
+   assumes it; to be confirmed.
