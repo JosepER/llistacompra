@@ -1,0 +1,525 @@
+# llistacompra: specification
+
+Version 0.2 (draft), 2026-12-06
+
+Repository: <https://github.com/JosepER/llistacompra>, published with GitHub
+Pages at <https://josepER.github.io/llistacompra/>.
+
+## 1. Purpose
+
+**llistacompra** is a small static web app for building a supermarket shopping
+list and sending it to someone else over WhatsApp.
+
+Typical use:
+
+1. Person A opens the app at home and ticks the products that are needed.
+2. The app builds a plain-text shopping list below the checklist.
+3. Person A copies the text (or taps "Send via WhatsApp") and sends it to
+   person B, who is going to the supermarket.
+
+The app does not need a server, an account or a database. Everything runs in
+the browser.
+
+## 2. Goals and non-goals
+
+### Goals
+
+- Tick products from a predefined catalogue quickly, on a phone.
+- Set a quantity and an optional comment for each ticked product
+  (e.g. "3 × Courgettes", "Bread (organic)").
+- Produce a clean, readable text list ready to paste into WhatsApp.
+- Full interface in three languages: English, Catalan and Spanish.
+- Let users add and delete products in their own catalogue.
+- Export the catalogue to a JSON file and import it again later (on the same
+  or another device).
+
+### Non-goals (version 1)
+
+- No user accounts, login or cloud sync.
+- No real-time sharing between two phones (the list is sent as text).
+- No prices, shops or stock tracking.
+- No backend of any kind.
+- No offline mode (no service worker or installable app).
+
+## 3. Technical constraints
+
+| Topic | Decision | Why |
+|---|---|---|
+| Hosting | GitHub Pages, served from the `main` branch, repository root | Free, no server; every push to `main` publishes the site |
+| Stack | Plain HTML, CSS and JavaScript (ES modules), no framework, no build step | The app is small; no tooling to maintain |
+| Storage | `localStorage` in the browser | Keeps the catalogue, ticks and language between visits |
+| Default data | `data/products.json` shipped with the app | Easy to edit the initial product list without touching code |
+| Translations | One file per language in `i18n/` | Keeps UI text out of the code |
+| Browsers | Last 2 versions of Chrome, Safari (iOS), Firefox, Edge | Mobile first; Safari on iPhone is a key target |
+
+Notes:
+
+- Because the default catalogue is loaded with `fetch`, the app must be
+  opened through a web server, not by double-clicking `index.html`. For local
+  testing: `python3 -m http.server` in the repository folder.
+- GitHub Pages serves the site under `/llistacompra/`, so all paths in the
+  code must be **relative** (`data/products.json`, not `/data/products.json`).
+
+## 4. Languages (i18n)
+
+- Supported languages: `ca` (Catalan), `es` (Spanish), `en` (English).
+- **First visit**: pick the language from the browser (`navigator.languages`):
+  the first match among `ca`, `es`, `en`; otherwise **English** (the default
+  language).
+- A language switcher (`CA | ES | EN`) is always visible in the header.
+- The chosen language is saved in `localStorage` and reused next time.
+- The `<html lang>` attribute is updated when the language changes.
+- Everything is translated: buttons, labels, messages, category names,
+  product names and the generated shopping-list text.
+
+### Language of the generated list
+
+The generated text uses the current interface language by default. A small
+selector next to the text ("List language: CA / ES / EN") lets the user send
+the list in a different language from the one they use in the app (for example,
+the app in English, the list in Catalan for the partner).
+
+### Missing translations
+
+Product names are stored in all three languages when available. If a name is
+missing in the requested language, use this fallback order:
+
+1. Requested language.
+2. The language in which the product was created (see 6.3).
+3. Any non-empty name (`ca`, then `es`, then `en`).
+
+## 5. Screens and layout
+
+Single page, mobile first, one column. From top to bottom:
+
+```
++------------------------------------------+
+| llistacompra            [CA] [ES] [EN]   |  header
++------------------------------------------+
+| [ Search products...               ]     |  filter box
+| [Edit products]                          |  toggles edit mode
++------------------------------------------+
+| FRUIT AND VEGETABLES                     |
+|  [ ] Carrots                             |
+|  [x] Courgettes          [-]  3  [+]     |
+|      [ Comment (optional)...       ]     |
+|  [ ] Pineapple                           |
+| BREAD AND BAKERY                         |
+|  [x] Bread               [-]  1  [+]     |
+|      [ organic                     ]     |
+| ...                                      |
++------------------------------------------+
+| Your list (2)            [Clear ticks]   |
+| +--------------------------------------+ |
+| | 🛒 Shopping list                     | |
+| | *Fruit and vegetables*               | |
+| | - 3 × Courgettes                     | |
+| | *Bread and bakery*                   | |
+| | - Bread (organic)                    | |
+| +--------------------------------------+ |
+| List language: [CA] [ES] [EN]            |
+| [ Copy text ]   [ Send via WhatsApp ]    |
++------------------------------------------+
+| Product list: [Export JSON] [Import JSON]|
+|               [Restore defaults]         |
++------------------------------------------+
+```
+
+On wide screens (≥ 900 px) the checklist and the generated list can sit side
+by side, with the generated list sticky on the right.
+
+## 6. Features
+
+### 6.1 Checklist
+
+- Products are grouped by category, in the category order defined in the data.
+- Within a category, products are sorted alphabetically in the current
+  language (using `Intl.Collator` so accents sort correctly).
+- Each product is a checkbox with a large tap target (at least 44 × 44 px).
+  Tapping anywhere on the row toggles it.
+- Ticked rows are visually highlighted.
+- **Quantity**: a ticked row shows a stepper (`−` number `+`). The quantity
+  starts at 1, goes from 1 to 99, and can also be typed. The quantity counts
+  units of the product as named in the catalogue: the product name carries
+  the format or size when it matters (e.g. "Milk (brick)", "Coconut milk
+  (200 ml)"), so "2 × Milk (brick)" means two bricks.
+- **Comment**: a ticked row also shows an optional one-line text field
+  ("Comment (optional)…") for extra details, such as "organic", "if
+  available" or "the ripe ones". Max 80 characters. Comments are sent exactly
+  as typed (they are not translated).
+- Unticking a product resets its quantity to 1 and clears its comment.
+- Ticks, quantities and comments are saved in `localStorage`, so closing the
+  tab does not lose the list.
+- **Search box**: filters products by name in the current language, ignoring
+  case and accents ("platan" finds "Plàtan"). Ticked products stay ticked
+  when hidden by the filter.
+- **Clear ticks** button: unticks everything. Shows an "Undo" option for a
+  few seconds instead of a confirmation dialog.
+
+### 6.2 Generated shopping list
+
+- Appears below the checklist and updates instantly with every tick.
+- Shows a counter of ticked products.
+- When nothing is ticked, show a hint instead ("Tick products to build your
+  list").
+- The text is shown in a read-only box, so the user can also select it by
+  hand.
+
+**Text format** (plain text, WhatsApp friendly):
+
+```
+🛒 Llista de la compra
+
+*Fruita i verdura*
+- Pastanagues
+- 3 × Carbassons
+
+*Pa i forn*
+- Pa (ecològic)
+
+*Carn i peix*
+- Pollastre (bio si n'hi ha)
+```
+
+Rules:
+
+- First line: a title in the list language ("Shopping list" / "Llista de la
+  compra" / "Lista de la compra").
+- Products grouped by category; the category name in WhatsApp bold
+  (`*...*`). Only categories with ticked products appear.
+- One product per line, starting with `- `.
+- Quantity: when it is more than 1, write it before the name as `N × `
+  (`- 3 × Carbassons`). When it is 1, leave it out (`- Pastanagues`).
+- Comment: when not empty, add it in brackets after the name
+  (`- Pa (ecològic)`). With both: `- 2 × Llet (brick) (sense lactosa)`.
+- Products in the same order as the checklist.
+- Option (setting, default on): "Group by category". When off, a flat list
+  without category headings.
+
+**Actions**:
+
+- **Copy text**: copies the text with the Clipboard API
+  (`navigator.clipboard.writeText`) and shows a short "Copied!" message. If
+  the Clipboard API is unavailable, select the text in the box so the user
+  can copy it by hand.
+- **Send via WhatsApp**: opens `https://wa.me/?text=<url-encoded text>`, which
+  opens WhatsApp (app or web) with the message ready to send and lets the
+  user pick the contact.
+- **Share** (only shown when `navigator.share` exists, mostly on phones):
+  opens the system share sheet with the text.
+
+### 6.3 Managing the product catalogue
+
+The catalogue is the list of products shown as checkboxes. It is separate from
+the ticked shopping list.
+
+- An **Edit products** toggle switches the checklist into edit mode. Edit mode
+  avoids deleting products by accident while ticking.
+- In edit mode:
+  - Each product shows a delete button (🗑). Deleting removes the product from
+    the catalogue (and its tick, if any). An "Undo" message appears for a few
+    seconds.
+  - An **Add product** form appears with:
+    - Name (required, in the current language).
+    - Optional names in the other two languages (collapsed under "Add
+      translations").
+    - Category (dropdown, default "Other").
+  - Validation:
+    - Name cannot be empty or only spaces; trimmed; max 60 characters.
+    - No duplicates in the same category: comparison ignores case and accents
+      in the current language. Show an inline message if it exists already.
+  - Optional (nice to have): edit an existing product's names or category.
+- User-added products get an id such as `user-<random uuid>` (from
+  `crypto.randomUUID()`) and record the language they were created in
+  (`createdIn`), used for the translation fallback in section 4.
+- Categories are fixed in version 1 (users cannot add or delete categories).
+- All catalogue changes are saved in `localStorage` immediately.
+- **Restore defaults**: replaces the catalogue with the shipped
+  `data/products.json`, after a confirmation step (this one is destructive, so
+  it uses an explicit confirm, shown in the page, not a browser `alert`).
+
+### 6.4 Export and import (JSON)
+
+**Export JSON**: downloads the current catalogue (categories and products, not
+the ticks) as a file named `llistacompra-products-YYYY-MM-DD.json`.
+
+**Import JSON**: opens a file picker (`.json`). After reading and validating the
+file, the user chooses:
+
+- **Replace**: the imported catalogue replaces the current one.
+- **Merge**: products from the file are added; products whose `id` already
+  exists are updated with the imported names and category.
+
+After import, ticks for products that no longer exist are dropped. A message
+reports the result ("24 products imported").
+
+**Validation** (reject the whole file with a clear message if any check fails):
+
+- Valid JSON.
+- `app` is `"llistacompra"` and `schemaVersion` is a supported number.
+- `categories` and `products` are arrays.
+- Every product has a non-empty string `id`, a `categoryId` that exists, and
+  at least one non-empty name in `name`.
+- No duplicate ids.
+- File size under 1 MB.
+
+The same JSON format is used for the shipped default file (section 7), so the
+owner can edit the defaults, or a user can export, edit by hand and import.
+
+## 7. Data model
+
+### 7.1 Catalogue file (default data and export/import format)
+
+```json
+{
+  "app": "llistacompra",
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-06T10:00:00Z",
+  "categories": [
+    {
+      "id": "fruit-veg",
+      "name": { "en": "Fruit and vegetables", "ca": "Fruita i verdura", "es": "Fruta y verdura" }
+    }
+  ],
+  "products": [
+    {
+      "id": "apples",
+      "categoryId": "fruit-veg",
+      "name": { "en": "Apples", "ca": "Pomes", "es": "Manzanas" }
+    },
+    {
+      "id": "user-3f2a9c1e-7b4d-4e0a-9d1f-2c6b8e5a1f00",
+      "categoryId": "other",
+      "name": { "ca": "Paper de forn" },
+      "createdIn": "ca"
+    }
+  ]
+}
+```
+
+Field notes:
+
+- `schemaVersion`: integer; increase it when the format changes and keep a
+  migration function for old files.
+- `exportedAt`: ISO 8601 timestamp; informative only, absent in the default
+  file.
+- `name`: object with optional `en`, `ca`, `es` keys; at least one required.
+- `createdIn`: optional; only for user-added products.
+- Category order in the array is the display order.
+
+### 7.2 `localStorage` keys
+
+| Key | Content |
+|---|---|
+| `llistacompra.catalogue` | The catalogue, same format as 7.1 |
+| `llistacompra.ticked` | Object keyed by ticked product id: `{ "courgettes": { "quantity": 3, "comment": "" } }` |
+| `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
+| `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
+| `llistacompra.settings` | `{ "groupByCategory": true }` |
+
+On first visit (no `llistacompra.catalogue`), load `data/products.json` and
+save it to `localStorage`. After that, the stored catalogue is the source of
+truth; updates to the shipped default file do not overwrite the user's
+catalogue (they can use **Restore defaults**).
+
+## 8. Default catalogue
+
+Starter list based on the owner's usual shopping, plus a few common extras.
+The source of truth is `data/products.json`; this table documents it.
+
+When the format or size matters, it goes in the product name in brackets
+(e.g. "Milk (brick)"), so the quantity is always "how many of these".
+
+| Category id | EN | CA | ES |
+|---|---|---|---|
+| `fruit-veg` | Fruit and vegetables | Fruita i verdura | Fruta y verdura |
+| `dairy-eggs` | Dairy and eggs | Làctics i ous | Lácteos y huevos |
+| `bakery` | Bread and bakery | Pa i forn | Pan y panadería |
+| `meat-fish` | Meat and fish | Carn i peix | Carne y pescado |
+| `plant-protein` | Pulses and plant protein | Llegums i proteïna vegetal | Legumbres y proteína vegetal |
+| `pantry` | Pantry | Rebost | Despensa |
+| `drinks` | Drinks | Begudes | Bebidas |
+| `household` | Household and cleaning | Casa i neteja | Hogar y limpieza |
+| `other` | Other | Altres | Otros |
+
+| Product id | Category | EN | CA | ES |
+|---|---|---|---|---|
+| `carrots` | fruit-veg | Carrots | Pastanagues | Zanahorias |
+| `potatoes` | fruit-veg | Potatoes | Patates | Patatas |
+| `courgettes` | fruit-veg | Courgettes | Carbassons | Calabacines |
+| `onions` | fruit-veg | Onions | Cebes | Cebollas |
+| `garlic` | fruit-veg | Garlic | Alls | Ajos |
+| `tomatoes` | fruit-veg | Tomatoes | Tomàquets | Tomates |
+| `lettuce` | fruit-veg | Lettuce | Enciam | Lechuga |
+| `lemons` | fruit-veg | Lemons | Llimones | Limones |
+| `apples` | fruit-veg | Apples | Pomes | Manzanas |
+| `bananas` | fruit-veg | Bananas | Plàtans | Plátanos |
+| `pineapple` | fruit-veg | Pineapple | Pinya | Piña |
+| `blackberries` | fruit-veg | Blackberries | Mores | Moras |
+| `raspberries` | fruit-veg | Raspberries | Gerds | Frambuesas |
+| `milk-brick` | dairy-eggs | Milk (brick) | Llet (brick) | Leche (brick) |
+| `yoghurt` | dairy-eggs | Yoghurt | Iogurt | Yogur |
+| `cottage-cheese` | dairy-eggs | Cottage cheese | Formatge cottage | Queso cottage |
+| `butter` | dairy-eggs | Butter | Mantega | Mantequilla |
+| `eggs` | dairy-eggs | Eggs | Ous | Huevos |
+| `bread` | bakery | Bread | Pa | Pan |
+| `pan-no-pan` | bakery | Pan no pan | Pan no pan | Pan no pan |
+| `chicken` | meat-fish | Chicken | Pollastre | Pollo |
+| `salmon` | meat-fish | Salmon | Salmó | Salmón |
+| `tuna-tin` | meat-fish | Tuna (tin) | Tonyina (llauna) | Atún (lata) |
+| `tofu` | plant-protein | Tofu | Tofu | Tofu |
+| `plant-based-fillets` | plant-protein | Plant-based fillets | Filets vegetals | Filetes vegetales |
+| `chickpeas` | plant-protein | Chickpeas | Cigrons | Garbanzos |
+| `lentils` | plant-protein | Lentils | Llenties | Lentejas |
+| `rice` | pantry | Rice | Arròs | Arroz |
+| `pasta` | pantry | Pasta | Pasta | Pasta |
+| `olive-oil` | pantry | Olive oil | Oli d'oliva | Aceite de oliva |
+| `soy-sauce` | pantry | Soy sauce | Salsa de soja | Salsa de soja |
+| `coconut-milk` | pantry | Coconut milk (200 ml) | Llet de coco (200 ml) | Leche de coco (200 ml) |
+| `coffee` | pantry | Coffee | Cafè | Café |
+| `water` | drinks | Water | Aigua | Agua |
+| `toilet-paper` | household | Toilet paper | Paper higiènic | Papel higiénico |
+| `kitchen-roll` | household | Kitchen roll | Paper de cuina | Papel de cocina |
+| `washing-up-liquid` | household | Washing-up liquid | Rentaplats | Lavavajillas |
+
+## 9. Interface text (initial set)
+
+All strings live in `i18n/en.json`, `i18n/ca.json`, `i18n/es.json` with the
+same keys. Starting set:
+
+| Key | EN | CA | ES |
+|---|---|---|---|
+| `app.title` | llistacompra | llistacompra | llistacompra |
+| `search.placeholder` | Search products… | Cerca productes… | Buscar productos… |
+| `edit.toggleOn` | Edit products | Edita els productes | Editar productos |
+| `edit.toggleOff` | Done | Fet | Hecho |
+| `edit.add` | Add product | Afegeix un producte | Añadir producto |
+| `edit.name` | Name | Nom | Nombre |
+| `edit.category` | Category | Categoria | Categoría |
+| `edit.translations` | Add translations | Afegeix traduccions | Añadir traducciones |
+| `edit.duplicate` | This product already exists | Aquest producte ja existeix | Este producto ya existe |
+| `edit.deleted` | Product deleted | Producte esborrat | Producto eliminado |
+| `common.undo` | Undo | Desfés | Deshacer |
+| `list.heading` | Your list | La teva llista | Tu lista |
+| `list.empty` | Tick products to build your list | Marca productes per fer la llista | Marca productos para crear la lista |
+| `list.textTitle` | Shopping list | Llista de la compra | Lista de la compra |
+| `list.language` | List language | Idioma de la llista | Idioma de la lista |
+| `list.groupByCategory` | Group by category | Agrupa per categoria | Agrupar por categoría |
+| `item.quantity` | Quantity | Quantitat | Cantidad |
+| `item.decrease` | Fewer | Menys | Menos |
+| `item.increase` | More | Més | Más |
+| `item.comment` | Comment (optional)… | Comentari (opcional)… | Comentario (opcional)… |
+| `list.clear` | Clear ticks | Desmarca-ho tot | Desmarcar todo |
+| `list.copy` | Copy text | Copia el text | Copiar texto |
+| `list.copied` | Copied! | Copiat! | ¡Copiado! |
+| `list.whatsapp` | Send via WhatsApp | Envia per WhatsApp | Enviar por WhatsApp |
+| `list.share` | Share | Comparteix | Compartir |
+| `catalogue.export` | Export JSON | Exporta JSON | Exportar JSON |
+| `catalogue.import` | Import JSON | Importa JSON | Importar JSON |
+| `catalogue.replace` | Replace | Substitueix | Reemplazar |
+| `catalogue.merge` | Merge | Combina | Combinar |
+| `catalogue.imported` | {count} products imported | S'han importat {count} productes | Se han importado {count} productos |
+| `catalogue.invalid` | This file is not a valid product list | Aquest fitxer no és una llista de productes vàlida | Este archivo no es una lista de productos válida |
+| `catalogue.restore` | Restore defaults | Restaura els predeterminats | Restaurar predeterminados |
+| `catalogue.restoreConfirm` | This replaces your product list with the default one. Continue? | Això substituirà la teva llista de productes per la predeterminada. Vols continuar? | Esto reemplazará tu lista de productos por la predeterminada. ¿Continuar? |
+
+Catalan and Spanish wording to be reviewed by a native speaker.
+
+## 10. File structure
+
+```
+llistacompra/
+├── index.html
+├── css/
+│   └── styles.css
+├── js/
+│   ├── main.js          # start-up: load data, wire events, first render
+│   ├── state.js         # load/save state in localStorage
+│   ├── catalogue.js     # pure functions: add, delete, merge, validate catalogue
+│   ├── shopping-list.js # pure function: ticked products -> WhatsApp text
+│   ├── i18n.js          # language detection, string lookup, name fallback
+│   └── render.js        # DOM rendering of checklist, list and forms
+├── i18n/
+│   ├── ca.json
+│   ├── es.json
+│   └── en.json
+├── data/
+│   └── products.json    # default catalogue (format of section 7.1)
+├── SPEC.md              # this document
+└── README.md
+```
+
+Design notes:
+
+- Keep the logic (catalogue changes, text generation, validation) in **pure
+  functions** that take data and return new data, without touching the DOM or
+  `localStorage`. This makes them easy to test.
+- Rendering re-draws the affected section from state after each change
+  (simple "state → render" pattern; no framework needed at this size).
+- Use JSDoc comments with types on every function.
+
+## 11. Non-functional requirements
+
+- **Mobile first**: usable one-handed on a 360 px wide screen; no horizontal
+  scrolling; inputs at least 16 px font so iOS does not zoom.
+- **Accessibility**: real `<input type="checkbox">` with `<label>`; keyboard
+  usable; visible focus; status messages ("Copied!", "Product deleted") in an
+  `aria-live` region; colour contrast WCAG AA.
+- **Performance**: loads fast on mobile data; no external fonts or libraries
+  required.
+- **Privacy**: no analytics, no cookies, no data leaves the device except when
+  the user sends the text to WhatsApp.
+- **Dark mode**: follow `prefers-color-scheme`.
+
+## 12. Acceptance criteria
+
+1. On first visit in a browser set to Catalan, the interface is in Catalan
+   and shows the default catalogue grouped by category. In a browser set to
+   German, the interface is in English.
+2. Ticking "Pomes" and "Ous" shows a list titled "🛒 Llista de la compra"
+   with both items under their bold category names. Then ticking
+   "Carbassons" with quantity 3, and "Pa" with the comment "ecològic", adds
+   the lines `- 3 × Carbassons` and `- Pa (ecològic)`. Unticking "Pa" and
+   ticking it again shows quantity 1 and an empty comment.
+3. Switching the list language to Spanish changes the text to "Lista de la
+   compra", "Manzanas", "Huevos" without changing the ticks.
+4. "Copy text" puts exactly the shown text in the clipboard.
+5. "Send via WhatsApp" opens WhatsApp with the text pre-filled.
+6. Reloading the page keeps ticks, quantities, comments, language and
+   catalogue changes.
+7. In edit mode, adding "Paper de forn" in Catalan makes it appear in the
+   checklist; in English it shows "Paper de forn" (fallback).
+8. Adding a product that already exists in the same category (e.g. "pomes")
+   is refused with a message.
+9. Deleting a ticked product removes it from the checklist and from the
+   generated list; "Undo" brings both back.
+10. Exporting, then restoring defaults, then importing the exported file
+    (Replace) gives back the same catalogue.
+11. Importing a malformed file shows an error and changes nothing.
+12. The app works with no network access to third-party servers (only its own
+    files).
+13. The site works at `https://josepER.github.io/llistacompra/` (relative
+    paths load correctly under the `/llistacompra/` sub-path).
+
+## 13. Possible later additions
+
+- Offline support (service worker) and "Add to home screen".
+- Free-text extra items for the current list only, without adding them to the
+  catalogue.
+- User-defined categories and ordering (e.g. in the order of the supermarket
+  aisles).
+- Reorder products by drag and drop.
+- Share the catalogue by link (encoded in the URL) instead of a file.
+
+## 14. Open questions
+
+Resolved in version 0.2: quantities and comments are in version 1; English
+is the default language; hosting on GitHub Pages; no offline mode.
+
+Still open:
+
+1. "Yogur de los dos": which two yoghurts? They could be two separate
+   products (e.g. "Yoghurt (natural)" and "Yoghurt (Greek)") instead of one.
+2. "Pan no pan": a brand or product name? Kept untranslated for now.
+3. Coconut milk size: the spec uses 200 ml (a small brick); 200 cl would be
+   2 litres.
