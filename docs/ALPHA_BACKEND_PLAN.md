@@ -1,7 +1,8 @@
 # Plan: alpha with a backend (accounts, products and lists per user)
 
-Status: proposal, 2026-12-06. Nothing here is built yet. The live app on
-GitHub Pages (`main`) is not affected by anything in this plan until the
+Status: proposal, 2026-12-06, updated the same day with the owner's
+answers on the default list and linked accounts. Nothing here is built
+yet. The live app on GitHub Pages (`main`) is not affected by anything in this plan until the
 owner decides to switch.
 
 This plan replaces, for now, the earlier
@@ -17,19 +18,22 @@ group instead of one household.
 An alpha for the owner, family and friends (roughly 5 to 30 people):
 
 1. **Accounts**: each person signs up and logs in with email and password.
-2. **Their products are remembered**: products a person adds (and the
-   default products they remove) are kept in their account, on every
-   device.
-3. **A "usual list"**: a person can save products, with quantity, variant
-   and comment, into their own default list, and add all of it to the
-   current list in one tap.
+2. **Each person's own checklist**: everyone starts from the default
+   products and shapes them into their own default list: hide what they
+   never buy (a vegetarian hides meat, someone who never buys ice cream
+   hides it), add their own products and variants. The checklist only shows
+   their products, on every device.
+3. **Linked accounts share a list**: two or more people (e.g. a couple) can
+   link their accounts. They then share one checklist and one current list,
+   so when one person ticks products at home, the person at the supermarket
+   sees them.
 4. **The current list follows them**: ticks, quantities, variants and
    comments are saved in the account, so the phone and the laptop show the
    same list.
 
 Out of scope for the alpha: the MCP server / Claude agent, voice input,
-several supermarkets, shared household lists (see open questions), live
-updates between phones.
+several supermarkets, live (instant) updates between phones; the alpha
+refreshes every 30 seconds instead (section 7.4).
 
 ## 2. Recommended stack
 
@@ -103,15 +107,21 @@ flowchart LR
 ## 4. Data model (MongoDB collections)
 
 Ids: the app's own string ids for products and categories (`carrots`,
-`user-<uuid>`); MongoDB `ObjectId` for users and lists. Times are stored as
-dates (UTC). Every document that belongs to a person carries `ownerId`, and
-**every query filters on the `ownerId` taken from the session, never from
-the request**.
+`user-<uuid>`); MongoDB `ObjectId` for users, households and lists. Times
+are stored as dates (UTC).
+
+**Data belongs to a household, not to a user.** Every user is in exactly
+one household. At sign-up it is a household of one; linking accounts
+(section 4.5) puts two or more users in the same household. Products,
+hidden categories and the current list carry `householdId`, and **every
+query filters on the `householdId` of the logged-in user, read from the
+database, never from the request**. Personal things (password, languages,
+folded categories) stay on the user.
 
 The default catalogue (`data/products.json`, schema version 2 with
-variants) is **not** copied into each account. The Worker ships it, and each
-person's account only stores what is different for them. That keeps
-accounts small and lets improvements to the default list (new products, new
+variants) is **not** copied into each household. The Worker ships it, and
+each household only stores what is different for them. That keeps the data
+small and lets improvements to the default list (new products, new
 variants, fixed translations) reach everyone.
 
 ### 4.1 `users`
@@ -128,6 +138,7 @@ variants, fixed translations) reach everyone.
     "hash": "base64"
   },
   "role": "member",
+  "householdId": "ObjectId",
   "prefs": {
     "uiLanguage": "ca",
     "listLanguage": "ca",
@@ -145,17 +156,38 @@ variants, fixed translations) reach everyone.
 - `role` is `member` or `admin` (the owner), for invites and password
   resets.
 - `prefs` replaces the `llistacompra.uiLanguage`, `listLanguage`,
-  `settings` and `foldedCategories` keys in `localStorage`.
+  `settings` and `foldedCategories` keys in `localStorage`. They stay
+  personal when accounts are linked: each person keeps their own languages.
 
-### 4.2 `products` (what a person added or changed)
-
-One document per product that a person created, or per default product
-they changed or removed.
+### 4.2 `households`
 
 ```json
 {
   "_id": "ObjectId",
-  "ownerId": "ObjectId",
+  "name": "Casa",
+  "memberIds": ["ObjectId", "ObjectId"],
+  "hiddenCategoryIds": ["meat-fish"],
+  "createdAt": "date"
+}
+```
+
+- Created at sign-up with one member. At most 6 members.
+- `hiddenCategoryIds`: whole categories the household never buys from
+  (e.g. "Meat and fish" for vegetarians). Their products do not show in the
+  checklist; a single product of a hidden category can still be shown on
+  its own.
+
+### 4.3 `products` (what a household added or changed)
+
+One document per product that the household created, or per default
+product it changed or hid. Together with `hiddenCategoryIds`, this **is**
+the household's default list: the products its checklist shows.
+
+```json
+{
+  "_id": "ObjectId",
+  "householdId": "ObjectId",
+  "createdBy": "ObjectId of the user",
   "productId": "user-3f2a9c1e-7b4d-4e0a-9d1f-2c6b8e5a1f00",
   "origin": "user",
   "categoryId": "other",
@@ -168,65 +200,103 @@ they changed or removed.
 }
 ```
 
-- `origin: "user"`: a product the person added. Same fields as a product in
-  the catalogue file (SPEC.md 7.1), plus timestamps. "Remember the products
-  they introduced" is exactly this set.
+- `origin: "user"`: a product someone in the household added. Same fields
+  as a product in the catalogue file (SPEC.md 7.1), plus timestamps and
+  `createdBy`. "Remember the products they introduced" is exactly this set.
 - `origin: "default"`: a change to a default product, keyed by its id. Only
-  the fields that differ are stored, e.g. `{ "productId": "pineapple",
-  "hidden": true }` when someone deletes Pineapple, or extra `variants` on
-  Milk. "Restore defaults" deletes these documents.
-- Deleting a user product sets `hidden: true` first (so undo works and old
-  lists still show its name), and is purged after 30 days.
+  the fields that differ are stored, e.g. `{ "productId": "ice-cream",
+  "hidden": true }` for a household that never buys ice cream, `hidden:
+  false` to show one product of a hidden category, or extra `variants` on
+  Milk. "Restore defaults" deletes these documents and empties
+  `hiddenCategoryIds`.
+- Hiding a user product sets `hidden: true` (so it can be shown again and
+  old lists still know its name). It is deleted for good only from the
+  "Hidden products" screen.
 - **Variants** use the same shape as the catalogue (`{ id, name: { en, ca,
-  es } }`). A person can add their own variants to their own products and,
+  es } }`). A household can add its own variants to its own products and,
   later, to default products. Variant ids are unique within a product.
-- Unique index on `{ ownerId, productId }`.
+- New products added to the default file later show up for everyone, unless
+  their category is hidden.
+- Unique index on `{ householdId, productId }`.
 
-The catalogue a person sees = default file, then their `products`
-documents applied on top (added, changed, hidden). This merge is a pure
-function in `js/catalogue.js` (`applyUserLayer(defaults, userProducts)`),
-used by the Worker.
+The checklist a household sees = default file, minus hidden categories,
+then its `products` documents applied on top (added, changed, hidden,
+shown). This merge is a pure function in `js/catalogue.js`
+(`applyHouseholdLayer(defaults, hiddenCategoryIds, products)`), used by the
+Worker.
 
-### 4.3 `lists` (current list and usual list)
+### 4.4 `lists` (the current list)
 
 ```json
 {
   "_id": "ObjectId",
-  "ownerId": "ObjectId",
+  "householdId": "ObjectId",
   "kind": "current",
   "items": {
     "milk-brick": {
       "quantity": 2,
       "variantId": "whole",
       "comment": "",
-      "updatedAt": "date"
+      "updatedAt": "date",
+      "updatedBy": "ObjectId of the user"
     },
     "courgettes": {
       "quantity": 3,
       "variantId": "",
       "comment": "",
-      "updatedAt": "date"
+      "updatedAt": "date",
+      "updatedBy": "ObjectId of the user"
     }
   },
+  "version": 42,
   "updatedAt": "date"
 }
 ```
 
-- `kind` is `current` (what is ticked now) or `usual` (the person's default
-  list). One of each per person: unique index on `{ ownerId, kind }`.
+- One `current` list per household (unique index on `{ householdId, kind
+  }`), shared by all its members.
 - `items` has the same shape as `llistacompra.ticked` today, keyed by
-  product id, with `variantId` (`""` means "Any type") and a per-item
-  `updatedAt`. Keying by product id lets the API change one item with a
-  single `$set` on `items.<productId>`, so two devices editing different
-  items never overwrite each other. Product ids must not contain `.` or
+  product id, with `variantId` (`""` means "Any type"), a per-item
+  `updatedAt` and `updatedBy`, so the app can show who ticked what ("A" next
+  to the item ticked by Anna).
+- Keying by product id lets the API change one item with a single `$set` on
+  `items.<productId>`, so two people ticking different products at the same
+  time never overwrite each other. Product ids must not contain `.` or
   start with `$` (the validator already limits them).
+- `version` goes up by one on every change; the app uses it to ask "anything
+  new?" cheaply (section 7.4).
 - An item whose product no longer exists, or whose `variantId` the product
   no longer has, is ignored when shown and dropped on the next write, as the
   app does today.
 - Later, `kind: "sent"` documents can keep the history of sent lists (with
   names copied in at send time), without changing this shape.
 
-### 4.4 `sessions`
+### 4.5 Linking accounts
+
+Linking moves a user into another user's household:
+
+1. Anna opens "Share my list" and gets a link code (valid 48 hours), which
+   she sends to Marc by WhatsApp.
+2. Marc opens the link while logged in. The app says what will happen:
+   "You will share Anna's checklist and current list. Your own products
+   will be added to it." Marc confirms.
+3. Marc's user products are copied into Anna's household (same id: skipped),
+   his ticked items are added to the shared current list, and his old
+   household is deleted. His hidden products are not carried over: the
+   shared checklist is the one Anna's household already had.
+
+Any member can then hide or show products for everyone, so the checklist is
+the household's, not one person's.
+
+**Unlinking** ("Stop sharing"): the person leaves with a copy of the
+household's products and hidden categories in a new household of their own,
+and an empty current list. The others keep everything. A household whose
+last member leaves is deleted.
+
+Link codes use the same collection as invites (section 4.7, `kind:
+"link"`, with `householdId`).
+
+### 4.6 `sessions`
 
 ```json
 {
@@ -242,19 +312,20 @@ A TTL index on `expiresAt` makes MongoDB delete expired sessions by itself.
 Only the hash of the token is stored, so a database leak does not give
 working sessions.
 
-### 4.5 `invites` and `resets`
+### 4.7 `invites`, `resets` and links
 
 ```json
 { "_id": "sha256 of the code", "kind": "invite", "email": "optional",
   "createdBy": "ObjectId", "expiresAt": "date", "usedAt": null }
 ```
 
-Same collection for invite codes and password-reset codes (`kind:
-"reset"`, with `userId`). TTL index on `expiresAt`.
+Same collection for invite codes, password-reset codes (`kind: "reset"`,
+with `userId`) and link codes (`kind: "link"`, with `householdId`). TTL
+index on `expiresAt`.
 
-### 4.6 Size check
+### 4.8 Size check
 
-A person with 60 products changed and a 30-item list uses well under
+A household with 60 products changed and a 30-item list uses well under
 20 KB. 30 people fit in the free 0.5 GB many thousand times over.
 
 ## 5. API
@@ -276,37 +347,46 @@ status; the app translates `error` codes through the i18n files.
 | `PATCH me` | `{ displayName?, prefs? }` | Saves languages, grouping, folded categories |
 | `POST me/password` | `{ currentPassword, newPassword }` | Changes the password, logs out other sessions |
 | `GET me/export` | | Everything of this person as JSON (catalogue file + lists + prefs) |
-| `DELETE me` | `{ password }` | Deletes the account and all its data |
+| `DELETE me` | `{ password }` | Deletes the account; also deletes its household's data unless other linked members remain |
 
 ### 5.2 Catalogue and products
 
 | Method and path | Body | Does |
 |---|---|---|
-| `GET catalogue` | | The merged catalogue (default + this person's changes), in the catalogue file format, schema version 2 |
+| `GET catalogue` | `?hidden=1` to include hidden products | The household's checklist (default + its changes), in the catalogue file format, schema version 2 |
+| `PUT catalogue/hidden-categories` | `{ categoryIds }` | Hides whole categories (e.g. meat for vegetarians) |
 | `POST products` | `{ categoryId, name, variants? }` | Adds a user product; returns it with its new id |
 | `PATCH products/:productId` | `{ name?, categoryId?, variants? }` | Edits a product (for a default product, stores the difference) |
-| `DELETE products/:productId` | | Hides the product (undo = `POST products/:productId/restore`) |
-| `POST catalogue/restore-defaults` | | Removes this person's changes to default products (keeps their own products) |
+| `POST products/:productId/hide` | | Removes the product from the checklist (default or own product) |
+| `POST products/:productId/show` | | Shows it again (also works for one product of a hidden category) |
+| `DELETE products/:productId` | | Deletes an own product for good (from the "Hidden products" screen) |
+| `POST catalogue/restore-defaults` | | Removes the household's changes to default products and shows every category (keeps its own products) |
 | `POST catalogue/import` | `{ file, mode: "replace" \| "merge" }` | Same rules as today's JSON import (SPEC.md 6.4) |
 
 ### 5.3 Lists
 
-`:kind` is `current` or `usual`.
+| Method and path | Body | Does |
+|---|---|---|
+| `GET list` | `?since=<version>` | The current list's items, with who changed each and when; answers `304 Not Modified` when nothing changed since that version |
+| `PUT list/items/:productId` | `{ quantity, variantId, comment, updatedAt }` | Ticks or changes one item |
+| `DELETE list/items/:productId` | `{ updatedAt }` | Unticks one item |
+| `DELETE list/items` | | Empties the list (e.g. after shopping) |
+
+Conflicts: each item write carries the `updatedAt` the device saw. The
+server keeps the newer of the two (last change wins per item). That is
+enough for a couple: two people rarely change the same product in the same
+few seconds, and changes to different products never clash.
+
+### 5.4 Linked accounts
 
 | Method and path | Body | Does |
 |---|---|---|
-| `GET lists/:kind` | | The list's items and `updatedAt` |
-| `PUT lists/:kind/items/:productId` | `{ quantity, variantId, comment, updatedAt }` | Adds or changes one item |
-| `DELETE lists/:kind/items/:productId` | `{ updatedAt }` | Removes one item |
-| `DELETE lists/:kind/items` | | Empties the list |
-| `POST lists/current/add-usual` | | Adds every usual item that is not already ticked (ticked items keep their own quantity) |
-| `POST lists/usual/from-current` | `{ mode: "replace" \| "merge" }` | Saves what is ticked now as the usual list |
+| `GET household` | | Members (names only) and hidden categories |
+| `POST household/link-codes` | | Creates a link code valid 48 hours; returns a link `…/?link=<code>` |
+| `POST household/join` | `{ linkCode }` | Joins that household (section 4.5) |
+| `POST household/leave` | | Stops sharing; leaves with a copy of the products |
 
-Conflicts: each item write carries the `updatedAt` the device saw. The
-server keeps the newer of the two (last change wins per item), which is
-enough for one person on two devices.
-
-### 5.4 Admin (owner only)
+### 5.5 Admin (owner only)
 
 | Method and path | Does |
 |---|---|
@@ -314,7 +394,7 @@ enough for one person on two devices.
 | `GET admin/users` | Lists accounts (email, name, created, last login) |
 | `POST admin/users/:id/reset` | Creates a reset link valid for 24 hours, for when someone forgets their password |
 
-### 5.5 Other
+### 5.6 Other
 
 `GET health` returns `{ ok: true }` and checks the database connection
 (used for monitoring and by the app to detect the backend).
@@ -380,10 +460,18 @@ relative URLs.
   arriving from an invite link), "Continue without account" (guest).
 - **Account menu**: name, change password, export my data, delete my
   account, log out.
-- **Usual list**:
-  - a star on each product row, or in its edit menu: "In my usual list";
-  - a button above the checklist: "Add my usual items" (with a count);
-  - "Save current list as usual" in the list panel.
+- **"Choose your products" after sign-up** (and later from the account
+  menu): one switch per category ("I buy meat and fish"), then the
+  products of the categories kept on, with every product ticked; untick
+  what you never buy. Skippable: everything stays on.
+- **Edit mode**: today's "delete" becomes "Hide from my list" (with undo),
+  for default and own products alike. A "Hidden products" screen lists
+  them with "Show again" (and "Delete for good" for own products).
+- **Share my list** (account menu): shows who is linked, creates a link to
+  send by WhatsApp, and "Stop sharing".
+- **Who ticked it**: in a shared list, a small initial next to items ticked
+  by someone else on another device ("A" for Anna). Only when the household
+  has more than one member.
 - **Admin page** (owner only): create invite link, list users, create reset
   link.
 
@@ -396,6 +484,17 @@ and to the current list. User products (`user-…` ids) become user
 products; default products missing from the saved catalogue become hidden.
 No leaves the account as it is. Either way, guest data stays on the device
 until the person logs out.
+
+### 7.4 Seeing what the other person ticked
+
+The alpha does not need instant updates. While the app is open and visible,
+it asks `GET list?since=<version>` every 30 seconds, and right away when the
+page comes back to the screen (e.g. Marc unlocks his phone in the shop).
+Most answers are an empty `304`, so this stays far below the free limits:
+two people with the app open for an hour make about 240 requests. When
+something changed, only the list is redrawn; a row being edited on this
+device is not touched until the edit ends. Live updates (WebSocket) can come
+after the alpha if 30 seconds feels slow.
 
 ## 8. Repository layout and deployment
 
@@ -445,15 +544,16 @@ Each phase ends with something that works and can be tried.
 | 0. Decisions and accounts | Answers to section 11; Cloudflare and Atlas accounts (EU region); secrets set | The owner signs off this plan |
 | 1. Skeleton | Worker serving the app at the alpha address; `health`; MongoDB connection; indexes script; test setup; deploy Action | The alpha address shows today's app, and `health` says the database is reachable |
 | 2. Accounts | Invites, register, login, logout, sessions, rate limits, change password, admin reset link, login screen, guest option | The owner and one invited person can log in on a phone; wrong passwords are limited |
-| 3. Products per user | `GET catalogue` merge, add / edit / hide products, variants, restore defaults, import from this device, prefs saved | A product added on the phone shows on the laptop |
-| 4. Lists | Current list synced per item, offline queue, usual list with star, "Add my usual items", "Save as usual" | Ticking on the phone shows on the laptop after a refresh; the usual list fills a new list in one tap |
-| 5. Alpha release | Export / delete account, admin page, weekly backup, i18n review, check on iPhone and Android, short "how to join" note | 5 to 10 invited people use it for two weeks |
+| 3. Own checklist | Households, `GET catalogue` merge, "Choose your products", hide / show products and categories, add / edit products, variants, restore defaults, import from this device, prefs saved | A vegetarian test account sees no meat, on phone and laptop |
+| 4. Lists | Current list synced per item, offline queue, refresh every 30 seconds | Ticking on the phone shows on the laptop within 30 seconds |
+| 5. Linked accounts | Link codes, join, leave, who-ticked initials | Two linked phones: one ticks at home, the other sees it in the shop |
+| 6. Alpha release | Export / delete account, admin page, weekly backup, i18n review, check on iPhone and Android, short "how to join" note | 5 to 10 invited people use it for two weeks |
 
 Rough size: phases 1 and 2 are the largest (about half the work); 3 and 4
-reuse most of today's logic.
+reuse most of today's logic; 5 is small because the data already belongs to
+households from phase 3.
 
-After the alpha, in no fixed order: shared household lists, history of sent
-lists, password-reset emails, custom domain, then the MCP / Claude part from
+After the alpha, in no fixed order: live updates, history of sent lists, password-reset emails, custom domain, then the MCP / Claude part from
 the earlier plan, added to the same Worker.
 
 ## 10. Privacy
@@ -463,29 +563,31 @@ the earlier plan, added to the same Worker.
 - Atlas cluster in the EU. Cloudflare serves from its global network.
 - Anyone can export their data and delete their account from the app.
 - A short privacy note (a few lines, in three languages) on the login
-  screen says what is stored and who can see it (the owner, as admin).
+  screen says what is stored and who can see it (the owner, as admin, and
+  the people a person links their account with).
 
 ## 11. Open questions for the owner
 
+Answered on 2026-12-06: the "default list" is each person's own set of
+products shown in the checklist (hide what you never buy); linked accounts
+share one checklist and one current list.
+
 1. **Stack**: Cloudflare Worker + MongoDB Atlas (recommended), or Firebase
    (less to build, but more lock-in and a big SDK in the app)?
-2. **"Default list"**: this plan reads it as a *usual list* of items (with
-   quantity and variant) that can be added to a new list in one tap. Did
-   you mean that, or "the products shown in my checklist" (which this plan
-   also stores per person)?
-3. **Sharing**: should two people in the same home share one current list
-   in the alpha, or is one list per person
-   enough for now? Sharing adds a `households` collection and an invite
-   to a household; the data model above can take it by making `ownerId`
-   point to a household.
-4. **Sign-up**: invite links only (recommended), open sign-up, or the owner
+2. **Linked checklist**: when two people link, this plan gives them one
+   shared checklist (anyone can hide or add products for both). The
+   alternative is one shared current list but a separate checklist each,
+   which is more work and makes the shop view harder to read. Shared
+   checklist OK?
+3. **Sign-up**: invite links only (recommended), open sign-up, or the owner
    creates every account?
-5. **Forgotten passwords**: is a reset link sent by the owner on WhatsApp
+4. **Forgotten passwords**: is a reset link sent by the owner on WhatsApp
    fine for the alpha?
-6. **Default catalogue updates**: today a saved catalogue never changes when
+5. **Default catalogue updates**: today a saved catalogue never changes when
    `data/products.json` changes. With accounts, improvements to the default
-   list would reach everyone (their own changes stay). OK?
-7. **Guest mode**: keep the public GitHub Pages app without accounts while
+   list (new products, translations) reach everyone, except in categories
+   they hid; their own changes stay. OK?
+6. **Guest mode**: keep the public GitHub Pages app without accounts while
    the alpha runs (recommended)?
-8. **Dependencies**: OK to add `mongodb` and `wrangler` in `server/` only?
-9. **Address**: free `…workers.dev` address for the alpha, or buy a domain?
+7. **Dependencies**: OK to add `mongodb` and `wrangler` in `server/` only?
+8. **Address**: free `…workers.dev` address for the alpha, or buy a domain?
