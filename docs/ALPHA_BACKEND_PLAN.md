@@ -2,8 +2,8 @@
 
 Status: proposal, 2026-12-06, updated the same day with the owner's
 answers on the default list and linked accounts. Nothing here is built
-yet. The live app on GitHub Pages (`main`) is not affected by anything in this plan until the
-owner decides to switch.
+yet. The live app on GitHub Pages (`main`) is not affected by anything in
+this plan until the owner decides to switch.
 
 This plan replaces, for now, the earlier
 [backend + MCP plan](https://github.com/JosepER/llistacompra/blob/production-agent/docs/PRODUCTION_AGENT_PLAN.md)
