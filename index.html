@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="Tick what you need from the supermarket and send the list on WhatsApp.">
   <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161816" media="(prefers-color-scheme: dark)">
@@ -40,7 +40,7 @@
     <!-- Checklist of products, plus the add-product form in edit mode -->
     <section class="checklist-panel">
       <div class="toolbar">
-        <input type="search" id="search" class="search-input" autocomplete="off"
+        <input type="search" id="search" class="search-input" autocomplete="off" enterkeyhint="search"
                data-i18n-placeholder="search.placeholder" data-i18n-aria-label="search.label">
         <button type="button" id="edit-toggle" class="button secondary" aria-pressed="false"></button>
       </div>
@@ -62,6 +62,10 @@
         <p class="form-error" id="add-error" role="alert"></p>
         <button type="submit" class="button primary" data-i18n="edit.add"></button>
       </form>
+
+      <div class="checklist-actions">
+        <button type="button" id="fold-all" class="button text" data-mode="fold"></button>
+      </div>
 
       <div id="checklist" class="checklist"></div>
     </section>

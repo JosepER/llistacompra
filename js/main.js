@@ -101,6 +101,7 @@ const dom = {
   addTranslations: byId("add-translations"),
   addError: byId("add-error"),
   checklist: byId("checklist"),
+  foldAll: /** @type {HTMLButtonElement} */ (byId("fold-all")),
   listLanguage: byId("list-language"),
   groupToggle: /** @type {HTMLInputElement} */ (byId("group-toggle")),
   importFile: /** @type {HTMLInputElement} */ (byId("import-file")),
@@ -181,23 +182,60 @@ function productName(productId) {
  */
 function renderChecklistKeepingFocus() {
   const active = /** @type {HTMLElement | null} */ (document.activeElement);
-  const focusedProductId = active?.dataset.productId;
-  const focusedAction = active?.dataset.action;
+  const focusedSelector = active ? controlSelector(active) : null;
+  const isSearching = state.search.trim() !== "";
+  const groups = groupProducts(state.catalogue, state.uiLanguage, state.search);
 
   renderChecklist(dom.checklist, {
-    groups: groupProducts(state.catalogue, state.uiLanguage, state.search),
+    groups,
     ticked: state.ticked,
     language: state.uiLanguage,
     editMode: state.editMode,
     openCommentId: state.openCommentId,
+    foldedCategoryIds: new Set(state.foldedCategoryIds),
+    isSearching,
     t,
   });
+  renderFoldAllButton(groups, isSearching);
 
-  if (focusedProductId && focusedAction && dom.checklist.contains(active) === false) {
-    const selector = `[data-product-id="${CSS.escape(focusedProductId)}"][data-action="${focusedAction}"]`;
-    const replacement = /** @type {HTMLElement | null} */ (dom.checklist.querySelector(selector));
-    replacement?.focus();
+  if (focusedSelector && active && !dom.checklist.contains(active)) {
+    /** @type {HTMLElement | null} */ (dom.checklist.querySelector(focusedSelector))?.focus();
   }
+}
+
+/**
+ * Build a CSS selector that finds the same control after a redraw, from
+ * its `data-action` and its product or category id.
+ * @param {HTMLElement} element - A checklist control.
+ * @returns {string | null} Selector, or null when the element is not one.
+ */
+function controlSelector(element) {
+  const { action, productId, categoryId } = element.dataset;
+  if (!action) {
+    return null;
+  }
+  if (productId) {
+    return `[data-action="${action}"][data-product-id="${CSS.escape(productId)}"]`;
+  }
+  if (categoryId) {
+    return `[data-action="${action}"][data-category-id="${CSS.escape(categoryId)}"]`;
+  }
+  return null;
+}
+
+/**
+ * Show "Fold all" while any category is open, "Show all" when all are
+ * folded. Hidden while searching, since search unfolds everything.
+ * @param {import("./catalogue.js").CategoryGroup[]} groups - Shown categories.
+ * @param {boolean} isSearching - A search is active.
+ * @returns {void}
+ */
+function renderFoldAllButton(groups, isSearching) {
+  const folded = new Set(state.foldedCategoryIds);
+  const allFolded = groups.every((group) => folded.has(group.category.id));
+  dom.foldAll.hidden = isSearching || groups.length === 0;
+  dom.foldAll.textContent = t(allFolded ? "checklist.unfoldAll" : "checklist.foldAll");
+  dom.foldAll.dataset.mode = allFolded ? "unfold" : "fold";
 }
 
 /**
@@ -292,6 +330,35 @@ function toggleProduct(productId, isTicked) {
   updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId });
   renderChecklistKeepingFocus();
   renderShoppingList();
+}
+
+/**
+ * Fold or unfold one category.
+ * @param {string} categoryId - Category id.
+ * @returns {void}
+ */
+function toggleCategory(categoryId) {
+  const folded = new Set(state.foldedCategoryIds);
+  if (folded.has(categoryId)) {
+    folded.delete(categoryId);
+  } else {
+    folded.add(categoryId);
+  }
+  updateState({ foldedCategoryIds: [...folded] });
+  renderChecklistKeepingFocus();
+}
+
+/**
+ * Fold every category, or unfold them all when they are all folded.
+ * @returns {void}
+ */
+function toggleAllCategories() {
+  const foldEverything = dom.foldAll.dataset.mode === "fold";
+  const foldedCategoryIds = foldEverything
+    ? state.catalogue.categories.map((category) => category.id)
+    : [];
+  updateState({ foldedCategoryIds });
+  renderChecklistKeepingFocus();
 }
 
 /**
@@ -669,7 +736,14 @@ function wireEvents() {
     }
   });
 
+  dom.foldAll.addEventListener("click", toggleAllCategories);
+
   dom.checklist.addEventListener("click", (event) => {
+    const foldButton = /** @type {HTMLElement} */ (event.target).closest('[data-action="fold"]');
+    if (foldButton instanceof HTMLElement && foldButton.dataset.categoryId) {
+      toggleCategory(foldButton.dataset.categoryId);
+      return;
+    }
     const target = productTarget(event);
     const quantity = target ? state.ticked[target.productId]?.quantity ?? 1 : 1;
     if (target?.action === "increase") {
@@ -729,11 +803,16 @@ async function start() {
     uiLanguage: stored.uiLanguage ?? detectLanguage(browserLanguages),
     listLanguage: stored.listLanguage,
     settings: stored.settings,
+    foldedCategoryIds: stored.foldedCategoryIds,
     editMode: false,
     search: "",
     openCommentId: null,
   };
   saveState(state);
+
+  // iOS Safari only applies :active (press feedback) when the page listens
+  // to touchstart; an empty passive listener is the standard switch.
+  document.addEventListener("touchstart", () => {}, { passive: true });
 
   wireEvents();
   renderAll();

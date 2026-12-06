@@ -35,6 +35,8 @@ import { MAX_NAME_LENGTH } from "./catalogue.js";
  * @property {boolean} editMode - Show delete buttons instead of checkboxes.
  * @property {string | null} openCommentId - Product whose (still empty)
  *   comment field the user has just opened with "Add comment".
+ * @property {Set<string>} foldedCategoryIds - Categories shown folded.
+ * @property {boolean} isSearching - A search is active (show everything).
  * @property {TranslateFn} t - Interface text lookup.
  */
 
@@ -305,20 +307,72 @@ export function renderChecklist(container, view) {
     );
     return;
   }
-  const sections = view.groups.map((group) => {
-    const headingId = `category-${group.category.id}`;
-    return createElement("section", { class: "category", "aria-labelledby": headingId }, [
-      createElement("h3", { id: headingId, class: "category-name" }, [
-        localizedName(group.category.name, view.language),
-      ]),
-      createElement(
-        "ul",
-        { class: "product-list" },
-        group.products.map((product) => createProductRow(product, view)),
-      ),
-    ]);
-  });
+  const sections = view.groups.map((group) => createCategorySection(group, view));
   container.replaceChildren(...sections);
+}
+
+/**
+ * Draw the "fold" chevron of a category heading (points down when open).
+ * @returns {SVGSVGElement} The icon (decorative).
+ */
+function createChevronIcon() {
+  const svg = document.createElementNS(SVG_NAMESPACE, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "icon chevron");
+  const path = document.createElementNS(SVG_NAMESPACE, "path");
+  path.setAttribute("d", "M6 9l6 6 6-6");
+  svg.append(path);
+  return svg;
+}
+
+/**
+ * Draw one category: a heading button that folds or unfolds it, and its
+ * product list.
+ *
+ * The heading shows how many products of the category are ticked, so a
+ * folded category still tells what is in the list. While searching, every
+ * category is shown unfolded so no match is hidden.
+ * @param {CategoryGroup} group - Category and its products.
+ * @param {ChecklistView} view - Checklist data.
+ * @returns {HTMLElement} The category section.
+ */
+function createCategorySection(group, view) {
+  const categoryId = group.category.id;
+  const headingId = `category-${categoryId}`;
+  const listId = `category-list-${categoryId}`;
+  const isFolded = !view.isSearching && view.foldedCategoryIds.has(categoryId);
+  const tickedCount = group.products.filter((product) => product.id in view.ticked).length;
+
+  const toggle = createElement(
+    "button",
+    {
+      type: "button",
+      id: headingId,
+      class: "category-toggle",
+      "aria-expanded": String(!isFolded),
+      "aria-controls": listId,
+      "data-action": "fold",
+      "data-category-id": categoryId,
+    },
+    [createElement("span", { class: "category-name" }, [localizedName(group.category.name, view.language)])],
+  );
+  if (tickedCount > 0) {
+    toggle.append(
+      createElement("span", { class: "category-count", "aria-hidden": "true" }, [String(tickedCount)]),
+      createElement("span", { class: "visually-hidden" }, [view.t("category.ticked", { count: tickedCount })]),
+    );
+  }
+  toggle.append(createChevronIcon());
+
+  return createElement("section", { class: "category", "data-folded": isFolded, "aria-labelledby": headingId }, [
+    createElement("h3", { class: "category-heading" }, [toggle]),
+    createElement(
+      "ul",
+      { class: "product-list", id: listId, hidden: isFolded },
+      group.products.map((product) => createProductRow(product, view)),
+    ),
+  ]);
 }
 
 // Add-product form -----------------------------------------------------------

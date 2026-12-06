@@ -38,7 +38,13 @@ Done and live:
   duplicate check.
 - Export/import the product catalogue as JSON (replace or merge), restore
   defaults.
+- Foldable categories (tap a heading; "Fold all" / "Show all"), remembered
+  between visits; folded headings show how many products are ticked.
 - Mobile "See your list" bar that hides while the list is on screen.
+- Phone polish: press feedback on every control (with the iOS `touchstart`
+  switch in main.js), hover styles only for mouse users, no long-press
+  callouts on controls, the keyboard resizes the layout on Android, tighter
+  rows under 360 px.
 - Light and dark mode.
 
 In pre-production (not visible to normal users):

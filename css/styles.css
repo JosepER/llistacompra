@@ -62,6 +62,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* No grey flash over tapped controls; each control has its own :active. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -73,7 +75,6 @@ body {
   line-height: 1.4;
   color: var(--color-text);
   background: var(--color-bg);
-  -webkit-tap-highlight-color: transparent;
 }
 
 h1,
@@ -131,6 +132,10 @@ textarea {
   max-width: 1100px;
   margin: 0 auto;
   padding: calc(var(--space) + env(safe-area-inset-top)) 0 var(--space);
+}
+
+.brand {
+  min-width: 0;
 }
 
 .brand h1 {
@@ -252,7 +257,7 @@ textarea {
   }
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .button.secondary:hover {
     border-color: var(--color-muted);
   }
@@ -356,16 +361,80 @@ textarea {
 
 .checklist {
   display: grid;
-  gap: var(--space);
+  gap: 10px;
+}
+
+.category-heading {
+  margin: 0 0 6px;
+  font-size: inherit;
+}
+
+/* The whole heading is a button that folds or unfolds its products. */
+.category-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--tap-size);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .category-name {
-  margin: 0 4px 6px;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-muted);
+}
+
+.category-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.chevron {
+  margin-left: auto;
+  color: var(--color-muted);
+  transition: transform 160ms ease-out;
+}
+
+.category[data-folded] .chevron {
+  transform: rotate(-90deg);
+}
+
+.category[data-folded] .category-heading {
+  margin-bottom: 0;
+}
+
+.checklist-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 4px;
+}
+
+/* Text only for screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .product-list {
@@ -463,7 +532,7 @@ textarea {
   touch-action: manipulation;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .add-comment-button:hover {
     color: var(--color-accent);
   }
@@ -713,11 +782,77 @@ textarea {
   color: var(--color-danger);
 }
 
+/* Touch: press feedback and no long-press callouts ------------------------ */
+
+/*
+ * Native buttons react the moment a finger lands, so every control gets an
+ * :active state (iOS needs the touchstart listener in main.js for this).
+ * Controls also never show the long-press copy/share callout.
+ */
+.button,
+.language-button,
+.stepper-button,
+.add-comment-button,
+.delete-button,
+.category-toggle,
+.jump-bar {
+  -webkit-touch-callout: none;
+  transition: transform 100ms ease-out, background-color 100ms ease-out;
+}
+
+.button:active,
+.language-button:active,
+.jump-bar:active {
+  transform: scale(0.97);
+}
+
+.jump-bar:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.stepper-button:active,
+.add-comment-button:active,
+.delete-button:active {
+  background: var(--color-accent-soft);
+}
+
+.category-toggle:active {
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-small);
+}
+
+/* Small phones: tighter ticked rows so long names keep room --------------- */
+
+@media (max-width: 360px) {
+  .product {
+    column-gap: 8px;
+    padding: 0 8px;
+  }
+
+  .stepper-button,
+  .add-comment-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .quantity-input {
+    width: 2em;
+  }
+
+  .toolbar .button {
+    padding: 0 12px;
+  }
+}
+
 /* Reduced motion ---------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
   .product,
-  .toast {
+  .toast,
+  .chevron,
+  .button,
+  .language-button,
+  .jump-bar {
     transition: none;
   }
 }

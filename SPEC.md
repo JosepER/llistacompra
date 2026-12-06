@@ -156,6 +156,12 @@ by side, with the generated list sticky on the right.
 - Unticking a product resets its quantity to 1 and clears its comment.
 - Ticks, quantities and comments are saved in `localStorage`, so closing the
   tab does not lose the list.
+- **Folding categories**: each category heading is a button that folds or
+  unfolds its products (a chevron shows the state). A folded heading still
+  shows how many of its products are ticked. A "Fold all" / "Show all"
+  button above the checklist folds or unfolds every category. Folded
+  categories are remembered between visits. While searching, every
+  category is shown unfolded so no match is hidden.
 - **Search box**: filters products by name in the current language, ignoring
   case and accents ("platan" finds "Plàtan"). Ticked products stay ticked
   when hidden by the filter.
@@ -322,6 +328,7 @@ Field notes:
 | `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
 | `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
 | `llistacompra.settings` | `{ "groupByCategory": true }` |
+| `llistacompra.foldedCategories` | Array of folded category ids |
 
 On first visit (no `llistacompra.catalogue`), load `data/products.json` and
 save it to `localStorage`. After that, the stored catalogue is the source of
