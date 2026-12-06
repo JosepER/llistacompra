@@ -1,6 +1,6 @@
 # llistacompra: specification
 
-Version 0.2 (draft), 2026-12-06
+Version 0.3 (draft), 2026-12-06
 
 Repository: <https://github.com/JosepER/llistacompra>, published with GitHub
 Pages at <https://joseper.github.io/llistacompra/>.
@@ -103,8 +103,12 @@ Single page, mobile first, one column. From top to bottom:
 |  [ ] Carrots                             |
 |  [x] Courgettes      [+c]  [-]  3  [+]   |
 |  [ ] Pineapple                           |
+| DAIRY AND EGGS                           |
+|  [x] Milk (brick)          [-]  2  [+]   |
+|      (Whole v)                           |
 | BREAD AND BAKERY                         |
 |  [x] Bread                 [-]  1  [+]   |
+|      (Any type v)                        |
 |      [ organic                     ]     |
 | ...                                      |
 +------------------------------------------+
@@ -125,7 +129,8 @@ Single page, mobile first, one column. From top to bottom:
 ```
 
 `[+c]` is the "Add comment" button; the comment field only appears after
-tapping it (as on the Bread row).
+tapping it (as on the Bread row). `(Whole v)` is the variant picker, only
+on products that have variants (section 6.1).
 
 On wide screens (≥ 900 px) the checklist and the generated list can sit side
 by side, with the generated list sticky on the right.
@@ -145,6 +150,14 @@ by side, with the generated list sticky on the right.
   units of the product as named in the catalogue: the product name carries
   the format or size when it matters (e.g. "Milk (brick)", "Coconut milk
   (200 ml)"), so "2 × Milk (brick)" means two bricks.
+- **Variant**: some products come in kinds that matter when shopping
+  (milk: whole, semi-skimmed...; yogurt: natural, 0% fat, Greek...). A
+  ticked row of such a product shows a pill-shaped drop-down below its name
+  that starts on "Any type"; picking a kind fills the pill. Only products
+  with `variants` in the catalogue (section 7.1) show it, so rows of other
+  products do not grow. The variant names are part of the catalogue, so
+  they are translated like product names. The picker uses the phone's own
+  drop-down (a native `<select>`).
 - **Comment**: a ticked row shows a small "Add comment" button (speech-bubble
   icon) next to the quantity. Tapping it opens a one-line text field
   ("Comment (optional)…") below the row, for extra details such as
@@ -153,8 +166,9 @@ by side, with the generated list sticky on the right.
   text, and closes again if left empty and Enter is pressed. Max 80
   characters. Comments are sent exactly
   as typed (they are not translated).
-- Unticking a product resets its quantity to 1 and clears its comment.
-- Ticks, quantities and comments are saved in `localStorage`, so closing the
+- Unticking a product resets its quantity to 1, its variant to "Any type"
+  and clears its comment.
+- Ticks, quantities, variants and comments are saved in `localStorage`, so closing the
   tab does not lose the list.
 - **Folding categories**: each category heading is a button that folds or
   unfolds its products (a chevron shows the state). A folded heading still
@@ -186,6 +200,10 @@ by side, with the generated list sticky on the right.
 - Pastanagues
 - 3 × Carbassons
 
+*Làctics i ous*
+- 2 × Llet (brick), sencera
+- Iogurt, 0% greix
+
 *Pa i forn*
 - Pa (ecològic)
 
@@ -202,8 +220,13 @@ Rules:
 - One product per line, starting with `- `.
 - Quantity: when it is more than 1, write it before the name as `N × `
   (`- 3 × Carbassons`). When it is 1, leave it out (`- Pastanagues`).
-- Comment: when not empty, add it in brackets after the name
-  (`- Pa (ecològic)`). With both: `- 2 × Llet (brick) (sense lactosa)`.
+- Variant: when one is chosen, add it after the name and a comma, in the
+  list language (`- 2 × Llet (brick), sencera`). A comma, not brackets,
+  so it does not mix with the format in the name or with the comment.
+  A variant id that the product no longer has is left out.
+- Comment: when not empty, add it in brackets after the name (and the
+  variant) (`- Pa (ecològic)`). With all three:
+  `- 2 × Llet (brick), sencera (sense lactosa)`.
 - Products in the same order as the checklist.
 - Option (setting, default on): "Group by category". When off, a flat list
   without category headings.
@@ -241,6 +264,8 @@ the ticked shopping list.
     - No duplicates in the same category: comparison ignores case and accents
       in the current language. Show an inline message if it exists already.
   - Optional (nice to have): edit an existing product's names or category.
+- User-added products have no variants in version 1 (variants come from
+  the default catalogue or an imported file).
 - User-added products get an id such as `user-<random uuid>` (from
   `crypto.randomUUID()`) and record the language they were created in
   (`createdIn`), used for the translation fallback in section 4.
@@ -260,7 +285,9 @@ file, the user chooses:
 
 - **Replace**: the imported catalogue replaces the current one.
 - **Merge**: products from the file are added; products whose `id` already
-  exists are updated with the imported names and category.
+  exists are updated with the imported names and category, and with the
+  imported variants when the file has any for that product (an older file
+  without variants keeps the current ones).
 
 After import, ticks for products that no longer exist are dropped. A message
 reports the result ("24 products imported").
@@ -268,11 +295,14 @@ reports the result ("24 products imported").
 **Validation** (reject the whole file with a clear message if any check fails):
 
 - Valid JSON.
-- `app` is `"llistacompra"` and `schemaVersion` is a supported number.
+- `app` is `"llistacompra"` and `schemaVersion` is a supported number
+  (1 or 2).
 - `categories` and `products` are arrays.
 - Every product has a non-empty string `id`, a `categoryId` that exists, and
   at least one non-empty name in `name`.
 - No duplicate ids.
+- `variants`, when present, is an array whose items each have an `id`
+  that is unique within the product and at least one non-empty name.
 - File size under 1 MB.
 
 The same JSON format is used for the shipped default file (section 7), so the
@@ -285,7 +315,7 @@ owner can edit the defaults, or a user can export, edit by hand and import.
 ```json
 {
   "app": "llistacompra",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "exportedAt": "2026-12-06T10:00:00Z",
   "categories": [
     {
@@ -300,6 +330,15 @@ owner can edit the defaults, or a user can export, edit by hand and import.
       "name": { "en": "Apples", "ca": "Pomes", "es": "Manzanas" }
     },
     {
+      "id": "milk-brick",
+      "categoryId": "dairy-eggs",
+      "name": { "en": "Milk (brick)", "ca": "Llet (brick)", "es": "Leche (brick)" },
+      "variants": [
+        { "id": "whole", "name": { "en": "whole", "ca": "sencera", "es": "entera" } },
+        { "id": "skimmed", "name": { "en": "skimmed", "ca": "desnatada", "es": "desnatada" } }
+      ]
+    },
+    {
       "id": "user-3f2a9c1e-7b4d-4e0a-9d1f-2c6b8e5a1f00",
       "categoryId": "other",
       "name": { "ca": "Paper de forn" },
@@ -312,11 +351,18 @@ owner can edit the defaults, or a user can export, edit by hand and import.
 Field notes:
 
 - `schemaVersion`: integer; increase it when the format changes and keep a
-  migration function for old files.
+  migration function for old files. Current: **2**. Version 2 added
+  `variants`; version 1 files are still read (they simply have no
+  variants) and everything is written as version 2.
 - `exportedAt`: ISO 8601 timestamp; informative only, absent in the default
   file.
 - `name`: object with optional `en`, `ca`, `es` keys; at least one required.
 - `createdIn`: optional; only for user-added products.
+- `variants`: optional; the kinds of the product the user can pick from
+  (section 6.1). Each has an `id` (unique within the product) and a `name`
+  per language, written as it reads after the product name in the list
+  ("whole", "0% fat", "Greek"); the picker shows it with a capital first
+  letter. Leave it out for products where the kind does not matter.
 - Category order in the array is the display order.
 
 ### 7.2 `localStorage` keys
@@ -324,7 +370,7 @@ Field notes:
 | Key | Content |
 |---|---|
 | `llistacompra.catalogue` | The catalogue, same format as 7.1 |
-| `llistacompra.ticked` | Object keyed by ticked product id: `{ "courgettes": { "quantity": 3, "comment": "" } }` |
+| `llistacompra.ticked` | Object keyed by ticked product id: `{ "milk-brick": { "quantity": 2, "variantId": "whole", "comment": "" } }` (`variantId` is `""` for "Any type"; older entries without it read as `""`) |
 | `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
 | `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
 | `llistacompra.settings` | `{ "groupByCategory": true }` |
@@ -334,6 +380,15 @@ On first visit (no `llistacompra.catalogue`), load `data/products.json` and
 save it to `localStorage`. After that, the stored catalogue is the source of
 truth; updates to the shipped default file do not overwrite the user's
 catalogue (they can use **Restore defaults**).
+
+Exception, once per format change: when the stored catalogue was saved
+with an older `schemaVersion`, the app loads `data/products.json` at
+start-up and upgrades the stored catalogue. From version 1 to 2 it gives
+the variants of the default file to products with the same id that have
+none, and adds the products new in version 2 (`skyr`) unless the user
+already has them. Names, categories, deleted products and user-added
+products are left alone. If the default file cannot be loaded, the stored
+catalogue is used as it is.
 
 ## 8. Default catalogue
 
@@ -371,7 +426,8 @@ When the format or size matters, it goes in the product name in brackets
 | `blackberries` | fruit-veg | Blackberries | Mores | Moras |
 | `raspberries` | fruit-veg | Raspberries | Gerds | Frambuesas |
 | `milk-brick` | dairy-eggs | Milk (brick) | Llet (brick) | Leche (brick) |
-| `yoghurt` | dairy-eggs | Yoghurt | Iogurt | Yogur |
+| `yoghurt` | dairy-eggs | Yogurt | Iogurt | Yogur |
+| `skyr` | dairy-eggs | Skyr | Skyr | Skyr |
 | `cottage-cheese` | dairy-eggs | Cottage cheese | Formatge cottage | Queso cottage |
 | `butter` | dairy-eggs | Butter | Mantega | Mantequilla |
 | `eggs` | dairy-eggs | Eggs | Ous | Huevos |
@@ -393,6 +449,19 @@ When the format or size matters, it goes in the product name in brackets
 | `toilet-paper` | household | Toilet paper | Paper higiènic | Papel higiénico |
 | `kitchen-roll` | household | Kitchen roll | Paper de cuina | Papel de cocina |
 | `washing-up-liquid` | household | Washing-up liquid | Rentaplats | Lavavajillas |
+
+Products with variants (EN / CA / ES), in picker order:
+
+| Product id | Variants |
+|---|---|
+| `milk-brick` | whole / sencera / entera; semi-skimmed / semidesnatada / semidesnatada; skimmed / desnatada / desnatada; lactose-free / sense lactosa / sin lactosa |
+| `yoghurt` | natural; 0% fat / 0% greix / 0% grasa; Greek / grec / griego; flavoured / de sabors / de sabores |
+| `skyr` | natural; flavoured / de sabors / de sabores |
+| `bread` | white / blanc / blanco; wholemeal / integral / integral; seeded / amb llavors / con semillas |
+| `rice` | white / blanc / blanco; brown / integral / integral; basmati; round (paella) / rodó (paella) / redondo (paella) |
+| `coffee` | ground / molt / molido; beans / en gra / en grano; capsules / càpsules / cápsulas |
+| `water` | still / sense gas / sin gas; sparkling / amb gas / con gas |
+| `tofu` | firm / ferm / firme; silken / sedós / sedoso; smoked / fumat / ahumado |
 
 ## 9. Interface text (initial set)
 
@@ -421,6 +490,8 @@ same keys. Starting set:
 | `item.decrease` | Fewer | Menys | Menos |
 | `item.increase` | More | Més | Más |
 | `item.comment` | Comment (optional)… | Comentari (opcional)… | Comentario (opcional)… |
+| `item.variantAny` | Any type | Qualsevol tipus | Cualquier tipo |
+| `item.variant` | Type of {name} | Tipus de {name} | Tipo de {name} |
 | `list.clear` | Clear ticks | Desmarca-ho tot | Desmarcar todo |
 | `list.copy` | Copy text | Copia el text | Copiar texto |
 | `list.copied` | Copied! | Copiat! | ¡Copiado! |
@@ -444,9 +515,7 @@ llistacompra/
 ├── index.html
 ├── css/
 │   ├── styles.css
-│   └── themes/         # pre-prod themes (section 15)
-│       ├── pop.css
-│       └── market.css
+│   └── themes/         # pre-prod themes, when there are any (section 15)
 ├── js/
 │   ├── main.js          # start-up: load data, wire events, first render
 │   ├── state.js         # load/save state in localStorage
@@ -521,7 +590,11 @@ Design notes:
 11. Importing a malformed file shows an error and changes nothing.
 12. The app works with no network access to third-party servers (only its own
     files).
-13. The site works at `https://joseper.github.io/llistacompra/` (relative
+13. Ticking "Milk (brick)" shows an "Any type" picker; choosing "Whole"
+    and quantity 2 writes `- 2 × Milk (brick), whole`, and switching the
+    list language to Catalan writes `- 2 × Llet (brick), sencera`.
+    Products without variants (e.g. "Apples") show no picker.
+14. The site works at `https://joseper.github.io/llistacompra/` (relative
     paths load correctly under the `/llistacompra/` sub-path).
 
 ## 13. Possible later additions
@@ -540,12 +613,15 @@ Resolved in version 0.2: quantities and comments are in version 1; English
 is the default language; hosting on GitHub Pages; no offline mode;
 "Pan no pan" is just bread (merged into "Bread").
 
-Still open:
+Resolved in version 0.3:
 
-1. "Yogur de los dos": which two yoghurts? They could be two separate
-   products (e.g. "Yoghurt (natural)" and "Yoghurt (Greek)") instead of one.
-2. Coconut milk size: the spec uses 200 ml (a small brick); 200 cl would be
-   2 litres.
+- The **Market** theme is the production look (section 15).
+- "Yogur de los dos" just means yogurt: one "Yogurt" product, plus a
+  separate "Skyr" product. Kinds (natural, 0% fat, Greek...) are picked
+  with the new per-product variants (section 6.1).
+- Coconut milk is 200 ml (a small brick).
+
+No open questions right now.
 
 ## 15. Pre-production themes
 
@@ -562,12 +638,14 @@ Candidate visual designs are tried out without touching production:
   phone-sized frames.
 - Themes use system fonts only (no font downloads), in line with section 11.
 
-Current candidates:
+Current candidates: none. `previewThemes` is empty.
 
-| Theme | URL | Look |
-|---|---|---|
-| Pop | `?theme=pop` | Hot pink and butter yellow on cream, chunky rounded type, pill buttons, colour-blocked category chips, yellow list card |
-| Market | `?theme=market` | Deep green, lime, orange and raspberry on cream, serif logo, "stamp" category badges, green list card |
+History: in version 0.3 the owner chose **Market** (deep green, lime,
+orange and raspberry on cream, serif logo, "stamp" category badges, green
+list card) and it became the production look in `css/styles.css`. The
+other candidate, **Pop** (hot pink and butter yellow), was retired; it is
+in the git history (`css/themes/pop.css`) if it is wanted again, but it
+was written on top of the old look and would need rework.
 
 To promote a theme to production: move its token values into `:root` in
 `css/styles.css` (and its component rules into the matching sections),

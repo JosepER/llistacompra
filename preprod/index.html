@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
   Pre-production preview: the production look and the candidate themes
-  side by side, each in a phone-sized frame. Not linked from the app.
+  (SPEC.md, 15) side by side, each in a phone-sized frame. Not linked from
+  the app. Add a <figure> per theme listed in previewThemes in index.html.
   All frames share the same saved data (same site), so a tick made in one
   frame shows up in the others after reloading this page.
 -->
@@ -60,19 +61,11 @@
 </head>
 <body>
   <h1>llistacompra · pre-prod themes</h1>
-  <p>Candidate looks for the app. Each frame is the real app; open one full screen to try it on a phone.</p>
+  <p>Candidate looks for the app. Each frame is the real app; open one full screen to try it on a phone. No candidate theme right now: the Market theme became the production look.</p>
   <div class="frames">
     <figure>
-      <figcaption>Production (current) <a href="../">Open</a></figcaption>
+      <figcaption>Production <a href="../">Open</a></figcaption>
       <iframe src="../" title="Production look"></iframe>
-    </figure>
-    <figure>
-      <figcaption>Pop <a href="../?theme=pop">Open</a></figcaption>
-      <iframe src="../?theme=pop" title="Pop theme"></iframe>
-    </figure>
-    <figure>
-      <figcaption>Market <a href="../?theme=market">Open</a></figcaption>
-      <iframe src="../?theme=market" title="Market theme"></iframe>
     </figure>
   </div>
 </body>

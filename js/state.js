@@ -39,6 +39,8 @@ import { sanitizeTicked } from "./shopping-list.js";
  * What was found in localStorage; null where nothing valid was stored.
  * @typedef {object} StoredState
  * @property {Catalogue | null} catalogue - Stored catalogue.
+ * @property {number} catalogueVersion - Format the stored catalogue was
+ *   saved in (0 when there is none).
  * @property {TickedItems} ticked - Stored ticks ({} when none).
  * @property {Language | null} uiLanguage - Stored interface language.
  * @property {Language | null} listLanguage - Stored list language.
@@ -108,6 +110,7 @@ export function loadStoredState() {
   const folded = readJson(STORAGE_KEYS.foldedCategories);
   return {
     catalogue: catalogueResult.valid ? catalogueResult.catalogue : null,
+    catalogueVersion: catalogueResult.valid ? catalogueResult.sourceVersion : 0,
     ticked: sanitizeTicked(readJson(STORAGE_KEYS.ticked)),
     uiLanguage: isSupportedLanguage(uiLanguage) ? uiLanguage : null,
     listLanguage: isSupportedLanguage(listLanguage) ? listLanguage : null,
