@@ -570,24 +570,20 @@ the earlier plan, added to the same Worker.
 
 Answered on 2026-12-06: the "default list" is each person's own set of
 products shown in the checklist (hide what you never buy); linked accounts
-share one checklist and one current list.
+share one checklist and one current list (confirmed: one shared checklist,
+not one each).
 
 1. **Stack**: Cloudflare Worker + MongoDB Atlas (recommended), or Firebase
    (less to build, but more lock-in and a big SDK in the app)?
-2. **Linked checklist**: when two people link, this plan gives them one
-   shared checklist (anyone can hide or add products for both). The
-   alternative is one shared current list but a separate checklist each,
-   which is more work and makes the shop view harder to read. Shared
-   checklist OK?
-3. **Sign-up**: invite links only (recommended), open sign-up, or the owner
+2. **Sign-up**: invite links only (recommended), open sign-up, or the owner
    creates every account?
-4. **Forgotten passwords**: is a reset link sent by the owner on WhatsApp
+3. **Forgotten passwords**: is a reset link sent by the owner on WhatsApp
    fine for the alpha?
-5. **Default catalogue updates**: today a saved catalogue never changes when
+4. **Default catalogue updates**: today a saved catalogue never changes when
    `data/products.json` changes. With accounts, improvements to the default
    list (new products, translations) reach everyone, except in categories
    they hid; their own changes stay. OK?
-6. **Guest mode**: keep the public GitHub Pages app without accounts while
+5. **Guest mode**: keep the public GitHub Pages app without accounts while
    the alpha runs (recommended)?
-7. **Dependencies**: OK to add `mongodb` and `wrangler` in `server/` only?
-8. **Address**: free `…workers.dev` address for the alpha, or buy a domain?
+6. **Dependencies**: OK to add `mongodb` and `wrangler` in `server/` only?
+7. **Address**: free `…workers.dev` address for the alpha, or buy a domain?
