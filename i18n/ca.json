@@ -27,6 +27,8 @@
   "item.addComment": "Afegeix un comentari",
   "item.comment": "Comentari (opcional)…",
   "item.commentLabel": "Comentari per a {name}",
+  "item.variant": "Tipus de {name}",
+  "item.variantAny": "Qualsevol tipus",
   "list.heading": "La teva llista",
   "list.jump": "Mira la llista",
   "list.empty": "Marca productes per fer la llista",

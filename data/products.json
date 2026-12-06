@@ -1,6 +1,6 @@
 {
   "app": "llistacompra",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "categories": [
     { "id": "fruit-veg", "name": { "en": "Fruit and vegetables", "ca": "Fruita i verdura", "es": "Fruta y verdura" } },
     { "id": "dairy-eggs", "name": { "en": "Dairy and eggs", "ca": "Làctics i ous", "es": "Lácteos y huevos" } },
@@ -26,26 +26,76 @@
     { "id": "pineapple", "categoryId": "fruit-veg", "name": { "en": "Pineapple", "ca": "Pinya", "es": "Piña" } },
     { "id": "blackberries", "categoryId": "fruit-veg", "name": { "en": "Blackberries", "ca": "Mores", "es": "Moras" } },
     { "id": "raspberries", "categoryId": "fruit-veg", "name": { "en": "Raspberries", "ca": "Gerds", "es": "Frambuesas" } },
-    { "id": "milk-brick", "categoryId": "dairy-eggs", "name": { "en": "Milk (brick)", "ca": "Llet (brick)", "es": "Leche (brick)" } },
-    { "id": "yoghurt", "categoryId": "dairy-eggs", "name": { "en": "Yoghurt", "ca": "Iogurt", "es": "Yogur" } },
+    { "id": "milk-brick", "categoryId": "dairy-eggs", "name": { "en": "Milk (brick)", "ca": "Llet (brick)", "es": "Leche (brick)" },
+      "variants": [
+        { "id": "whole", "name": { "en": "whole", "ca": "sencera", "es": "entera" } },
+        { "id": "semi-skimmed", "name": { "en": "semi-skimmed", "ca": "semidesnatada", "es": "semidesnatada" } },
+        { "id": "skimmed", "name": { "en": "skimmed", "ca": "desnatada", "es": "desnatada" } },
+        { "id": "lactose-free", "name": { "en": "lactose-free", "ca": "sense lactosa", "es": "sin lactosa" } }
+      ]
+    },
+    { "id": "yoghurt", "categoryId": "dairy-eggs", "name": { "en": "Yogurt", "ca": "Iogurt", "es": "Yogur" },
+      "variants": [
+        { "id": "natural", "name": { "en": "natural", "ca": "natural", "es": "natural" } },
+        { "id": "fat-free", "name": { "en": "0% fat", "ca": "0% greix", "es": "0% grasa" } },
+        { "id": "greek", "name": { "en": "Greek", "ca": "grec", "es": "griego" } },
+        { "id": "flavoured", "name": { "en": "flavoured", "ca": "de sabors", "es": "de sabores" } }
+      ]
+    },
+    { "id": "skyr", "categoryId": "dairy-eggs", "name": { "en": "Skyr", "ca": "Skyr", "es": "Skyr" },
+      "variants": [
+        { "id": "natural", "name": { "en": "natural", "ca": "natural", "es": "natural" } },
+        { "id": "flavoured", "name": { "en": "flavoured", "ca": "de sabors", "es": "de sabores" } }
+      ]
+    },
     { "id": "cottage-cheese", "categoryId": "dairy-eggs", "name": { "en": "Cottage cheese", "ca": "Formatge cottage", "es": "Queso cottage" } },
     { "id": "butter", "categoryId": "dairy-eggs", "name": { "en": "Butter", "ca": "Mantega", "es": "Mantequilla" } },
     { "id": "eggs", "categoryId": "dairy-eggs", "name": { "en": "Eggs", "ca": "Ous", "es": "Huevos" } },
-    { "id": "bread", "categoryId": "bakery", "name": { "en": "Bread", "ca": "Pa", "es": "Pan" } },
+    { "id": "bread", "categoryId": "bakery", "name": { "en": "Bread", "ca": "Pa", "es": "Pan" },
+      "variants": [
+        { "id": "white", "name": { "en": "white", "ca": "blanc", "es": "blanco" } },
+        { "id": "wholemeal", "name": { "en": "wholemeal", "ca": "integral", "es": "integral" } },
+        { "id": "seeded", "name": { "en": "seeded", "ca": "amb llavors", "es": "con semillas" } }
+      ]
+    },
     { "id": "chicken", "categoryId": "meat-fish", "name": { "en": "Chicken", "ca": "Pollastre", "es": "Pollo" } },
     { "id": "salmon", "categoryId": "meat-fish", "name": { "en": "Salmon", "ca": "Salmó", "es": "Salmón" } },
     { "id": "tuna-tin", "categoryId": "meat-fish", "name": { "en": "Tuna (tin)", "ca": "Tonyina (llauna)", "es": "Atún (lata)" } },
-    { "id": "tofu", "categoryId": "plant-protein", "name": { "en": "Tofu", "ca": "Tofu", "es": "Tofu" } },
+    { "id": "tofu", "categoryId": "plant-protein", "name": { "en": "Tofu", "ca": "Tofu", "es": "Tofu" },
+      "variants": [
+        { "id": "firm", "name": { "en": "firm", "ca": "ferm", "es": "firme" } },
+        { "id": "silken", "name": { "en": "silken", "ca": "sedós", "es": "sedoso" } },
+        { "id": "smoked", "name": { "en": "smoked", "ca": "fumat", "es": "ahumado" } }
+      ]
+    },
     { "id": "plant-based-fillets", "categoryId": "plant-protein", "name": { "en": "Plant-based fillets", "ca": "Filets vegetals", "es": "Filetes vegetales" } },
     { "id": "chickpeas", "categoryId": "plant-protein", "name": { "en": "Chickpeas", "ca": "Cigrons", "es": "Garbanzos" } },
     { "id": "lentils", "categoryId": "plant-protein", "name": { "en": "Lentils", "ca": "Llenties", "es": "Lentejas" } },
-    { "id": "rice", "categoryId": "pantry", "name": { "en": "Rice", "ca": "Arròs", "es": "Arroz" } },
+    { "id": "rice", "categoryId": "pantry", "name": { "en": "Rice", "ca": "Arròs", "es": "Arroz" },
+      "variants": [
+        { "id": "white", "name": { "en": "white", "ca": "blanc", "es": "blanco" } },
+        { "id": "brown", "name": { "en": "brown", "ca": "integral", "es": "integral" } },
+        { "id": "basmati", "name": { "en": "basmati", "ca": "basmati", "es": "basmati" } },
+        { "id": "round", "name": { "en": "round (paella)", "ca": "rodó (paella)", "es": "redondo (paella)" } }
+      ]
+    },
     { "id": "pasta", "categoryId": "pantry", "name": { "en": "Pasta", "ca": "Pasta", "es": "Pasta" } },
     { "id": "olive-oil", "categoryId": "pantry", "name": { "en": "Olive oil", "ca": "Oli d'oliva", "es": "Aceite de oliva" } },
     { "id": "soy-sauce", "categoryId": "pantry", "name": { "en": "Soy sauce", "ca": "Salsa de soja", "es": "Salsa de soja" } },
     { "id": "coconut-milk", "categoryId": "pantry", "name": { "en": "Coconut milk (200 ml)", "ca": "Llet de coco (200 ml)", "es": "Leche de coco (200 ml)" } },
-    { "id": "coffee", "categoryId": "pantry", "name": { "en": "Coffee", "ca": "Cafè", "es": "Café" } },
-    { "id": "water", "categoryId": "drinks", "name": { "en": "Water", "ca": "Aigua", "es": "Agua" } },
+    { "id": "coffee", "categoryId": "pantry", "name": { "en": "Coffee", "ca": "Cafè", "es": "Café" },
+      "variants": [
+        { "id": "ground", "name": { "en": "ground", "ca": "molt", "es": "molido" } },
+        { "id": "beans", "name": { "en": "beans", "ca": "en gra", "es": "en grano" } },
+        { "id": "capsules", "name": { "en": "capsules", "ca": "càpsules", "es": "cápsulas" } }
+      ]
+    },
+    { "id": "water", "categoryId": "drinks", "name": { "en": "Water", "ca": "Aigua", "es": "Agua" },
+      "variants": [
+        { "id": "still", "name": { "en": "still", "ca": "sense gas", "es": "sin gas" } },
+        { "id": "sparkling", "name": { "en": "sparkling", "ca": "amb gas", "es": "con gas" } }
+      ]
+    },
     { "id": "toilet-paper", "categoryId": "household", "name": { "en": "Toilet paper", "ca": "Paper higiènic", "es": "Papel higiénico" } },
     { "id": "kitchen-roll", "categoryId": "household", "name": { "en": "Kitchen roll", "ca": "Paper de cuina", "es": "Papel de cocina" } },
     { "id": "washing-up-liquid", "categoryId": "household", "name": { "en": "Washing-up liquid", "ca": "Rentaplats", "es": "Lavavajillas" } }

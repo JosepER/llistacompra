@@ -16,9 +16,11 @@ import {
   mergeCatalogues,
   removeProduct,
   restoreProduct,
+  SCHEMA_VERSION,
+  upgradeCatalogue,
   validateCatalogue,
 } from "../js/catalogue.js";
-import { detectLanguage, localizedName, translate } from "../js/i18n.js";
+import { capitalizeFirst, detectLanguage, localizedName, translate } from "../js/i18n.js";
 import {
   buildShoppingListText,
   clampQuantity,
@@ -54,6 +56,12 @@ test("localizedName falls back to the creation language, then others", () => {
   assert.equal(localizedName({ en: "Bread" }, "en"), "Bread");
 });
 
+test("capitalizeFirst only changes the first letter", () => {
+  assert.equal(capitalizeFirst("whole", "en"), "Whole");
+  assert.equal(capitalizeFirst("0% fat", "en"), "0% fat");
+  assert.equal(capitalizeFirst("", "ca"), "");
+});
+
 test("translate fills placeholders and keeps unknown keys", () => {
   assert.equal(translate({ k: "{count} products" }, "k", { count: 3 }), "3 products");
   assert.equal(translate({}, "missing.key"), "missing.key");
@@ -86,6 +94,50 @@ test("validateCatalogue rejects malformed data", () => {
     ],
   };
   assert.equal(validateCatalogue(duplicateIds).valid, false);
+  const badVariants = {
+    ...unknownCategory,
+    products: [{ id: "p", categoryId: "a", name: { en: "P" }, variants: [{ id: "v", name: {} }] }],
+  };
+  assert.equal(validateCatalogue(badVariants).valid, false);
+  assert.equal(validateCatalogue({ ...unknownCategory, schemaVersion: 3 }).valid, false);
+});
+
+test("validateCatalogue reads version 1 files as the current version", () => {
+  const result = validateCatalogue({
+    app: "llistacompra",
+    schemaVersion: 1,
+    categories: [{ id: "a", name: { en: "A" } }],
+    products: [{ id: "p", categoryId: "a", name: { en: "P" } }],
+  });
+  assert.ok(result.valid);
+  assert.equal(result.sourceVersion, 1);
+  assert.equal(result.catalogue.schemaVersion, SCHEMA_VERSION);
+  assert.equal(result.catalogue.products[0].variants, undefined);
+});
+
+test("upgradeCatalogue adds variants and new products to a version 1 catalogue", () => {
+  const withoutV2 = {
+    ...catalogue,
+    products: catalogue.products
+      .filter((product) => product.id !== "skyr")
+      .map(({ variants: _variants, ...product }) => product),
+  };
+  const userProduct = { id: "user-1", categoryId: "other", name: { ca: "Paper de forn" } };
+  const saved = addProduct(withoutV2, userProduct);
+  const upgraded = upgradeCatalogue(saved, 1, catalogue);
+
+  const milk = upgraded.products.find((product) => product.id === "milk-brick");
+  assert.deepEqual(milk?.variants?.map((variant) => variant.id), ["whole", "semi-skimmed", "skimmed", "lactose-free"]);
+  assert.ok(upgraded.products.some((product) => product.id === "skyr"));
+  assert.ok(upgraded.products.some((product) => product.id === "user-1"));
+  assert.equal(saved.products.find((product) => product.id === "milk-brick")?.variants, undefined);
+  assert.equal(upgradeCatalogue(saved, SCHEMA_VERSION, catalogue), saved);
+});
+
+test("upgradeCatalogue does not bring back a product the user deleted", () => {
+  const removal = removeProduct(catalogue, "yoghurt");
+  const upgraded = upgradeCatalogue(removal.catalogue, 1, catalogue);
+  assert.equal(upgraded.products.some((product) => product.id === "yoghurt"), false);
 });
 
 test("groupProducts sorts by name and filters ignoring accents", () => {
@@ -120,6 +172,16 @@ test("mergeCatalogues adds new products and updates existing ones", () => {
   assert.equal(merged.products.find((product) => product.id === "eggs")?.name.en, "Free-range eggs");
 });
 
+test("mergeCatalogues keeps current variants when the file has none", () => {
+  const imported = {
+    ...catalogue,
+    products: [{ id: "milk-brick", categoryId: "dairy-eggs", name: { en: "Milk" } }],
+  };
+  const milk = mergeCatalogues(catalogue, imported).products.find((product) => product.id === "milk-brick");
+  assert.equal(milk?.name.en, "Milk");
+  assert.equal(milk?.variants?.length, 4);
+});
+
 test("exportFileName uses the local date", () => {
   assert.equal(exportFileName(new Date(2026, 11, 6)), "llistacompra-products-2026-12-06.json");
 });
@@ -133,16 +195,20 @@ test("clampQuantity keeps quantities between 1 and 99", () => {
   assert.equal(clampQuantity("3"), 3);
 });
 
-test("formatItemLine writes quantity above 1 and comment in brackets", () => {
-  assert.equal(formatItemLine("Pastanagues", { quantity: 1, comment: "" }), "- Pastanagues");
-  assert.equal(formatItemLine("Carbassons", { quantity: 3, comment: "" }), "- 3 × Carbassons");
-  assert.equal(formatItemLine("Pa", { quantity: 1, comment: " ecològic " }), "- Pa (ecològic)");
+test("formatItemLine writes quantity above 1, variant after a comma and comment in brackets", () => {
+  assert.equal(formatItemLine("Pastanagues", { quantity: 1, variantId: "", comment: "" }), "- Pastanagues");
+  assert.equal(formatItemLine("Carbassons", { quantity: 3, variantId: "", comment: "" }), "- 3 × Carbassons");
+  assert.equal(formatItemLine("Pa", { quantity: 1, variantId: "", comment: " ecològic " }), "- Pa (ecològic)");
+  assert.equal(
+    formatItemLine("Milk (brick)", { quantity: 2, variantId: "whole", comment: "lactose-free" }, "whole"),
+    "- 2 × Milk (brick), whole (lactose-free)",
+  );
 });
 
 test("buildShoppingListText groups by category in the list language", () => {
   const ticked = {
-    courgettes: { quantity: 3, comment: "" },
-    bread: { quantity: 1, comment: "ecològic" },
+    courgettes: { quantity: 3, variantId: "", comment: "" },
+    bread: { quantity: 1, variantId: "", comment: "ecològic" },
   };
   const text = buildShoppingListText({
     catalogue,
@@ -160,7 +226,7 @@ test("buildShoppingListText groups by category in the list language", () => {
 test("buildShoppingListText can write a flat list, and is empty without ticks", () => {
   const text = buildShoppingListText({
     catalogue,
-    ticked: { eggs: { quantity: 2, comment: "" } },
+    ticked: { eggs: { quantity: 2, variantId: "", comment: "" } },
     language: "es",
     title: "Lista de la compra",
     groupByCategory: false,
@@ -172,9 +238,24 @@ test("buildShoppingListText can write a flat list, and is empty without ticks", 
   );
 });
 
+test("buildShoppingListText writes the chosen variant in the list language", () => {
+  const ticked = {
+    yoghurt: { quantity: 4, variantId: "fat-free", comment: "" },
+    "milk-brick": { quantity: 1, variantId: "no-longer-exists", comment: "" },
+  };
+  const text = buildShoppingListText({
+    catalogue,
+    ticked,
+    language: "es",
+    title: "Lista de la compra",
+    groupByCategory: false,
+  });
+  assert.equal(text, "🛒 Lista de la compra\n\n- Leche (brick)\n- 4 × Yogur, 0% grasa");
+});
+
 test("sanitizeTicked and pruneTicked clean stored ticks", () => {
   const ticked = sanitizeTicked({ eggs: { quantity: 500, comment: 3 }, gone: {} });
-  assert.deepEqual(ticked.eggs, { quantity: 99, comment: "" });
+  assert.deepEqual(ticked.eggs, { quantity: 99, variantId: "", comment: "" });
   assert.deepEqual(Object.keys(pruneTicked(ticked, catalogue)), ["eggs"]);
   assert.deepEqual(sanitizeTicked("nonsense"), {});
 });

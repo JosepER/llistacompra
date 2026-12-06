@@ -20,7 +20,7 @@ no accounts: everything is saved in the browser's `localStorage`.
 | Repository | <https://github.com/JosepER/llistacompra> (public, branch `main`) |
 | Hosting | GitHub Pages, `main` branch, repository root. Every push to `main` goes live in about a minute |
 | Specification | [SPEC.md](SPEC.md) |
-| Default products | [data/products.json](data/products.json) (36 products, 9 categories) |
+| Default products | [data/products.json](data/products.json) (37 products, 9 categories, `schemaVersion` 2) |
 
 ## Status
 
@@ -30,8 +30,13 @@ Done and live:
 - Quantity stepper (1–99) and an optional comment per ticked product. The
   comment field is hidden behind an "Add comment" button so ticked rows
   stay one line high.
+- Product variants: milk, yogurt, skyr, bread, rice, coffee, water and tofu
+  show an "Any type" picker when ticked (e.g. milk → whole, yogurt → 0%
+  fat). The chosen kind goes in the list text after a comma:
+  `- 2 × Milk (brick), whole`. Variants live in the catalogue
+  (`variants` on a product), translated like names.
 - Generated WhatsApp text (category headings in bold, `- 3 × Courgettes`,
-  `- Bread (organic)`), in a list language that can differ from the
+  `- Bread (organic)`, `- Yogurt, 0% fat`), in a list language that can differ from the
   interface language. Copy, "Send via WhatsApp" (`wa.me` link) and the
   system share sheet on phones.
 - Edit mode: add products (with optional translations), delete with undo,
@@ -46,13 +51,13 @@ Done and live:
   callouts on controls, the keyboard resizes the layout on Android, tighter
   rows under 360 px.
 - Light and dark mode.
+- The **Market** look (deep green, lime, orange and raspberry on cream,
+  serif logo, "stamp" category badges, green list card), chosen by the
+  owner from the two pre-prod candidates. It is now plain
+  `css/styles.css`; the Pop candidate was retired (SPEC.md section 15).
 
-In pre-production (not visible to normal users):
-
-- Two candidate themes, **Pop** (`?theme=pop`) and **Market**
-  (`?theme=market`), inspired by two brand boards the owner shared. See
-  SPEC.md section 15. They change CSS only. The owner has not picked one
-  yet.
+In pre-production: nothing. The `?theme=` mechanism and the
+[preprod page](preprod/index.html) are kept for future candidates.
 
 Not done (deliberately out of scope for version 1): offline mode,
 real-time sharing between phones, user-defined categories, reordering.
@@ -71,13 +76,19 @@ real-time sharing between phones, user-defined categories, reordering.
   - `js/render.js`: builds DOM (never `innerHTML`; names are user input).
   - `js/main.js`: state owner and event wiring.
 - Themes: an inline script in `index.html` reads `?theme=` and adds
-  `css/themes/<name>.css` on top of `css/styles.css`.
+  `css/themes/<name>.css` on top of `css/styles.css` (only names in
+  `previewThemes`, which is empty now).
+- Catalogue upgrades: a catalogue saved by an older `schemaVersion` is
+  upgraded once at start-up from `data/products.json`
+  (`upgradeCatalogue` in catalogue.js): existing default products get
+  their variants and new default products (Skyr) are added. See SPEC.md
+  section 7.2.
 
 ## Working on it
 
 ```sh
 python3 -m http.server 8000   # then open http://localhost:8000
-npm test                      # 16 unit tests, Node built-in runner, no install
+npm test                      # 22 unit tests, Node built-in runner, no install
 ```
 
 The app must be served over HTTP (it uses `fetch`); opening `index.html`
@@ -86,7 +97,10 @@ the site under `/llistacompra/`.
 
 How it was checked: the unit tests, plus manual runs in Chrome of ticking,
 quantities, comments, list language, add/delete/undo, duplicate check and
-import (bad file and merge), in production look and both themes. **Not yet
+import (bad file and merge), in production look and both themes. The
+Market promotion and variants were checked in headless Chromium at 320,
+375 and 1280 px, light and dark, including the upgrade of a version 1
+saved catalogue. **Not yet
 tried on a real phone**, so the WhatsApp button, Copy and Share on iOS and
 Android still need a check.
 
@@ -98,7 +112,16 @@ Android still need a check.
   `data/products.json` only affects first-time users and "Restore
   defaults"; existing users keep their own list.
 - **Product size/format lives in the name** ("Milk (brick)", "Coconut milk
-  (200 ml)"), so the quantity always means "how many of these".
+  (200 ml)"), so the quantity always means "how many of these". Coconut
+  milk is confirmed as 200 ml.
+- **Kind lives in a variant, not in the name**: one "Yogurt" product with
+  natural / 0% fat / Greek / flavoured instead of several yogurt products.
+  Only products where the kind matters get variants, so most rows stay one
+  line high. Variant names are stored as they read mid-line ("whole") and
+  shown with a capital in the picker. Users cannot add variants yet.
+- **Saved catalogues are upgraded once per format change** (version 1 →
+  2) instead of asking users to "Restore defaults", so the owner's own
+  saved list gets Skyr and the variants without losing their changes.
 - **Quantity 1 is not written** in the list text; comments go in brackets
   and are not translated.
 - **Comment field closes only on Enter, not on blur**: closing on blur would
@@ -111,13 +134,18 @@ Android still need a check.
 
 ## Open questions for the owner
 
-1. Which theme (if any) should go to production: Pop, Market or the current
-   look? How to promote one is in SPEC.md section 15.
-2. "Yogur de los dos": which two yoghurts? It is one "Yoghurt" product now.
-3. Coconut milk is listed as 200 ml (200 cl would be 2 litres).
+None right now. Settled on 2026-12-06: Market is the production theme;
+"Yogur de los dos" means plain yogurt, with Skyr as a separate product and
+kinds picked as variants; coconut milk is 200 ml.
+
+Possible follow-ups: let users add or edit variants in edit mode; decide
+whether more products need variants (eggs by size, pasta by shape...).
 
 ## Known small issues
 
 - "1 products imported": the import message does not handle the singular.
-- The Catalan and Spanish interface text has not been reviewed by a native
-  speaker.
+- The Catalan and Spanish interface text (and the variant names) has not
+  been reviewed by a native speaker.
+- On some phones the Market header "stamps" stick out past the right edge
+  by design; `overflow-x: clip` on `body` hides them. Worth a look on a
+  real iPhone.

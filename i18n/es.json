@@ -27,6 +27,8 @@
   "item.addComment": "Añadir comentario",
   "item.comment": "Comentario (opcional)…",
   "item.commentLabel": "Comentario para {name}",
+  "item.variant": "Tipo de {name}",
+  "item.variantAny": "Cualquier tipo",
   "list.heading": "Tu lista",
   "list.jump": "Ver la lista",
   "list.empty": "Marca productos para crear la lista",

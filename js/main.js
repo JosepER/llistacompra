@@ -19,7 +19,9 @@ import {
   mergeCatalogues,
   removeProduct,
   restoreProduct,
+  SCHEMA_VERSION,
   toExportFile,
+  upgradeCatalogue,
   validateCatalogue,
 } from "./catalogue.js";
 import {
@@ -319,7 +321,8 @@ function hideToast() {
 // Checklist actions ----------------------------------------------------------
 
 /**
- * Tick or untick a product. Unticking forgets its quantity and comment.
+ * Tick or untick a product. Unticking forgets its quantity, variant and
+ * comment.
  * @param {string} productId - Product id.
  * @param {boolean} isTicked - New ticked state.
  * @returns {void}
@@ -400,6 +403,23 @@ function setQuantity(productId, quantity) {
     return;
   }
   const newItem = { ...item, quantity: clampQuantity(quantity) };
+  updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
+  renderChecklistKeepingFocus();
+  renderShoppingList();
+}
+
+/**
+ * Set the variant of a ticked product ("" for "any type").
+ * @param {string} productId - Product id.
+ * @param {string} variantId - Chosen variant id.
+ * @returns {void}
+ */
+function setVariant(productId, variantId) {
+  const item = state.ticked[productId];
+  if (!item) {
+    return;
+  }
+  const newItem = { ...item, variantId };
   updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
   renderChecklistKeepingFocus();
   renderShoppingList();
@@ -717,6 +737,8 @@ function wireEvents() {
       toggleProduct(target.productId, /** @type {HTMLInputElement} */ (target.element).checked);
     } else if (target?.action === "quantity") {
       setQuantity(target.productId, /** @type {HTMLInputElement} */ (target.element).value);
+    } else if (target?.action === "variant") {
+      setVariant(target.productId, /** @type {HTMLSelectElement} */ (target.element).value);
     }
   });
 
@@ -794,7 +816,9 @@ async function start() {
   const stored = loadStoredState();
   // The default file is only fetched on the first visit (or after a reset);
   // afterwards the saved catalogue is the source of truth (SPEC.md, 7.2).
-  const catalogue = stored.catalogue ?? (await fetchDefaultCatalogue());
+  const catalogue = stored.catalogue
+    ? await upgradeSavedCatalogue(stored.catalogue, stored.catalogueVersion)
+    : await fetchDefaultCatalogue();
   const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
 
   state = {
@@ -818,6 +842,26 @@ async function start() {
   renderAll();
   dom.app.hidden = false;
   hideJumpBarWhileListIsVisible();
+}
+
+/**
+ * Upgrade a catalogue saved by an older version of the app with what the
+ * new default catalogue added (e.g. product variants). If the default file
+ * cannot be loaded, the saved catalogue is used as it is.
+ * @param {Catalogue} saved - Saved catalogue.
+ * @param {number} sourceVersion - Format it was saved in.
+ * @returns {Promise<Catalogue>} Up-to-date catalogue.
+ */
+async function upgradeSavedCatalogue(saved, sourceVersion) {
+  if (sourceVersion >= SCHEMA_VERSION) {
+    return saved;
+  }
+  try {
+    return upgradeCatalogue(saved, sourceVersion, await fetchDefaultCatalogue());
+  } catch (error) {
+    console.warn("[llistacompra] Could not upgrade the saved catalogue", error);
+    return saved;
+  }
 }
 
 /**
