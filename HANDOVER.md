@@ -54,6 +54,11 @@ In pre-production (not visible to normal users):
   SPEC.md section 15. They change CSS only. The owner has not picked one
   yet.
 
+On the `production-agent` branch: a plan for a backend, password login and an
+MCP server so Claude can manage lists (history, one product list per
+supermarket, voice-dictated lists): see
+[docs/PRODUCTION_AGENT_PLAN.md](docs/PRODUCTION_AGENT_PLAN.md). Not built yet.
+
 Not done (deliberately out of scope for version 1): offline mode,
 real-time sharing between phones, user-defined categories, reordering.
 
