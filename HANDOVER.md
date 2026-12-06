@@ -121,3 +121,10 @@ Android still need a check.
 - "1 products imported": the import message does not handle the singular.
 - The Catalan and Spanish interface text has not been reviewed by a native
   speaker.
+
+## Plans in progress
+
+- **Alpha with accounts**: a backend (Cloudflare Worker + MongoDB Atlas),
+  email and password login, products and a "usual list" per person, for
+  family and friends. Proposal only, waiting for the owner's answers:
+  [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md).
