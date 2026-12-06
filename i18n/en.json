@@ -21,6 +21,7 @@
   "item.quantity": "Quantity of {name}",
   "item.decrease": "One less: {name}",
   "item.increase": "One more: {name}",
+  "item.addComment": "Add comment",
   "item.comment": "Comment (optional)…",
   "item.commentLabel": "Comment for {name}",
   "list.heading": "Your list",

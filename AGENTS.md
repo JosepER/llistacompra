@@ -1,0 +1,70 @@
+# AGENTS.md
+
+Rules for coding agents working on llistacompra. Read
+[HANDOVER.md](HANDOVER.md) for the current state and [SPEC.md](SPEC.md) for
+the expected behaviour.
+
+## Project shape
+
+- Static site on GitHub Pages: plain HTML, CSS and JavaScript ES modules.
+  **No framework, no bundler, no runtime dependencies.** Do not add any
+  without asking the owner.
+- Pushing to `main` deploys to production. Do not push unless asked.
+- Keep every path relative (`data/products.json`, not `/data/...`): the
+  site is served under `/llistacompra/`.
+- No external requests at runtime (no CDNs, web fonts, analytics).
+
+## Commands
+
+```sh
+npm test                      # unit tests (Node built-in runner)
+python3 -m http.server 8000   # serve locally; open http://localhost:8000
+```
+
+Run `npm test` before every commit. For UI changes, also check the page in
+a browser at phone width (about 375 px) and desktop width, in light and dark
+mode.
+
+## Code rules
+
+- Logic goes in **pure functions** that return new values and never mutate
+  their inputs (`js/catalogue.js`, `js/shopping-list.js`, `js/i18n.js`).
+  DOM code stays in `js/render.js`; state and events in `js/main.js`.
+- Build DOM with `createElement` and `textContent`. **Never use
+  `innerHTML`** with data: product names and comments are user input.
+- Document every module and function with JSDoc, including types
+  (`@param`, `@returns`, `@typedef` for structured data).
+- Split files into sections with a header comment that is exactly 79
+  characters wide: `// Name ` then dashes to column 79 (CSS:
+  `/* Name ` ... ` */`).
+- Prefer readable code over clever code; early returns over nesting; add a
+  short comment explaining **why** for any non-obvious choice.
+- Keep diffs small and reviewable. Propose large refactors before doing
+  them.
+
+## Text and translations
+
+- Every interface string lives in `i18n/en.json`, `i18n/ca.json` and
+  `i18n/es.json` with the **same keys** (a test checks this). Add new keys
+  to all three.
+- English is the default language. Catalan and Spanish should sound
+  natural, not literal.
+
+## Data
+
+- `data/products.json` follows the catalogue format in SPEC.md section 7.1
+  (`app`, `schemaVersion`, `categories`, `products`). Each product needs a
+  unique `id`, an existing `categoryId` and names in `en`, `ca` and `es`.
+- If the format changes, bump `schemaVersion` and keep old files
+  importable.
+
+## Themes
+
+- Pre-prod themes are CSS-only files in `css/themes/`, enabled by
+  `?theme=<name>` and listed in `previewThemes` in `index.html`. See
+  SPEC.md section 15. Do not change HTML or JS for a theme.
+
+## Docs
+
+- When behaviour changes, update SPEC.md in the same commit, and
+  HANDOVER.md when the project state or open questions change.

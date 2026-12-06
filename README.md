@@ -7,6 +7,8 @@ Spanish.
 **Live site: <https://joseper.github.io/llistacompra/>**
 
 - Specification: [SPEC.md](SPEC.md)
+- Handover notes: [HANDOVER.md](HANDOVER.md)
+- Pre-prod theme preview: <https://joseper.github.io/llistacompra/preprod/>
 - Default product list: [`data/products.json`](data/products.json). Edit it and push to change the products new users start with (existing users keep their saved list until they press "Restore defaults").
 
 ## Run locally

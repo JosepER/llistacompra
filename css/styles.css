@@ -28,6 +28,8 @@
   --tap-size: 44px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Headings; themes in css/themes/ can give them their own typeface. */
+  --font-display: var(--font);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -79,6 +81,11 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
 }
 
 h2 {
@@ -437,6 +444,41 @@ textarea {
 
 /* Quantity stepper and comment of a ticked product ------------------------ */
 
+.item-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.add-comment-button {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .add-comment-button:hover {
+    color: var(--color-accent);
+  }
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .stepper {
   display: inline-flex;
   align-items: center;
@@ -591,6 +633,10 @@ textarea {
   text-decoration: none;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
   transform: translateX(-50%);
+}
+
+.jump-bar.is-dismissed {
+  display: none;
 }
 
 .jump-count {

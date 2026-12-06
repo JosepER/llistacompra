@@ -33,6 +33,8 @@ import { MAX_NAME_LENGTH } from "./catalogue.js";
  * @property {TickedItems} ticked - Ticked products.
  * @property {Language} language - Display language.
  * @property {boolean} editMode - Show delete buttons instead of checkboxes.
+ * @property {string | null} openCommentId - Product whose (still empty)
+ *   comment field the user has just opened with "Add comment".
  * @property {TranslateFn} t - Interface text lookup.
  */
 
@@ -127,15 +129,53 @@ export function renderLanguageSwitcher(container, currentLanguage) {
 
 // Checklist ------------------------------------------------------------------
 
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
 /**
- * Draw the quantity stepper (− n +) and the comment field of a ticked row.
+ * Draw the "add comment" icon: a speech bubble with a plus sign.
+ * @returns {SVGSVGElement} The icon (decorative; the button has a label).
+ */
+function createCommentIcon() {
+  const svg = document.createElementNS(SVG_NAMESPACE, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "icon");
+  const shapes = [
+    "M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9.5L5 20v-3.5H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z",
+    "M12 7.5v6M9 10.5h6",
+  ];
+  for (const shape of shapes) {
+    const path = document.createElementNS(SVG_NAMESPACE, "path");
+    path.setAttribute("d", shape);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/**
+ * Draw the controls of a ticked row: an optional "add comment" button, the
+ * quantity stepper (− n +) and, when shown, the comment field.
+ *
+ * The comment field is hidden until the user asks for it (or a comment
+ * exists), so a ticked row stays one line high.
  * @param {Product} product - The ticked product.
  * @param {string} name - Product name in the display language.
  * @param {import("./shopping-list.js").TickedItem} item - Its details.
+ * @param {boolean} showComment - Show the comment field.
  * @param {TranslateFn} t - Interface text lookup.
- * @returns {HTMLElement[]} Stepper and comment elements.
+ * @returns {HTMLElement[]} Controls, plus the comment field when shown.
  */
-function createItemDetails(product, name, item, t) {
+function createItemDetails(product, name, item, showComment, t) {
+  const addCommentButton = createElement("button", {
+    type: "button",
+    class: "add-comment-button",
+    "data-action": "add-comment",
+    "data-product-id": product.id,
+    "aria-label": t("item.addComment"),
+    title: t("item.addComment"),
+  });
+  addCommentButton.append(createCommentIcon());
+
   const stepper = createElement("div", { class: "stepper" }, [
     createElement(
       "button",
@@ -174,6 +214,12 @@ function createItemDetails(product, name, item, t) {
     ),
   ]);
 
+  const controls = createElement("div", { class: "item-controls" }, [stepper]);
+  if (!showComment) {
+    controls.prepend(addCommentButton);
+    return [controls];
+  }
+
   const comment = createElement("input", {
     type: "text",
     class: "comment-input",
@@ -187,7 +233,7 @@ function createItemDetails(product, name, item, t) {
     "aria-label": t("item.commentLabel", { name }),
   });
 
-  return [stepper, comment];
+  return [controls, comment];
 }
 
 /**
@@ -240,7 +286,8 @@ function createProductRow(product, view) {
     createElement("label", { for: checkboxId, class: "product-name" }, [name]),
   );
   if (isTicked) {
-    row.append(...createItemDetails(product, name, item, t));
+    const showComment = item.comment !== "" || view.openCommentId === product.id;
+    row.append(...createItemDetails(product, name, item, showComment, t));
   }
   return row;
 }

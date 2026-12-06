@@ -101,11 +101,10 @@ Single page, mobile first, one column. From top to bottom:
 +------------------------------------------+
 | FRUIT AND VEGETABLES                     |
 |  [ ] Carrots                             |
-|  [x] Courgettes          [-]  3  [+]     |
-|      [ Comment (optional)...       ]     |
+|  [x] Courgettes      [+c]  [-]  3  [+]   |
 |  [ ] Pineapple                           |
 | BREAD AND BAKERY                         |
-|  [x] Bread               [-]  1  [+]     |
+|  [x] Bread                 [-]  1  [+]   |
 |      [ organic                     ]     |
 | ...                                      |
 +------------------------------------------+
@@ -125,6 +124,9 @@ Single page, mobile first, one column. From top to bottom:
 +------------------------------------------+
 ```
 
+`[+c]` is the "Add comment" button; the comment field only appears after
+tapping it (as on the Bread row).
+
 On wide screens (≥ 900 px) the checklist and the generated list can sit side
 by side, with the generated list sticky on the right.
 
@@ -143,9 +145,13 @@ by side, with the generated list sticky on the right.
   units of the product as named in the catalogue: the product name carries
   the format or size when it matters (e.g. "Milk (brick)", "Coconut milk
   (200 ml)"), so "2 × Milk (brick)" means two bricks.
-- **Comment**: a ticked row also shows an optional one-line text field
-  ("Comment (optional)…") for extra details, such as "organic", "if
-  available" or "the ripe ones". Max 80 characters. Comments are sent exactly
+- **Comment**: a ticked row shows a small "Add comment" button (speech-bubble
+  icon) next to the quantity. Tapping it opens a one-line text field
+  ("Comment (optional)…") below the row, for extra details such as
+  "organic", "if available" or "the ripe ones". The field is hidden by
+  default so a ticked row stays one line high; it stays open while it holds
+  text, and closes again if left empty and Enter is pressed. Max 80
+  characters. Comments are sent exactly
   as typed (they are not translated).
 - Unticking a product resets its quantity to 1 and clears its comment.
 - Ticks, quantities and comments are saved in `localStorage`, so closing the
@@ -430,7 +436,10 @@ Catalan and Spanish wording to be reviewed by a native speaker.
 llistacompra/
 ├── index.html
 ├── css/
-│   └── styles.css
+│   ├── styles.css
+│   └── themes/         # pre-prod themes (section 15)
+│       ├── pop.css
+│       └── market.css
 ├── js/
 │   ├── main.js          # start-up: load data, wire events, first render
 │   ├── state.js         # load/save state in localStorage
@@ -444,11 +453,15 @@ llistacompra/
 │   └── en.json
 ├── data/
 │   └── products.json    # default catalogue (format of section 7.1)
+├── preprod/
+│   └── index.html       # side-by-side preview of production and themes
 ├── tests/
 │   └── logic.test.js    # unit tests of the pure functions (`npm test`)
 ├── package.json         # only to run the tests; no dependencies
 ├── .nojekyll            # tells GitHub Pages to serve the files as they are
 ├── SPEC.md              # this document
+├── HANDOVER.md          # project state for the next person or agent
+├── AGENTS.md            # rules for coding agents (CLAUDE.md points here)
 └── README.md
 ```
 
@@ -526,3 +539,29 @@ Still open:
    products (e.g. "Yoghurt (natural)" and "Yoghurt (Greek)") instead of one.
 2. Coconut milk size: the spec uses 200 ml (a small brick); 200 cl would be
    2 litres.
+
+## 15. Pre-production themes
+
+Candidate visual designs are tried out without touching production:
+
+- Each theme is one stylesheet in `css/themes/<name>.css`, loaded on top of
+  `css/styles.css`. It overrides the design tokens (CSS custom properties)
+  and restyles a few components; it never changes HTML or JavaScript.
+- A theme is only applied when the URL has `?theme=<name>`; `index.html`
+  accepts only the names in its `previewThemes` list. Without the parameter
+  the app looks exactly like production.
+- Every theme shows a "PRE-PROD · <NAME> THEME" banner at the top.
+- `preprod/index.html` shows production and every theme side by side in
+  phone-sized frames.
+- Themes use system fonts only (no font downloads), in line with section 11.
+
+Current candidates:
+
+| Theme | URL | Look |
+|---|---|---|
+| Pop | `?theme=pop` | Hot pink and butter yellow on cream, chunky rounded type, pill buttons, colour-blocked category chips, yellow list card |
+| Market | `?theme=market` | Deep green, lime, orange and raspberry on cream, serif logo, "stamp" category badges, green list card |
+
+To promote a theme to production: move its token values into `:root` in
+`css/styles.css` (and its component rules into the matching sections),
+then delete the theme file and its name from `previewThemes`.

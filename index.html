@@ -9,6 +9,22 @@
   <title>llistacompra</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
   <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Pre-production themes: "?theme=pop" or "?theme=market" adds that
+    // theme's stylesheet on top of the default look. Without the parameter
+    // (production) nothing changes. Only known names are accepted.
+    // document.write is used on purpose: while the <head> is being parsed
+    // it inserts a render-blocking <link>, so the default look never flashes.
+    (function loadPreviewTheme() {
+      var previewThemes = ["pop", "market"];
+      var theme = new URLSearchParams(window.location.search).get("theme");
+      if (previewThemes.indexOf(theme) === -1) {
+        return;
+      }
+      document.documentElement.setAttribute("data-theme", theme);
+      document.write('<link rel="stylesheet" href="css/themes/' + theme + '.css">');
+    })();
+  </script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>

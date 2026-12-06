@@ -58,6 +58,7 @@ import { fetchDefaultCatalogue, loadStoredState, saveState } from "./state.js";
  * @typedef {import("./state.js").PersistedState & {
  *   editMode: boolean,
  *   search: string,
+ *   openCommentId: string | null,
  * }} AppState
  */
 
@@ -188,6 +189,7 @@ function renderChecklistKeepingFocus() {
     ticked: state.ticked,
     language: state.uiLanguage,
     editMode: state.editMode,
+    openCommentId: state.openCommentId,
     t,
   });
 
@@ -286,9 +288,37 @@ function hideToast() {
  */
 function toggleProduct(productId, isTicked) {
   const item = isTicked ? { ...NEW_TICKED_ITEM } : null;
-  updateState({ ticked: setTickedItem(state.ticked, productId, item) });
+  const openCommentId = state.openCommentId === productId ? null : state.openCommentId;
+  updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId });
   renderChecklistKeepingFocus();
   renderShoppingList();
+}
+
+/**
+ * Show the comment field of a ticked product and put the cursor in it.
+ * @param {string} productId - Product id.
+ * @returns {void}
+ */
+function openComment(productId) {
+  state = { ...state, openCommentId: productId };
+  renderChecklistKeepingFocus();
+  const selector = `[data-action="comment"][data-product-id="${CSS.escape(productId)}"]`;
+  /** @type {HTMLInputElement | null} */ (dom.checklist.querySelector(selector))?.focus();
+}
+
+/**
+ * Hide the comment field again if it was left empty (after pressing Enter).
+ * Only done on Enter, not on blur: redrawing on blur would move rows while
+ * the user is tapping another one, and the tap could land on the wrong row.
+ * @param {string} productId - Product id.
+ * @returns {void}
+ */
+function closeCommentIfEmpty(productId) {
+  if (state.ticked[productId]?.comment.trim() !== "") {
+    return;
+  }
+  state = { ...state, openCommentId: null };
+  renderChecklistKeepingFocus();
 }
 
 /**
@@ -635,6 +665,7 @@ function wireEvents() {
     const target = productTarget(event);
     if (target?.action === "comment" && event.key === "Enter") {
       target.element.blur();
+      closeCommentIfEmpty(target.productId);
     }
   });
 
@@ -647,6 +678,8 @@ function wireEvents() {
       setQuantity(target.productId, quantity - 1);
     } else if (target?.action === "delete") {
       deleteProduct(target.productId);
+    } else if (target?.action === "add-comment") {
+      openComment(target.productId);
     }
   });
 
@@ -698,12 +731,27 @@ async function start() {
     settings: stored.settings,
     editMode: false,
     search: "",
+    openCommentId: null,
   };
   saveState(state);
 
   wireEvents();
   renderAll();
   dom.app.hidden = false;
+  hideJumpBarWhileListIsVisible();
+}
+
+/**
+ * Hide the mobile "See your list" bar while the list itself is on screen,
+ * so the bar does not cover the buttons it points to.
+ * @returns {void}
+ */
+function hideJumpBarWhileListIsVisible() {
+  const outputCard = byId("output");
+  const observer = new IntersectionObserver(([entry]) => {
+    dom.output.jumpBar.classList.toggle("is-dismissed", entry.isIntersecting);
+  });
+  observer.observe(outputCard);
 }
 
 start().catch((error) => {

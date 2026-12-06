@@ -21,6 +21,7 @@
   "item.quantity": "Quantitat de {name}",
   "item.decrease": "Un menys: {name}",
   "item.increase": "Un més: {name}",
+  "item.addComment": "Afegeix un comentari",
   "item.comment": "Comentari (opcional)…",
   "item.commentLabel": "Comentari per a {name}",
   "list.heading": "La teva llista",
