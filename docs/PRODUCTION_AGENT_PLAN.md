@@ -1,7 +1,8 @@
 # Plan: backend and MCP server for llistacompra
 
 Status: proposal, 2026-12-06. Branch `production-agent`. Nothing here is built
-yet; the live app on `main` is unchanged.
+yet; the live app on `main` is unchanged. Start with the short
+[handover](PRODUCTION_AGENT_HANDOVER.md): options, open decisions and next steps.
 
 ## 1. Goal
 

@@ -57,7 +57,9 @@ In pre-production (not visible to normal users):
 On the `production-agent` branch: a plan for a backend, password login and an
 MCP server so Claude can manage lists (history, one product list per
 supermarket, voice-dictated lists): see
-[docs/PRODUCTION_AGENT_PLAN.md](docs/PRODUCTION_AGENT_PLAN.md). Not built yet.
+[docs/PRODUCTION_AGENT_HANDOVER.md](docs/PRODUCTION_AGENT_HANDOVER.md) (options, decisions,
+next steps) and [docs/PRODUCTION_AGENT_PLAN.md](docs/PRODUCTION_AGENT_PLAN.md) (full design).
+Not built yet.
 
 Not done (deliberately out of scope for version 1): offline mode,
 real-time sharing between phones, user-defined categories, reordering.
