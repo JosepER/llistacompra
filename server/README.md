@@ -57,8 +57,11 @@ Keep this string secret: anyone with it can read and change the data.
 
 1. Sign up at <https://dash.cloudflare.com/sign-up>.
 2. Workers & Pages → pick your free `workers.dev` subdomain when asked
-   (e.g. `josep`). The alpha will live at
-   `https://llistacompra-alpha.<subdomain>.workers.dev`.
+   (e.g. `josep`). The subdomain is for the whole account; the Worker's name
+   (`llistacompra-alpha`, in `wrangler.jsonc`) goes in front of it, so the
+   alpha will live at `https://llistacompra-alpha.<subdomain>.workers.dev`.
+3. Do **not** create an application in the dashboard: `npm run deploy`
+   (step 3 below) creates the Worker.
 
 ### 3. Deploy
 
