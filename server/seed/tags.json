@@ -1,0 +1,23 @@
+{
+  "tags": [
+    { "id": "meat", "kind": "contains", "name": { "en": "meat", "ca": "carn", "es": "carne" } },
+    { "id": "fish", "kind": "contains", "name": { "en": "fish", "ca": "peix", "es": "pescado" } },
+    { "id": "dairy", "kind": "contains", "name": { "en": "dairy", "ca": "làctics", "es": "lácteos" } },
+    { "id": "eggs", "kind": "contains", "name": { "en": "eggs", "ca": "ous", "es": "huevos" } },
+    { "id": "gluten", "kind": "contains", "name": { "en": "gluten", "ca": "gluten", "es": "gluten" } },
+    { "id": "organic", "kind": "label", "name": { "en": "organic", "ca": "ecològic", "es": "ecológico" } }
+  ],
+  "productTags": {
+    "milk-brick": ["dairy"],
+    "yoghurt": ["dairy"],
+    "skyr": ["dairy"],
+    "cottage-cheese": ["dairy"],
+    "butter": ["dairy"],
+    "eggs": ["eggs"],
+    "bread": ["gluten"],
+    "pasta": ["gluten"],
+    "chicken": ["meat"],
+    "salmon": ["fish"],
+    "tuna-tin": ["fish"]
+  }
+}

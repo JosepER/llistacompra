@@ -9,6 +9,10 @@ the expected behaviour.
 - Static site on GitHub Pages: plain HTML, CSS and JavaScript ES modules.
   **No framework, no bundler, no runtime dependencies.** Do not add any
   without asking the owner.
+- The alpha backend lives in `server/` (Cloudflare Worker + MongoDB
+  Atlas). Its only dependencies, approved by the owner, are `mongodb` and
+  `wrangler`, in `server/package.json`. The app itself stays
+  dependency-free, and must keep working on GitHub Pages without the API.
 - Pushing to `main` deploys to production. Do not push unless asked.
 - Keep every path relative (`data/products.json`, not `/data/...`): the
   site is served under `/llistacompra/`.
@@ -17,8 +21,9 @@ the expected behaviour.
 ## Commands
 
 ```sh
-npm test                      # unit tests (Node built-in runner)
+npm test                      # app + server tests (Node built-in runner)
 python3 -m http.server 8000   # serve locally; open http://localhost:8000
+cd server && npm run dev:local  # alpha with accounts, in-memory database
 ```
 
 Run `npm test` before every commit. For UI changes, also check the page in

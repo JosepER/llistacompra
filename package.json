@@ -4,7 +4,7 @@
   "description": "Static shopping checklist that builds a WhatsApp-ready list. No build step; package.json only exists to run the tests.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js server/test/*.test.js",
     "serve": "python3 -m http.server 8000"
   }
 }

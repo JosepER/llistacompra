@@ -62,6 +62,17 @@ const STORAGE_KEYS = Object.freeze({
 
 const DEFAULT_CATALOGUE_PATH = "data/products.json";
 
+/**
+ * Alpha accounts keep their data apart from the guest data, so logging in
+ * never overwrites what was saved on the device without an account
+ * (docs/ALPHA_BACKEND_PLAN.md, 7.3).
+ */
+const ACCOUNT_KEYS = Object.freeze({
+  cache: "llistacompra.account.cache",
+  guest: "llistacompra.account.guest",
+  broughtAsked: "llistacompra.account.broughtAsked",
+});
+
 /** @type {Readonly<Settings>} */
 export const DEFAULT_SETTINGS = Object.freeze({ groupByCategory: true });
 
@@ -155,4 +166,108 @@ export async function fetchDefaultCatalogue() {
     throw new Error(`Invalid ${DEFAULT_CATALOGUE_PATH}: ${result.reason}`);
   }
   return result.catalogue;
+}
+
+// Alpha account --------------------------------------------------------------
+
+/**
+ * Last data of the logged-in account, so the app opens offline (e.g. in a
+ * shop without signal).
+ * @typedef {object} AccountCache
+ * @property {string} userId - Whose data it is.
+ * @property {any} me - Profile from `GET me`.
+ * @property {Catalogue} catalogue - The household's checklist.
+ * @property {TickedItems} ticked - Ticked items.
+ * @property {Record<string, string>} tickedBy - Who last changed each
+ *   ticked item (user id).
+ * @property {number} version - List version.
+ */
+
+/**
+ * Read the account cache.
+ * @returns {AccountCache | null} The cache, or null when missing or broken.
+ */
+export function loadAccountCache() {
+  const cache = readJson(ACCOUNT_KEYS.cache);
+  const catalogue = validateCatalogue(cache?.catalogue);
+  if (!catalogue.valid || typeof cache?.userId !== "string") {
+    return null;
+  }
+  return {
+    userId: cache.userId,
+    me: cache.me,
+    catalogue: catalogue.catalogue,
+    ticked: sanitizeTicked(cache.ticked),
+    tickedBy: typeof cache.tickedBy === "object" && cache.tickedBy !== null ? cache.tickedBy : {},
+    version: Number(cache.version) || 0,
+  };
+}
+
+/**
+ * Save the account cache.
+ * @param {AccountCache} cache - Data to keep.
+ * @returns {void}
+ */
+export function saveAccountCache(cache) {
+  writeJson(ACCOUNT_KEYS.cache, cache);
+}
+
+/**
+ * Forget the account data on this device (on log out).
+ * @returns {void}
+ */
+export function clearAccountCache() {
+  try {
+    localStorage.removeItem(ACCOUNT_KEYS.cache);
+  } catch {
+    // Storage blocked: nothing was saved either.
+  }
+}
+
+/**
+ * Whether the person chose "Continue without account" on the alpha.
+ * @returns {boolean} True when they did.
+ */
+export function prefersGuest() {
+  return readJson(ACCOUNT_KEYS.guest) === true;
+}
+
+/**
+ * Remember (or forget) the choice to use the alpha without an account.
+ * @param {boolean} value - Guest or not.
+ * @returns {void}
+ */
+export function setPrefersGuest(value) {
+  writeJson(ACCOUNT_KEYS.guest, value);
+}
+
+/**
+ * Whether this device already offered to bring its guest data into the
+ * account of a user.
+ * @param {string} userId - User id.
+ * @returns {boolean} True when already offered.
+ */
+export function wasBringOffered(userId) {
+  const asked = readJson(ACCOUNT_KEYS.broughtAsked);
+  return Array.isArray(asked) && asked.includes(userId);
+}
+
+/**
+ * Remember that the device offered to bring its data into an account.
+ * @param {string} userId - User id.
+ * @returns {void}
+ */
+export function markBringOffered(userId) {
+  const asked = readJson(ACCOUNT_KEYS.broughtAsked);
+  writeJson(ACCOUNT_KEYS.broughtAsked, [...(Array.isArray(asked) ? asked : []), userId]);
+}
+
+/**
+ * Whether the device holds guest data worth bringing into an account: a
+ * saved catalogue or ticked items.
+ * @returns {boolean} True when there is some.
+ */
+export function hasGuestData() {
+  const stored = loadStoredState();
+  return stored.catalogue !== null || Object.keys(stored.ticked).length > 0;
 }

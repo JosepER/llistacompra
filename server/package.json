@@ -1,0 +1,23 @@
+{
+  "name": "llistacompra-alpha-server",
+  "private": true,
+  "description": "Cloudflare Worker + MongoDB Atlas backend of the llistacompra alpha (docs/ALPHA_BACKEND_PLAN.md).",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev:local": "node scripts/dev-server.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "setup-indexes": "node scripts/setup-db.js indexes",
+    "seed": "node scripts/setup-db.js seed",
+    "create-admin": "node scripts/setup-db.js create-admin",
+    "new-admin-link": "node scripts/setup-db.js new-admin-link"
+  },
+  "dependencies": {
+    "mongodb": "^6.22.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.50.0"
+  }
+}

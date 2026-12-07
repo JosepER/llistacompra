@@ -1,0 +1,14 @@
+# Files the alpha Worker must not serve (server/wrangler.jsonc uploads the
+# repository root as static assets). Same syntax as .gitignore.
+.git
+.github
+.wrangler
+node_modules
+server
+tests
+docs
+preprod
+*.md
+package.json
+package-lock.json
+.assetsignore

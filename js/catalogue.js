@@ -233,6 +233,18 @@ function validateProducts(rawProducts, categoryIds) {
 }
 
 /**
+ * Validate and clean one untrusted product (e.g. a product sent to the
+ * alpha server), with the same rules as a catalogue file.
+ * @param {unknown} raw - Untrusted product.
+ * @param {Set<string>} categoryIds - Ids of the valid categories.
+ * @returns {Product | string} Clean product, or an error reason.
+ */
+export function validateProduct(raw, categoryIds) {
+  const products = validateProducts([raw], categoryIds);
+  return typeof products === "string" ? products : products[0];
+}
+
+/**
  * Validate untrusted catalogue data (an imported file, localStorage or the
  * default file) and return a clean copy with only the known fields.
  * @param {unknown} data - Parsed JSON.
@@ -445,6 +457,74 @@ export function restoreProduct(catalogue, product, index) {
   const products = [...catalogue.products];
   products.splice(index, 0, product);
   return { ...catalogue, products };
+}
+
+// Shared catalogue (alpha backend) -------------------------------------------
+
+/**
+ * Build a household's checklist from the shared catalogue: the categories,
+ * plus the products the household picked, in the catalogue file format.
+ *
+ * Used by the alpha server (docs/ALPHA_BACKEND_PLAN.md, 4.4). Ids missing
+ * from `products` (deleted or merged products) are skipped; the products
+ * keep the shared catalogue order, so the checklist sorts as before.
+ * @param {object} input - What to combine.
+ * @param {Category[]} input.categories - All categories, in display order.
+ * @param {Product[]} input.products - Shared products the household can see.
+ * @param {Iterable<string>} input.productIds - Ids in the household's
+ *   checklist.
+ * @returns {Catalogue} The household's catalogue.
+ */
+export function buildHouseholdCatalogue({ categories, products, productIds }) {
+  const wanted = new Set(productIds);
+  return {
+    app: APP_ID,
+    schemaVersion: SCHEMA_VERSION,
+    categories,
+    products: products.filter((product) => wanted.has(product.id)),
+  };
+}
+
+/**
+ * Check whether a product's name, in any language, or one of its variant
+ * names contains a search text (case and accents ignored). Searching all
+ * languages lets "llet", "leche" and "milk" find the same product.
+ * @param {Product} product - Product to test.
+ * @param {string} searchText - Text typed by the user.
+ * @returns {boolean} True when it matches (always true for empty text).
+ */
+export function productMatches(product, searchText) {
+  const query = normalizeForComparison(searchText);
+  if (query === "") {
+    return true;
+  }
+  const names = [
+    ...Object.values(product.name),
+    ...(product.variants ?? []).flatMap((variant) => Object.values(variant.name)),
+  ];
+  return names.some((name) => normalizeForComparison(name).includes(query));
+}
+
+/**
+ * Find a product whose name in any language equals the given one (case and
+ * accents ignored), so a household reuses a shared product instead of
+ * creating a copy of it.
+ * @param {Product[]} products - Products to look in.
+ * @param {string} name - Proposed name.
+ * @returns {Product | null} The product with that name, or null.
+ */
+export function findProductByName(products, name) {
+  const wanted = normalizeForComparison(name);
+  if (wanted === "") {
+    return null;
+  }
+  return (
+    products.find((product) =>
+      Object.values(product.name).some(
+        (candidate) => normalizeForComparison(candidate) === wanted,
+      ),
+    ) ?? null
+  );
 }
 
 // Import and export ----------------------------------------------------------
