@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>llistacompra · admin</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- Alpha only (docs/ALPHA_BACKEND_PLAN.md, 7.2): the owner's page for
+       people, personal links and the shared catalogue. Without the alpha
+       backend (e.g. on GitHub Pages) it only shows a short message. -->
+  <script type="module" src="js/admin.js"></script>
+</head>
+<body class="admin-page">
+  <header class="app-header">
+    <div class="brand">
+      <h1>llistacompra</h1>
+      <p class="tagline" data-i18n="admin.title"></p>
+    </div>
+    <div class="language-switcher" id="ui-language" role="group" data-i18n-aria-label="language.label"></div>
+  </header>
+  <p class="admin-back"><a href="./" data-i18n="admin.back"></a></p>
+  <p id="admin-denied" class="welcome" hidden data-i18n="admin.notAdmin"></p>
+  <main id="admin" class="admin-layout" hidden>
+    <section class="tools-card" aria-labelledby="people-heading">
+      <h2 id="people-heading" data-i18n="admin.people"></h2>
+      <form id="person-form" class="add-form" novalidate>
+        <h3 data-i18n="admin.addPerson"></h3>
+        <label class="field">
+          <span data-i18n="admin.name"></span>
+          <input type="text" id="person-name" maxlength="40" autocomplete="off">
+        </label>
+        <label class="field">
+          <span data-i18n="admin.household"></span>
+          <select id="person-household"></select>
+        </label>
+        <button type="submit" class="button primary" data-i18n="admin.create"></button>
+      </form>
+      <div id="person-link" class="admin-link" hidden>
+        <strong id="person-link-title"></strong>
+        <p class="hint" id="person-link-help"></p>
+        <input type="text" id="person-link-value" class="share-link" readonly>
+        <div class="tool-buttons">
+          <button type="button" id="person-link-copy" class="button secondary" data-i18n="share.copy"></button>
+          <a id="person-link-whatsapp" class="button whatsapp" target="_blank" rel="noopener" data-i18n="list.whatsapp"></a>
+        </div>
+      </div>
+      <ul id="people" class="admin-people"></ul>
+    </section>
+    <section class="tools-card" aria-labelledby="review-heading">
+      <h2 id="review-heading" data-i18n="admin.review"></h2>
+      <div id="review"></div>
+    </section>
+    <section class="tools-card" aria-labelledby="products-heading">
+      <h2 id="products-heading" data-i18n="admin.allProducts"></h2>
+      <input type="search" id="product-search" class="search-input" autocomplete="off" data-i18n-placeholder="admin.search" data-i18n-aria-label="admin.search">
+      <div id="products"></div>
+    </section>
+    <section class="tools-card" aria-labelledby="tags-heading">
+      <h2 id="tags-heading" data-i18n="admin.tagsHeading"></h2>
+      <ul id="tags" class="admin-tag-list"></ul>
+      <form id="tag-form" class="add-form" novalidate>
+        <label class="field">
+          <span data-i18n="admin.tagId"></span>
+          <input type="text" id="tag-id" maxlength="40" autocomplete="off">
+        </label>
+        <label class="field">
+          <span data-i18n="admin.tagKind"></span>
+          <select id="tag-kind">
+            <option value="label">label</option>
+            <option value="diet">diet</option>
+            <option value="contains">contains</option>
+            <option value="health">health</option>
+          </select>
+        </label>
+        <label class="field"><span>English</span><input type="text" id="tag-name-en" maxlength="60"></label>
+        <label class="field"><span>Català</span><input type="text" id="tag-name-ca" maxlength="60"></label>
+        <label class="field"><span>Español</span><input type="text" id="tag-name-es" maxlength="60"></label>
+        <button type="submit" class="button secondary" data-i18n="admin.addTag"></button>
+      </form>
+    </section>
+  </main>
+  <datalist id="public-products"></datalist>
+  <dialog id="confirm-dialog" class="dialog">
+    <form method="dialog">
+      <p id="confirm-message"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="button secondary" id="confirm-cancel" data-i18n="common.cancel"></button>
+        <button value="confirm" class="button primary" id="confirm-ok" data-i18n="common.continue"></button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span id="toast-message"></span>
+  </div>
+</body>
+</html>

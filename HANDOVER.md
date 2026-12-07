@@ -152,9 +152,14 @@ whether more products need variants (eggs by size, pasta by shape...).
 
 ## Plans in progress
 
-- **Alpha with accounts**: a backend (Cloudflare Worker + MongoDB Atlas)
-  with one shared product catalogue, personal access links (no passwords),
-  each household's checklist as a subset of the catalogue, and linked
-  accounts that share a list, for family and friends. Plan agreed with the
-  owner (a few small questions left), nothing built yet:
-  [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md).
+- **Alpha with accounts**: built on branch `claude/project-thread-w47xl3`
+  (pull request pending review), not deployed yet. A Cloudflare Worker +
+  MongoDB Atlas backend in `server/`, personal access links (no
+  passwords), one shared product catalogue with household checklists,
+  suggested products reviewed on `admin.html`, shared lists with initials.
+  The owner must create the Cloudflare and Atlas accounts and follow
+  [server/README.md](server/README.md). Try it locally with
+  `cd server && npm run dev:local`. Plan and differences:
+  [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md) (section 12);
+  behaviour: SPEC.md section 16. GitHub Pages is unchanged: the app skips
+  the API on `*.github.io`.

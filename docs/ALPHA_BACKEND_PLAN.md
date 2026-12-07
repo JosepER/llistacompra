@@ -1,9 +1,10 @@
 # Plan: alpha with a backend (accounts, products and lists per user)
 
-Status: agreed with the owner on 2026-12-06 and 07 (see section 11); a few
-small questions are open. Nothing here is built yet. The live app on GitHub
-Pages (`main`) is not affected by anything in this plan until the owner
-decides to switch.
+Status: agreed with the owner on 2026-12-06 and 07 (see section 11).
+Phases 1 to 5 are built (section 12 lists what differs from this plan and
+what is left); the owner still has to create the Cloudflare and Atlas
+accounts and deploy, following [server/README.md](../server/README.md). The
+live app on GitHub Pages (`main`) is not affected: it never calls the API.
 
 This plan replaces, for now, the earlier
 [backend + MCP plan](https://github.com/JosepER/llistacompra/blob/production-agent/docs/PRODUCTION_AGENT_PLAN.md)
@@ -686,15 +687,48 @@ Decided on 2026-12-06:
 | Dependencies | `mongodb` and `wrangler`, in `server/` only |
 | Address | Free `…workers.dev` address for the alpha |
 
-Still open:
+Decided on 2026-12-07:
 
-1. **Catalogue updates** (replaces the earlier question, now that products
-   are shared): fixes to products a household already has (translations,
-   variants, tags) reach it automatically; new public products are only
-   offered ("have a look"), never added on their own. OK?
-2. **Who can make products public**: only the owner, as admin
-   (recommended for the alpha), or also trusted members?
-3. **Health labels**: which ones matter to you (e.g. Nutri-Score, organic,
-   gluten-free)? The alpha seeds a small set of tags; brand-level data
-   such as Nutri-Score varies by brand, so it fits better on variants or
-   later on store-specific products.
+| Topic | Decision |
+|---|---|
+| Suggesting products | Households can add missing products. They exist as temporary products seen only by that household until the admin reviews them (publish or merge) |
+| Catalogue updates | Fixes to products a household has reach it automatically; new public products are only offered, never added on their own |
+| Who makes products public | Only the owner, as admin |
+| Health labels | Left for later; the alpha seeds only "contains" tags (meat, fish, dairy, eggs, gluten) and "organic" |
+
+## 12. What was built, and what differs
+
+Built (phases 1 to 5 and most of 6): the Worker (`server/`), every route of
+section 5, the admin page (`admin.html`), and in the app the welcome screen,
+the account card, "Choose your products", sharing links, who-ticked
+initials, the offline queue and the 30-second refresh. `npm test` runs 61
+tests, 31 of them through the API on an in-memory database that behaves
+like MongoDB for the queries used. `npm run dev:local` in `server/` runs the
+whole alpha locally without any account.
+
+Differences from the plan above:
+
+- **Ids**: users, households, lists and sessions use random UUID strings
+  instead of `ObjectId`, so the same code runs on the in-memory database
+  and Atlas. Products created by households are `p-<uuid>`.
+- **Sharing link**: `…/#link=<code>` instead of `?link=`, so the code never
+  reaches server logs (like the personal link). Codes work once.
+- **Search and browse**: one route, `GET products?q=`, lists everything a
+  household can add (with `inChecklist`, `isNew` and tags); `POST
+  products/new/seen` marks the new products as looked at.
+- **Adding a product** that exists in the shared catalogue with the same
+  name (any language, accents ignored) adds the shared one instead of
+  creating a copy; the admin merges near-duplicates ("Leche" vs "Milk
+  (brick)").
+- **Admin can put a new person straight into a household** (useful for
+  couples), besides sharing links.
+- **Bringing device data** into a shared household merges instead of
+  replacing, so it does not undo the other members' choices.
+- **Rate limit**: Cloudflare's rate-limiting binding (10 logins a minute per
+  IP), with an in-memory fallback locally.
+- **Database connection**: one per API request, closed after the response
+  (Cloudflare's recommended pattern; about 0.3 s on the first request).
+
+Not built yet: the weekly backup to R2, the GitHub Action that deploys the
+`alpha` branch (deploy is `npm run deploy` by hand), live updates, and
+editing variants from the app (the admin page can).

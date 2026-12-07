@@ -37,6 +37,25 @@
     <div class="language-switcher" id="ui-language" role="group" data-i18n-aria-label="language.label"></div>
   </header>
 
+  <!-- Alpha only: shown on the alpha address before logging in -->
+  <section class="welcome" id="welcome" hidden aria-labelledby="welcome-heading">
+    <h2 id="welcome-heading" data-i18n="welcome.heading"></h2>
+    <p data-i18n="welcome.text"></p>
+    <form id="welcome-form" class="welcome-form" novalidate>
+      <label class="field">
+        <span data-i18n="welcome.pasteLabel"></span>
+        <input type="url" id="welcome-link" autocomplete="off" placeholder="https://…#key=…">
+      </label>
+      <p class="form-error" id="welcome-error" role="alert"></p>
+      <button type="submit" class="button primary" data-i18n="welcome.login"></button>
+    </form>
+    <p class="hint" data-i18n="welcome.forward"></p>
+    <div class="welcome-guest">
+      <button type="button" id="welcome-guest" class="button secondary" data-i18n="welcome.guest"></button>
+      <p class="hint" data-i18n="welcome.guestHint"></p>
+    </div>
+    <p class="hint small" data-i18n="welcome.privacy"></p>
+  </section>
   <main class="layout" id="app" hidden>
     <!-- Checklist of products, plus the add-product form in edit mode -->
     <section class="checklist-panel">
@@ -107,6 +126,30 @@
           <button type="button" id="restore-button" class="button text danger" data-i18n="catalogue.restore"></button>
         </div>
       </section>
+      <!-- Alpha only: account tools, hidden on GitHub Pages -->
+      <section class="tools-card account-card" id="account-card" hidden aria-labelledby="account-heading">
+        <h2 id="account-heading" data-i18n="account.heading"></h2>
+        <p id="account-status" class="account-status"></p>
+        <p id="account-offline" class="hint" hidden data-i18n="account.offline"></p>
+        <div class="tool-buttons" id="account-member-tools">
+          <button type="button" id="account-choose" class="button secondary" data-i18n="account.choose"></button>
+          <button type="button" id="account-share" class="button secondary" data-i18n="account.share"></button>
+          <button type="button" id="account-leave" class="button text" data-i18n="account.leave"></button>
+        </div>
+        <details class="account-devices" id="account-devices">
+          <summary data-i18n="account.devices"></summary>
+          <ul id="account-device-list" class="device-list"></ul>
+        </details>
+        <div class="tool-buttons" id="account-more-tools">
+          <a id="account-admin" class="button text" href="admin.html" hidden data-i18n="account.admin"></a>
+          <button type="button" id="account-export" class="button text" data-i18n="account.export"></button>
+          <button type="button" id="account-logout" class="button text" data-i18n="account.logout"></button>
+          <button type="button" id="account-delete" class="button text danger" data-i18n="account.delete"></button>
+        </div>
+        <div class="tool-buttons" id="account-guest-tools" hidden>
+          <button type="button" id="account-login" class="button secondary" data-i18n="account.guestLogin"></button>
+        </div>
+      </section>
     </aside>
   </main>
 
@@ -144,6 +187,43 @@
     </form>
   </dialog>
 
+  <dialog id="confirm-dialog" class="dialog">
+    <form method="dialog">
+      <p id="confirm-message"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="button secondary" id="confirm-cancel" data-i18n="common.cancel"></button>
+        <button value="confirm" class="button primary" id="confirm-ok" data-i18n="common.continue"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="share-dialog" class="dialog">
+    <form method="dialog">
+      <h2 data-i18n="share.heading"></h2>
+      <p data-i18n="share.text"></p>
+      <input type="text" id="share-link" class="share-link" readonly>
+      <div class="dialog-actions">
+        <button value="close" class="button text" data-i18n="common.close"></button>
+        <button type="button" id="share-copy" class="button secondary" data-i18n="share.copy"></button>
+        <a id="share-whatsapp" class="button whatsapp" target="_blank" rel="noopener" data-i18n="list.whatsapp"></a>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="choose-dialog" class="dialog choose-dialog">
+    <form method="dialog">
+      <h2 data-i18n="account.choose"></h2>
+      <p class="hint" data-i18n="choose.help"></p>
+      <input type="search" id="choose-search" class="search-input" autocomplete="off" data-i18n-placeholder="choose.search" data-i18n-aria-label="choose.search">
+      <div class="tool-buttons">
+        <button type="button" class="button text" data-diet="vegetarian" data-i18n="choose.noMeat"></button>
+        <button type="button" class="button text" data-diet="vegan" data-i18n="choose.vegan"></button>
+      </div>
+      <div id="choose-list" class="choose-list"></div>
+      <div class="dialog-actions">
+        <button value="cancel" class="button secondary" data-i18n="common.cancel"></button>
+        <button value="save" class="button primary" data-i18n="choose.save"></button>
+      </div>
+    </form>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite">
     <span id="toast-message"></span>
     <button type="button" id="toast-undo" class="button text inverse" hidden data-i18n="common.undo"></button>

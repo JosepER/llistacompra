@@ -47,7 +47,17 @@ import {
   pruneTicked,
   setTickedItem,
 } from "./shopping-list.js";
-import { fetchDefaultCatalogue, loadStoredState, saveState } from "./state.js";
+import { fetchDefaultCatalogue, loadStoredState, prefersGuest, saveState } from "./state.js";
+import { readHashParams } from "./api.js";
+import {
+  AccountSession,
+  cachedAccountData,
+  COMMENT_SEND_DELAY_MS,
+  loadAccountData,
+  prepareAlpha,
+  showGuestAccountCard,
+  showWelcome,
+} from "./account.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -68,6 +78,7 @@ import { fetchDefaultCatalogue, loadStoredState, saveState } from "./state.js";
  * Optional "Undo" action of a toast message.
  * @typedef {object} UndoAction
  * @property {() => void} onUndo - What to do when "Undo" is pressed.
+ * @property {string} [label] - Button text instead of "Undo".
  */
 
 // Constants ------------------------------------------------------------------
@@ -138,13 +149,25 @@ let state;
 let translations;
 
 /**
+ * The logged-in alpha account, or null in guest mode (always null on
+ * GitHub Pages). With an account, changes are saved to the account
+ * instead of the guest data in localStorage.
+ * @type {AccountSession | null}
+ */
+let account = null;
+
+/**
  * Replace parts of the state and save it.
  * @param {Partial<AppState>} changes - Fields to change.
  * @returns {void}
  */
 function updateState(changes) {
   state = { ...state, ...changes };
-  saveState(state);
+  if (account) {
+    account.persist(state);
+  } else {
+    saveState(state);
+  }
 }
 
 /**
@@ -197,6 +220,8 @@ function renderChecklistKeepingFocus() {
     foldedCategoryIds: new Set(state.foldedCategoryIds),
     isSearching,
     t,
+    deleteLabelKey: account ? "edit.remove" : "edit.delete",
+    tickedBy: account?.tickedByOthers() ?? {},
   });
   renderFoldAllButton(groups, isSearching);
 
@@ -281,6 +306,9 @@ function renderAll() {
   dom.addError.textContent = "";
   dom.groupToggle.checked = state.settings.groupByCategory;
   dom.output.shareButton.hidden = typeof navigator.share !== "function";
+  // With an account, "Choose your products" replaces "Restore defaults".
+  dom.restoreButton.hidden = account !== null;
+  account?.renderCard();
   renderEditControls();
   renderChecklistKeepingFocus();
   renderShoppingList();
@@ -304,6 +332,7 @@ function showToast(message, undo) {
   window.clearTimeout(toastTimer);
   pendingUndo = undo?.onUndo ?? null;
   dom.toastMessage.textContent = message;
+  dom.toastUndo.textContent = undo?.label ?? t("common.undo");
   dom.toastUndo.hidden = pendingUndo === null;
   dom.toast.classList.add("visible");
   toastTimer = window.setTimeout(hideToast, TOAST_DURATION_MS);
@@ -331,6 +360,7 @@ function toggleProduct(productId, isTicked) {
   const item = isTicked ? { ...NEW_TICKED_ITEM } : null;
   const openCommentId = state.openCommentId === productId ? null : state.openCommentId;
   updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId });
+  account?.itemChanged(productId, item);
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
@@ -404,6 +434,7 @@ function setQuantity(productId, quantity) {
   }
   const newItem = { ...item, quantity: clampQuantity(quantity) };
   updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
+  account?.itemChanged(productId, newItem);
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
@@ -421,6 +452,7 @@ function setVariant(productId, variantId) {
   }
   const newItem = { ...item, variantId };
   updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
+  account?.itemChanged(productId, newItem);
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
@@ -439,6 +471,8 @@ function setComment(productId, comment) {
   }
   const newItem = { ...item, comment: comment.slice(0, MAX_COMMENT_LENGTH) };
   updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
+  // Typing sends one change after a pause, not one per letter.
+  account?.itemChanged(productId, newItem, COMMENT_SEND_DELAY_MS);
   renderShoppingList();
 }
 
@@ -461,13 +495,22 @@ function deleteProduct(productId) {
   });
   renderChecklistKeepingFocus();
   renderShoppingList();
+  // With an account the product only leaves the household's checklist;
+  // it stays in the shared catalogue (the server also drops its tick).
+  account?.removeFromChecklist(productId).catch(() => {});
 
-  showToast(t("edit.deleted", { name }), {
-    onUndo: () => {
+  showToast(t(account ? "edit.removed" : "edit.deleted", { name }), {
+    onUndo: async () => {
+      if (account) {
+        await account.addToChecklist(productId);
+      }
       updateState({
         catalogue: restoreProduct(state.catalogue, removedProduct, removal.removedIndex),
         ticked: removedTick ? setTickedItem(state.ticked, productId, removedTick) : state.ticked,
       });
+      if (removedTick) {
+        account?.itemChanged(productId, removedTick);
+      }
       renderChecklistKeepingFocus();
       renderShoppingList();
     },
@@ -481,11 +524,15 @@ function deleteProduct(productId) {
 function clearTicks() {
   const previousTicked = state.ticked;
   updateState({ ticked: {} });
+  account?.listCleared();
   renderChecklistKeepingFocus();
   renderShoppingList();
   showToast(t("list.cleared"), {
     onUndo: () => {
       updateState({ ticked: pruneTicked(previousTicked, state.catalogue) });
+      for (const [productId, item] of Object.entries(state.ticked)) {
+        account?.itemChanged(productId, item);
+      }
       renderChecklistKeepingFocus();
       renderShoppingList();
     },
@@ -533,6 +580,10 @@ function handleAddProduct(event) {
     return;
   }
 
+  if (account) {
+    addAccountProduct(names, name, categoryId);
+    return;
+  }
   const product = createUserProduct({
     id: `user-${crypto.randomUUID()}`,
     categoryId,
@@ -540,13 +591,55 @@ function handleAddProduct(event) {
     createdIn: state.uiLanguage,
   });
   updateState({ catalogue: addProduct(state.catalogue, product) });
+  finishAddProduct(categoryId, t("edit.added", { name }));
+}
 
+/**
+ * Add a product with an alpha account: the shared product when one has
+ * that name, otherwise a suggestion only this household sees until the
+ * admin reviews it.
+ * @param {import("./i18n.js").LocalizedName} names - Names typed.
+ * @param {string} name - Name in the interface language.
+ * @param {string} categoryId - Category.
+ * @returns {Promise<void>}
+ */
+async function addAccountProduct(names, name, categoryId) {
+  if (!account) {
+    return;
+  }
+  let result;
+  try {
+    result = await account.createProduct(names, categoryId, state.uiLanguage);
+  } catch {
+    dom.addError.textContent = t("errors.generic");
+    return;
+  }
+  if (result === null) {
+    dom.addError.textContent = t("edit.duplicate");
+    dom.addName.focus();
+    return;
+  }
+  const { product, existing } = result;
+  if (!state.catalogue.products.some((candidate) => candidate.id === product.id)) {
+    updateState({ catalogue: addProduct(state.catalogue, product) });
+  }
+  const shownName = localizedName(product.name, state.uiLanguage, product.createdIn);
+  finishAddProduct(categoryId, t(existing ? "edit.addedShared" : "edit.addedPrivate", { name: shownName }));
+}
+
+/**
+ * Reset the add-product form after adding, ready for the next product.
+ * @param {string} categoryId - Category to keep selected.
+ * @param {string} message - Confirmation to show.
+ * @returns {void}
+ */
+function finishAddProduct(categoryId, message) {
   dom.addForm.reset();
   dom.addCategory.value = categoryId;
   dom.addError.textContent = "";
   dom.addName.focus();
   renderChecklistKeepingFocus();
-  showToast(t("edit.added", { name }));
+  showToast(message);
 }
 
 // Import, export and restore -------------------------------------------------
@@ -617,6 +710,15 @@ async function importCatalogue(file) {
   }
 
   const mode = await askImportMode(result.catalogue.products.length);
+  if (account && (mode === "replace" || mode === "merge")) {
+    // The server matches the file's products with the shared catalogue.
+    const imported = await account.importCatalogue(result.catalogue, mode).catch(() => null);
+    if (imported) {
+      replaceCatalogue(imported.catalogue);
+      showToast(t("catalogue.imported", { count: result.catalogue.products.length }));
+    }
+    return;
+  }
   if (mode === "replace") {
     replaceCatalogue(result.catalogue);
   } else if (mode === "merge") {
@@ -814,17 +916,61 @@ function wireEvents() {
 async function start() {
   translations = await loadTranslations();
   const stored = loadStoredState();
+  const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
+  const fallbackLanguage = stored.uiLanguage ?? detectLanguage(browserLanguages);
+
+  // iOS Safari only applies :active (press feedback) when the page listens
+  // to touchstart; an empty passive listener is the standard switch.
+  document.addEventListener("touchstart", () => {}, { passive: true });
+
+  // A personal or sharing link opened while the app is already open only
+  // changes the hash; start again so it is handled like a fresh visit.
+  window.addEventListener("hashchange", () => {
+    const { key, linkCode } = readHashParams(location.hash);
+    if (key || linkCode) {
+      location.reload();
+    }
+  });
+
+  // On the alpha address: log in from a personal link, or show the welcome
+  // screen. On GitHub Pages this answers "guest" without any request.
+  const alpha = await prepareAlpha();
+  const { mode } = alpha.status;
+  if (mode === "welcome" && (!prefersGuest() || alpha.loginError)) {
+    renderWelcome(fallbackLanguage, alpha.loginError);
+    return;
+  }
+  if (mode === "account" || mode === "offline") {
+    const data = await loadAccount(alpha.status);
+    if (data) {
+      await startWithAccount(data, fallbackLanguage);
+      return;
+    }
+  }
+  await startAsGuest(stored, fallbackLanguage);
+  if (mode === "welcome") {
+    showGuestAccountCard(t);
+  }
+}
+
+/**
+ * Start without an account: everything is saved in this browser (the only
+ * mode on GitHub Pages).
+ * @param {import("./state.js").StoredState} stored - Saved guest data.
+ * @param {Language} fallbackLanguage - Language when none was saved.
+ * @returns {Promise<void>}
+ */
+async function startAsGuest(stored, fallbackLanguage) {
   // The default file is only fetched on the first visit (or after a reset);
   // afterwards the saved catalogue is the source of truth (SPEC.md, 7.2).
   const catalogue = stored.catalogue
     ? await upgradeSavedCatalogue(stored.catalogue, stored.catalogueVersion)
     : await fetchDefaultCatalogue();
-  const browserLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
 
   state = {
     catalogue,
     ticked: pruneTicked(stored.ticked, catalogue),
-    uiLanguage: stored.uiLanguage ?? detectLanguage(browserLanguages),
+    uiLanguage: fallbackLanguage,
     listLanguage: stored.listLanguage,
     settings: stored.settings,
     foldedCategoryIds: stored.foldedCategoryIds,
@@ -833,15 +979,99 @@ async function start() {
     openCommentId: null,
   };
   saveState(state);
+  showApp();
+}
 
-  // iOS Safari only applies :active (press feedback) when the page listens
-  // to touchstart; an empty passive listener is the standard switch.
-  document.addEventListener("touchstart", () => {}, { passive: true });
+/**
+ * Load the account's data from the server, or from this device when
+ * offline.
+ * @param {import("./api.js").BackendStatus} status - Start-up status.
+ * @returns {Promise<import("./account.js").AccountData | null>} The data,
+ *   or null when there is none to use.
+ */
+async function loadAccount(status) {
+  if (status.mode === "account") {
+    try {
+      return await loadAccountData(status.me);
+    } catch (error) {
+      console.warn("[llistacompra] Account data not loaded, using this device's copy", error);
+    }
+  }
+  return cachedAccountData();
+}
 
+/**
+ * Start with an alpha account: the household's checklist and shared list,
+ * and the person's own settings.
+ * @param {import("./account.js").AccountData} data - Account data.
+ * @param {Language} fallbackLanguage - Language when none was saved.
+ * @returns {Promise<void>}
+ */
+async function startWithAccount(data, fallbackLanguage) {
+  const prefs = data.me.prefs ?? {};
+  state = {
+    catalogue: data.catalogue,
+    ticked: pruneTicked(data.ticked, data.catalogue),
+    uiLanguage: isSupportedLanguage(prefs.uiLanguage) ? prefs.uiLanguage : fallbackLanguage,
+    listLanguage: isSupportedLanguage(prefs.listLanguage) ? prefs.listLanguage : null,
+    settings: { groupByCategory: prefs.groupByCategory ?? true },
+    foldedCategoryIds: Array.isArray(prefs.foldedCategories) ? prefs.foldedCategories : [],
+    editMode: false,
+    search: "",
+    openCommentId: null,
+  };
+  account = new AccountSession(data, {
+    getState: () => state,
+    applyRemote: (changes) => {
+      updateState(changes);
+      renderAll();
+    },
+    t,
+    showToast,
+  });
+  account.persist(state);
+  showApp();
+  await account.start(data.newProductCount);
+}
+
+/**
+ * Wire the controls and show the app.
+ * @returns {void}
+ */
+function showApp() {
   wireEvents();
   renderAll();
   dom.app.hidden = false;
   hideJumpBarWhileListIsVisible();
+}
+
+/**
+ * Show the alpha's welcome screen, in the saved or browser language, with
+ * a working language switcher.
+ * @param {Language} language - Interface language.
+ * @param {string | null} error - Message id of a login error.
+ * @returns {void}
+ */
+function renderWelcome(language, error) {
+  const lookup = (/** @type {string} */ key) => translate(translations[language], key);
+  document.documentElement.lang = language;
+  applyStaticTranslations(document, lookup);
+  renderLanguageSwitcher(dom.uiLanguage, language);
+  dom.uiLanguage.onclick = (event) => {
+    const chosen = /** @type {HTMLElement} */ (event.target).closest("[data-language]")?.getAttribute("data-language");
+    if (isSupportedLanguage(chosen)) {
+      renderWelcome(chosen, error);
+    }
+  };
+  showWelcome({
+    error,
+    t: lookup,
+    onGuest: async () => {
+      dom.uiLanguage.onclick = null;
+      await startAsGuest(loadStoredState(), language);
+      showGuestAccountCard(t);
+    },
+  });
 }
 
 /**

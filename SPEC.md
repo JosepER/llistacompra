@@ -59,6 +59,9 @@ Notes:
   testing: `python3 -m http.server` in the repository folder.
 - GitHub Pages serves the site under `/llistacompra/`, so all paths in the
   code must be **relative** (`data/products.json`, not `/data/products.json`).
+- The alpha with accounts (section 16) runs the same files from a
+  Cloudflare Worker at its own address. On GitHub Pages the app never calls
+  the API and behaves exactly as described in sections 1 to 15.
 
 ## 4. Languages (i18n)
 
@@ -513,6 +516,8 @@ Catalan and Spanish wording to be reviewed by a native speaker.
 ```
 llistacompra/
 ├── index.html
+├── admin.html          # alpha only: owner's admin page (section 16)
+├── .assetsignore       # alpha only: files the Worker must not serve
 ├── css/
 │   ├── styles.css
 │   └── themes/         # pre-prod themes, when there are any (section 15)
@@ -522,7 +527,14 @@ llistacompra/
 │   ├── catalogue.js     # pure functions: add, delete, merge, validate catalogue
 │   ├── shopping-list.js # pure function: ticked products -> WhatsApp text
 │   ├── i18n.js          # language detection, string lookup, name fallback
-│   └── render.js        # DOM rendering of checklist, list and forms
+│   ├── render.js        # DOM rendering of checklist, list and forms
+│   ├── api.js           # alpha: API client, start-up detection, link parsing
+│   ├── account.js       # alpha: login, account card, sharing, choose products
+│   ├── sync.js          # alpha: offline queue and 30-second list refresh
+│   ├── household.js     # alpha: pure helpers (member initials)
+│   ├── render-account.js # alpha: DOM of the account card and chooser
+│   ├── admin.js         # alpha: admin page (admin.html)
+│   └── render-admin.js  # alpha: DOM of the admin page
 ├── i18n/
 │   ├── ca.json
 │   ├── es.json
@@ -532,7 +544,11 @@ llistacompra/
 ├── preprod/
 │   └── index.html       # side-by-side preview of production and themes
 ├── tests/
-│   └── logic.test.js    # unit tests of the pure functions (`npm test`)
+│   ├── logic.test.js    # unit tests of the pure functions (`npm test`)
+│   └── alpha.test.js    # unit tests of the alpha's pure helpers
+├── server/              # alpha backend: Cloudflare Worker + MongoDB (own README)
+├── docs/
+│   └── ALPHA_BACKEND_PLAN.md
 ├── package.json         # only to run the tests; no dependencies
 ├── .nojekyll            # tells GitHub Pages to serve the files as they are
 ├── SPEC.md              # this document
@@ -650,3 +666,64 @@ was written on top of the old look and would need rework.
 To promote a theme to production: move its token values into `:root` in
 `css/styles.css` (and its component rules into the matching sections),
 then delete the theme file and its name from `previewThemes`.
+
+## 16. Alpha with accounts
+
+A separate deployment for the owner, family and friends, planned in
+[docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md) and set up with
+[server/README.md](server/README.md). It runs the same app from a
+Cloudflare Worker, with MongoDB Atlas behind a JSON API (`api/v1/`).
+
+How the app decides what to do at start-up:
+
+| Where | What happens |
+|---|---|
+| GitHub Pages (`*.github.io`) | Guest mode, exactly as before; no API call is made |
+| Alpha address, logged in | Account mode (below) |
+| Alpha address, not logged in | Welcome screen: open or paste your personal link, or "Continue without account" (guest mode, remembered on the device) |
+| Alpha address, offline, logged in before | Account mode from the copy saved on the device |
+
+**Logging in.** The owner creates each account on the admin page and sends
+a personal link (`…/#key=<key>`). Opening it logs the browser in for a year
+(renewed on use) and removes the key from the address bar. "New link" on
+the admin page makes a new key; the old link and every device of that
+person stop working. There is no email or password.
+
+**Account mode** differs from guest mode in these ways:
+
+- The checklist is the household's subset of one shared catalogue. Edit
+  mode's ✕ is "Remove from my products": the product stays in the shared
+  catalogue and can be added back with "Choose your products".
+- "Add product" adds the shared product when one has the same name in any
+  language; otherwise it creates a product only this household sees until
+  the admin reviews it ("Only you see it until it is reviewed").
+- "Choose your products" (account card) lists every product the household
+  can have, by category, with a "New" badge on recently published ones and
+  "Leave out meat and fish" / "Leave out animal products" shortcuts. When
+  new products were published, a message offers "Have a look"; they are
+  never added on their own.
+- Ticks, quantities, variants and comments are saved on the device first
+  and sent to the server; changes made offline are sent when the
+  connection is back. Per item the newest change wins.
+- People who share a list see each other's ticks within 30 seconds (or at
+  once when the app comes back to the screen), with the initial of who
+  ticked it next to the name.
+- Languages, grouping and folded categories are saved per person.
+- "Restore defaults" is hidden. Import sends the file to the server, which
+  keeps known products and turns unknown ones into suggestions.
+- The first time someone logs in on a device with guest data, the app
+  offers to bring those products and ticks into the account.
+
+**Account card** (below "Product list"): who is logged in and with whom the
+list is shared; Choose your products; Share my list (a link that works once
+within 48 hours; opening it while logged in asks to join); Stop sharing
+(keeps a copy of the products, with an empty list); My devices (log out
+another device); Admin page (owner only); Export my data; Log out; Delete
+my account.
+
+**Admin page** (`admin.html`, owner only): add a person (own list, or
+sharing someone's list) and get their link with "Copy" and "Send via
+WhatsApp"; new link or delete per person; review suggested products (add
+translations, category, tags, starter flag, variants; "Publish for
+everyone" needs all three names; or merge into an existing product); search
+and edit shared products; add tags.

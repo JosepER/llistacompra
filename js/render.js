@@ -44,6 +44,11 @@ import { MAX_NAME_LENGTH } from "./catalogue.js";
  * @property {Set<string>} foldedCategoryIds - Categories shown folded.
  * @property {boolean} isSearching - A search is active (show everything).
  * @property {TranslateFn} t - Interface text lookup.
+ * @property {string} [deleteLabelKey] - Message id of the edit-mode button
+ *   ("edit.delete" by default; "edit.remove" with an alpha account, where
+ *   the product stays in the shared catalogue).
+ * @property {Record<string, { initials: string, name: string }>} [tickedBy]
+ *   - Who else ticked each item, in a shared alpha list.
  */
 
 /**
@@ -308,8 +313,8 @@ function createProductRow(product, view) {
           class: "delete-button",
           "data-action": "delete",
           "data-product-id": product.id,
-          "aria-label": t("edit.delete", { name }),
-          title: t("edit.delete", { name }),
+          "aria-label": t(view.deleteLabelKey ?? "edit.delete", { name }),
+          title: t(view.deleteLabelKey ?? "edit.delete", { name }),
         },
         ["✕"],
       ),
@@ -329,6 +334,14 @@ function createProductRow(product, view) {
     }),
     createElement("label", { for: checkboxId, class: "product-name" }, [name]),
   );
+  const tickedBy = isTicked ? view.tickedBy?.[product.id] : undefined;
+  if (tickedBy) {
+    const label = t("item.tickedBy", { name: tickedBy.name });
+    row.querySelector(".product-name")?.append(
+      " ",
+      createElement("span", { class: "ticked-by", title: label, "aria-label": label }, [tickedBy.initials]),
+    );
+  }
   if (isTicked) {
     const showComment = item.comment !== "" || view.openCommentId === product.id;
     const [controls, ...commentField] = createItemDetails(product, name, item, showComment, t);
