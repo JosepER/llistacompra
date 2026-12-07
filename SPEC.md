@@ -107,10 +107,10 @@ Single page, mobile first, one column. From top to bottom:
 |  [x] Courgettes      [+c]  [-]  3  [+]   |
 |  [ ] Pineapple                           |
 | DAIRY AND EGGS                           |
-|  [x] Milk (brick)          [-]  2  [+]   |
-|      (Whole v)                           |
+|  [x] Milk (brick)    [=] [+c] [-] 2 [+]  |
+|      Whole                               |
 | BREAD AND BAKERY                         |
-|  [x] Bread                 [-]  1  [+]   |
+|  [x] Bread           [=] [+c] [-] 1 [+]  |
 |      (Any type v)                        |
 |      [ organic                     ]     |
 | ...                                      |
@@ -132,8 +132,11 @@ Single page, mobile first, one column. From top to bottom:
 ```
 
 `[+c]` is the "Add comment" button; the comment field only appears after
-tapping it (as on the Bread row). `(Whole v)` is the variant picker, only
-on products that have variants (section 6.1).
+tapping it (as on the Bread row). `[=]` is the "More options" button, only
+on products that have variants (section 6.1): it opens the variant picker
+`(Any type v)` (open on the Bread row). Folded, the chosen variant shows in
+small text under the name (as on the Milk row). On a wide list the open
+picker sits on the same line as the buttons and quantity.
 
 On wide screens (≥ 900 px) the checklist and the generated list can sit side
 by side, with the generated list sticky on the right.
@@ -155,12 +158,19 @@ by side, with the generated list sticky on the right.
   (200 ml)"), so "2 × Milk (brick)" means two bricks.
 - **Variant**: some products come in kinds that matter when shopping
   (milk: whole, semi-skimmed...; yogurt: natural, 0% fat, Greek...). A
-  ticked row of such a product shows a pill-shaped drop-down below its name
-  that starts on "Any type"; picking a kind fills the pill. Only products
-  with `variants` in the catalogue (section 7.1) show it, so rows of other
-  products do not grow. The variant names are part of the catalogue, so
-  they are translated like product names. The picker uses the phone's own
-  drop-down (a native `<select>`).
+  ticked row of such a product shows a "More options" button (sliders
+  icon) next to the quantity. Tapping it shows a pill-shaped drop-down
+  that starts on "Any type"; picking a kind fills the pill. The picker is
+  folded by default so a ticked row stays one line high; while folded, a
+  chosen kind shows in small text under the product name. Tapping the
+  button again folds it (open pickers are only remembered for the visit;
+  the chosen kind is saved). When the checklist is at least 520 px wide
+  the open picker sits on the same line as the buttons and quantity;
+  narrower (phones) it goes on its own line below the name. Only products
+  with `variants` in the catalogue (section 7.1) show the button, so rows
+  of other products do not grow. The variant names are part of the
+  catalogue, so they are translated like product names. The picker uses
+  the phone's own drop-down (a native `<select>`).
 - **Comment**: a ticked row shows a small "Add comment" button (speech-bubble
   icon) next to the quantity. Tapping it opens a one-line text field
   ("Comment (optional)…") below the row, for extra details such as

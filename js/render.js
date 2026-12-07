@@ -16,7 +16,7 @@ import {
   SUPPORTED_LANGUAGES,
 } from "./i18n.js";
 import { MAX_COMMENT_LENGTH, MAX_QUANTITY, MIN_QUANTITY } from "./shopping-list.js";
-import { MAX_NAME_LENGTH } from "./catalogue.js";
+import { findVariant, MAX_NAME_LENGTH } from "./catalogue.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -41,6 +41,8 @@ import { MAX_NAME_LENGTH } from "./catalogue.js";
  * @property {boolean} editMode - Show delete buttons instead of checkboxes.
  * @property {string | null} openCommentId - Product whose (still empty)
  *   comment field the user has just opened with "Add comment".
+ * @property {Set<string>} openOptionsIds - Products whose "More options"
+ *   (the variant picker) are shown.
  * @property {Set<string>} foldedCategoryIds - Categories shown folded.
  * @property {boolean} isSearching - A search is active (show everything).
  * @property {TranslateFn} t - Interface text lookup.
@@ -250,6 +252,49 @@ function createItemDetails(product, name, item, showComment, t) {
 }
 
 /**
+ * Draw the "more options" icon (three sliders) of a ticked row.
+ * @returns {SVGSVGElement} The icon (decorative).
+ */
+function createOptionsIcon() {
+  const svg = document.createElementNS(SVG_NAMESPACE, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "icon");
+  const shapes = ["M4 7h9M17 7h3M4 17h3M11 17h9", "M15 5v4M9 15v4"];
+  for (const shape of shapes) {
+    const path = document.createElementNS(SVG_NAMESPACE, "path");
+    path.setAttribute("d", shape);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/**
+ * Draw the "More options" button of a ticked product that has variants. It
+ * shows or hides the variant picker, which is hidden by default so a ticked
+ * row stays one line high.
+ * @param {Product} product - The ticked product (with variants).
+ * @param {string} name - Product name in the display language.
+ * @param {boolean} isOpen - The picker is shown.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {HTMLButtonElement} The button.
+ */
+function createOptionsButton(product, name, isOpen, t) {
+  const button = createElement("button", {
+    type: "button",
+    class: "options-button",
+    "data-action": "options",
+    "data-product-id": product.id,
+    "aria-expanded": String(isOpen),
+    "aria-controls": `variant-${product.id}`,
+    "aria-label": t("item.moreOptions", { name }),
+    title: t("item.moreOptionsShort"),
+  });
+  button.append(createOptionsIcon());
+  return button;
+}
+
+/**
  * Draw the variant picker of a ticked product that has variants: a pill
  * with a native drop-down, so phones show their own picker. The first
  * option, "Any type", means no variant was chosen.
@@ -282,7 +327,9 @@ function createVariantPicker(product, name, item, language, t) {
       ),
     ],
   );
-  return createElement("span", { class: "variant-picker", "data-chosen": isChosen }, [select]);
+  return createElement("span", { class: "variant-picker", id: `variant-${product.id}`, "data-chosen": isChosen }, [
+    select,
+  ]);
 }
 
 /**
@@ -323,6 +370,19 @@ function createProductRow(product, view) {
   }
 
   const checkboxId = `product-${product.id}`;
+  const hasVariants = isTicked && Boolean(product.variants?.length);
+  const showOptions = hasVariants && view.openOptionsIds.has(product.id);
+  const label = createElement("label", { for: checkboxId, class: "product-name" }, [name]);
+  // With the options folded, the chosen variant still shows (small, under
+  // the name), so the row tells what goes in the list without opening it.
+  const chosenVariant = hasVariants && !showOptions ? findVariant(product, item.variantId) : null;
+  if (chosenVariant) {
+    label.append(
+      createElement("span", { class: "product-variant" }, [
+        capitalizeFirst(localizedName(chosenVariant.name, language), language),
+      ]),
+    );
+  }
   row.append(
     createElement("input", {
       type: "checkbox",
@@ -332,7 +392,7 @@ function createProductRow(product, view) {
       "data-action": "toggle",
       "data-product-id": product.id,
     }),
-    createElement("label", { for: checkboxId, class: "product-name" }, [name]),
+    label,
   );
   const tickedBy = isTicked ? view.tickedBy?.[product.id] : undefined;
   if (tickedBy) {
@@ -345,8 +405,11 @@ function createProductRow(product, view) {
   if (isTicked) {
     const showComment = item.comment !== "" || view.openCommentId === product.id;
     const [controls, ...commentField] = createItemDetails(product, name, item, showComment, t);
+    if (hasVariants) {
+      controls.prepend(createOptionsButton(product, name, showOptions, t));
+    }
     row.append(controls);
-    if (product.variants?.length) {
+    if (showOptions) {
       row.append(createVariantPicker(product, name, item, language, t));
     }
     row.append(...commentField);

@@ -38,7 +38,9 @@ your computer. Both accounts are free for this size.
 
 1. Sign up at <https://www.mongodb.com/cloud/atlas/register>.
 2. Create a cluster: choose **M0 (Free)**, provider AWS, region **Frankfurt
-   (eu-central-1)** or another EU region. Name it `llistacompra`.
+   (eu-central-1)** or another EU region. Any name works (e.g. the default
+   `Cluster0`): the app keeps its data in a database called `llistacompra`
+   inside it, created by `npm run setup-indexes`.
 3. **Database Access** → Add a database user, e.g. `llistacompra-worker`,
    with a generated password and the role "Read and write to any
    database". Copy the password.
@@ -74,7 +76,9 @@ npm run deploy
 
 ### 4. Database setup and your admin link
 
-Run these once, with the connection string and the address from step 3
+`setup-indexes` and `seed` only need `MONGODB_URI`, so they can run before
+the Cloudflare steps; `create-admin` also needs `ALPHA_URL`, the address
+that `npm run deploy` prints. Run these once, with the connection string and the address from step 3
 (on Windows PowerShell use `$env:MONGODB_URI="..."` instead of `export`):
 
 ```sh

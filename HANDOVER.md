@@ -31,8 +31,9 @@ Done and live:
   comment field is hidden behind an "Add comment" button so ticked rows
   stay one line high.
 - Product variants: milk, yogurt, skyr, bread, rice, coffee, water and tofu
-  show an "Any type" picker when ticked (e.g. milk → whole, yogurt → 0%
-  fat). The chosen kind goes in the list text after a comma:
+  show a "More options" button when ticked that opens an "Any type"
+  picker (e.g. milk → whole, yogurt → 0% fat); folded, the chosen kind
+  shows under the name. The chosen kind goes in the list text after a comma:
   `- 2 × Milk (brick), whole`. Variants live in the catalogue
   (`variants` on a product), translated like names.
 - Generated WhatsApp text (category headings in bold, `- 3 × Courgettes`,
@@ -152,14 +153,26 @@ whether more products need variants (eggs by size, pasta by shape...).
 
 ## Plans in progress
 
-- **Alpha with accounts**: built on branch `claude/project-thread-w47xl3`
-  (pull request pending review), not deployed yet. A Cloudflare Worker +
-  MongoDB Atlas backend in `server/`, personal access links (no
-  passwords), one shared product catalogue with household checklists,
-  suggested products reviewed on `admin.html`, shared lists with initials.
-  The owner must create the Cloudflare and Atlas accounts and follow
-  [server/README.md](server/README.md). Try it locally with
-  `cd server && npm run dev:local`. Plan and differences:
-  [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md) (section 12);
-  behaviour: SPEC.md section 16. GitHub Pages is unchanged: the app skips
-  the API on `*.github.io`.
+- **Alpha with accounts**: built in PR #3 (branch
+  `claude/project-thread-w47xl3`, which also holds the plan from PR #2 and,
+  since 2026-12-07, the variant picker change from PR #4). Not live yet. A
+  Cloudflare Worker + MongoDB Atlas backend in `server/`, personal access
+  links (no passwords), one shared product catalogue with household
+  checklists, suggested products reviewed on `admin.html`, shared lists
+  with initials. Try it locally with `cd server && npm run dev:local`.
+  Plan and differences: [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md)
+  (section 12); behaviour: SPEC.md section 16; setup:
+  [server/README.md](server/README.md). GitHub Pages is unchanged: the app
+  skips the API on `*.github.io`.
+
+  Progress towards going live (steps of server/README.md):
+
+  | Step | State |
+  |---|---|
+  | 1. Atlas cluster, user, network access, connection string | Done (2026-12-07; the owner's existing `Cluster0`) |
+  | 4a. `npm run setup-indexes` (creates the `llistacompra` database) | Done (2026-12-07) |
+  | 4b. `npm run seed` (products, categories, tags) | To do |
+  | 2. Cloudflare account and `workers.dev` subdomain | To do |
+  | 3. `wrangler login`, `wrangler secret put MONGODB_URI`, `npm run deploy` | To do |
+  | 4c. `npm run create-admin -- "Josep"` (needs `ALPHA_URL` from the deploy) | To do |
+  | Review and merge PRs #2, #4 and #3 | To do. Merging #3 alone covers #2 and #4; merging to `main` is safe because Pages ignores the alpha |

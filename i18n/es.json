@@ -27,6 +27,8 @@
   "item.addComment": "Añadir comentario",
   "item.comment": "Comentario (opcional)…",
   "item.commentLabel": "Comentario para {name}",
+  "item.moreOptions": "Más opciones para {name}",
+  "item.moreOptionsShort": "Más opciones",
   "item.variant": "Tipo de {name}",
   "item.variantAny": "Cualquier tipo",
   "list.heading": "Tu lista",
