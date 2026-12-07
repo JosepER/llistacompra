@@ -135,6 +135,17 @@ export function localizedName(name, language, createdIn) {
 }
 
 /**
+ * Write the first letter in upper case ("whole" → "Whole"), for variant
+ * names, which are stored as they read in the middle of a list line.
+ * @param {string} text - Text to change.
+ * @param {Language} language - Language of the text (for its case rules).
+ * @returns {string} Text starting with a capital letter.
+ */
+export function capitalizeFirst(text, language) {
+  return text.charAt(0).toLocaleUpperCase(language) + text.slice(1);
+}
+
+/**
  * Normalise text for search and duplicate checks: lower case, no accents,
  * no surrounding spaces ("  Plàtans " → "platans").
  * @param {string} text - Text to normalise.

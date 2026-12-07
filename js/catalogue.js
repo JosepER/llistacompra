@@ -28,6 +28,14 @@ import {
  */
 
 /**
+ * One kind of a product the user can pick, e.g. "whole" for milk.
+ * @typedef {object} Variant
+ * @property {string} id - Identifier, unique within its product.
+ * @property {LocalizedName} name - Name per language, written as it reads
+ *   after the product name in the list ("whole", "0% fat", "Greek").
+ */
+
+/**
  * A product that can be ticked.
  * @typedef {object} Product
  * @property {string} id - Stable identifier; `user-<uuid>` for added ones.
@@ -35,6 +43,8 @@ import {
  * @property {LocalizedName} name - Display name per language.
  * @property {Language} [createdIn] - Language a user-added product was
  *   created in, used as a name fallback.
+ * @property {Variant[]} [variants] - Kinds the user can choose from; only
+ *   on products where the kind matters (schemaVersion 2).
  */
 
 /**
@@ -47,8 +57,10 @@ import {
  */
 
 /**
- * Result of validating untrusted catalogue data.
- * @typedef {{ valid: true, catalogue: Catalogue }
+ * Result of validating untrusted catalogue data. A valid result always
+ * holds a catalogue in the current format; `sourceVersion` says which
+ * format the data was written in.
+ * @typedef {{ valid: true, catalogue: Catalogue, sourceVersion: number }
  *   | { valid: false, reason: string }} ValidationResult
  */
 
@@ -70,7 +82,13 @@ import {
 // Constants ------------------------------------------------------------------
 
 export const APP_ID = "llistacompra";
-export const SCHEMA_VERSION = 1;
+/** Format written by this version of the app. */
+export const SCHEMA_VERSION = 2;
+/**
+ * Formats that can still be read. Version 2 added the optional `variants`
+ * of a product, so a version 1 file is a valid version 2 file without them.
+ */
+export const SUPPORTED_SCHEMA_VERSIONS = Object.freeze([1, 2]);
 export const MAX_NAME_LENGTH = 60;
 export const MAX_IMPORT_BYTES = 1_000_000;
 export const FALLBACK_CATEGORY_ID = "other";
@@ -142,6 +160,37 @@ function validateCategories(rawCategories) {
 }
 
 /**
+ * Validate and clean the untrusted `variants` of one product.
+ * @param {unknown} rawVariants - Untrusted `variants` field (may be absent).
+ * @param {string} productId - Product id, for the error message.
+ * @returns {Variant[] | string} Clean variants ([] when absent), or an
+ *   error reason.
+ */
+function validateVariants(rawVariants, productId) {
+  if (rawVariants === undefined) {
+    return [];
+  }
+  if (!Array.isArray(rawVariants)) {
+    return `Product ${productId} has invalid variants`;
+  }
+  /** @type {Variant[]} */
+  const variants = [];
+  const seenIds = new Set();
+  for (const raw of rawVariants) {
+    if (!isPlainObject(raw) || !isNonEmptyString(raw.id) || seenIds.has(raw.id)) {
+      return `Product ${productId} has a variant without a unique id`;
+    }
+    const name = cleanName(raw.name);
+    if (Object.keys(name).length === 0) {
+      return `Variant ${raw.id} of product ${productId} has no name`;
+    }
+    seenIds.add(raw.id);
+    variants.push({ id: raw.id, name });
+  }
+  return variants;
+}
+
+/**
  * Validate and clean untrusted products.
  * @param {unknown[]} rawProducts - Untrusted `products` array.
  * @param {Set<string>} categoryIds - Ids of the valid categories.
@@ -165,11 +214,18 @@ function validateProducts(rawProducts, categoryIds) {
     if (Object.keys(name).length === 0) {
       return `Product ${raw.id} has no name`;
     }
+    const variants = validateVariants(raw.variants, raw.id);
+    if (typeof variants === "string") {
+      return variants;
+    }
     seenIds.add(raw.id);
     /** @type {Product} */
     const product = { id: raw.id, categoryId: raw.categoryId, name };
     if (isSupportedLanguage(raw.createdIn)) {
       product.createdIn = raw.createdIn;
+    }
+    if (variants.length > 0) {
+      product.variants = variants;
     }
     products.push(product);
   }
@@ -189,7 +245,8 @@ export function validateCatalogue(data) {
   if (data.app !== APP_ID) {
     return { valid: false, reason: `"app" is not "${APP_ID}"` };
   }
-  if (data.schemaVersion !== SCHEMA_VERSION) {
+  const sourceVersion = Number(data.schemaVersion);
+  if (!SUPPORTED_SCHEMA_VERSIONS.includes(sourceVersion)) {
     return { valid: false, reason: "Unsupported schemaVersion" };
   }
   if (!Array.isArray(data.categories) || !Array.isArray(data.products)) {
@@ -207,7 +264,68 @@ export function validateCatalogue(data) {
   return {
     valid: true,
     catalogue: { app: APP_ID, schemaVersion: SCHEMA_VERSION, categories, products },
+    sourceVersion,
   };
+}
+
+// Upgrades -------------------------------------------------------------------
+
+/**
+ * Default products that version 2 added, given to catalogues saved with
+ * version 1 so existing users see them without restoring the defaults.
+ */
+const PRODUCTS_ADDED_IN_V2 = Object.freeze(["skyr"]);
+
+/**
+ * Bring a catalogue saved by an older version up to date with the default
+ * catalogue, without losing the user's own changes.
+ *
+ * From version 1: products that exist in the defaults get their variants,
+ * and the products new in version 2 are added unless the user already has
+ * them. Names, categories and user-added products are left as they are.
+ * @param {Catalogue} saved - Validated saved catalogue.
+ * @param {number} sourceVersion - Format the catalogue was saved in.
+ * @param {Catalogue} defaults - Validated default catalogue.
+ * @returns {Catalogue} Upgraded catalogue (the same object when current).
+ */
+export function upgradeCatalogue(saved, sourceVersion, defaults) {
+  if (sourceVersion >= SCHEMA_VERSION) {
+    return saved;
+  }
+  const defaultsById = new Map(defaults.products.map((product) => [product.id, product]));
+  const savedIds = new Set(saved.products.map((product) => product.id));
+  const savedCategoryIds = new Set(saved.categories.map((category) => category.id));
+
+  const products = saved.products.map((product) => {
+    const variants = defaultsById.get(product.id)?.variants;
+    return variants && !product.variants ? { ...product, variants } : product;
+  });
+  const addedProducts = PRODUCTS_ADDED_IN_V2
+    .map((id) => defaultsById.get(id))
+    .filter(
+      (product) =>
+        product !== undefined &&
+        !savedIds.has(product.id) &&
+        savedCategoryIds.has(product.categoryId),
+    );
+
+  return {
+    ...saved,
+    products: [...products, .../** @type {Product[]} */ (addedProducts)],
+  };
+}
+
+/**
+ * Find a product's variant by id.
+ * @param {Product} product - The product.
+ * @param {string} variantId - Variant id ("" for none).
+ * @returns {Variant | null} The variant, or null when not found.
+ */
+export function findVariant(product, variantId) {
+  if (variantId === "") {
+    return null;
+  }
+  return product.variants?.find((variant) => variant.id === variantId) ?? null;
 }
 
 // Display --------------------------------------------------------------------
@@ -335,7 +453,8 @@ export function restoreProduct(catalogue, product, index) {
  * Merge an imported catalogue into the current one.
  *
  * New categories and products are added; products whose id already exists
- * take the imported names and category (SPEC.md, 6.4).
+ * take the imported names and category, and the imported variants when
+ * the file has any for them (SPEC.md, 6.4).
  * @param {Catalogue} current - Current catalogue.
  * @param {Catalogue} imported - Validated imported catalogue.
  * @returns {Catalogue} Merged catalogue.
@@ -348,9 +467,17 @@ export function mergeCatalogues(current, imported) {
 
   const importedById = new Map(imported.products.map((product) => [product.id, product]));
   const currentProductIds = new Set(current.products.map((product) => product.id));
-  const updatedProducts = current.products.map(
-    (product) => importedById.get(product.id) ?? product,
-  );
+  const updatedProducts = current.products.map((product) => {
+    const importedProduct = importedById.get(product.id);
+    if (!importedProduct) {
+      return product;
+    }
+    // A file written before variants existed (version 1) has none: keep
+    // the current ones rather than dropping them.
+    return importedProduct.variants || !product.variants
+      ? importedProduct
+      : { ...importedProduct, variants: product.variants };
+  });
   const newProducts = imported.products.filter(
     (product) => !currentProductIds.has(product.id),
   );

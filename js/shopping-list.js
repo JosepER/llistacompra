@@ -1,12 +1,12 @@
 /**
- * The shopping list: ticked products with their quantity and comment, and
- * the WhatsApp-ready text built from them (SPEC.md, 6.2).
+ * The shopping list: ticked products with their quantity, variant and
+ * comment, and the WhatsApp-ready text built from them (SPEC.md, 6.2).
  *
  * All functions are pure.
  * @module shopping-list
  */
 
-import { groupProducts } from "./catalogue.js";
+import { findVariant, groupProducts } from "./catalogue.js";
 import { localizedName } from "./i18n.js";
 
 // Types ----------------------------------------------------------------------
@@ -18,6 +18,8 @@ import { localizedName } from "./i18n.js";
  * Details of one ticked product.
  * @typedef {object} TickedItem
  * @property {number} quantity - How many, from 1 to 99.
+ * @property {string} variantId - Chosen variant of the product, e.g.
+ *   "whole" for milk; "" when none was chosen.
  * @property {string} comment - Free text, e.g. "organic" (may be "").
  */
 
@@ -44,7 +46,7 @@ export const MAX_COMMENT_LENGTH = 80;
 
 /** Details given to a product when it is ticked. */
 export const NEW_TICKED_ITEM = /** @type {Readonly<TickedItem>} */ (
-  Object.freeze({ quantity: MIN_QUANTITY, comment: "" })
+  Object.freeze({ quantity: MIN_QUANTITY, variantId: "", comment: "" })
 );
 
 // Ticked items ---------------------------------------------------------------
@@ -77,6 +79,8 @@ export function sanitizeTicked(raw) {
     const details = typeof item === "object" && item !== null ? item : {};
     ticked[productId] = {
       quantity: clampQuantity(details.quantity),
+      // Ticks saved before variants existed have none.
+      variantId: typeof details.variantId === "string" ? details.variantId : "",
       comment: typeof details.comment === "string"
         ? details.comment.slice(0, MAX_COMMENT_LENGTH)
         : "",
@@ -113,18 +117,23 @@ export function setTickedItem(ticked, productId, item) {
 // Text -----------------------------------------------------------------------
 
 /**
- * Format one list line: `- 3 × Courgettes`, `- Bread (organic)`.
+ * Format one list line: `- 3 × Courgettes`, `- Bread (organic)`,
+ * `- 2 × Milk (brick), whole (lactose-free)`.
  *
- * The quantity is only written when it is more than 1.
+ * The quantity is only written when it is more than 1. The variant follows
+ * the name after a comma, so it does not mix with the brackets of the
+ * product format or the comment.
  * @param {string} productName - Product name in the list language.
  * @param {TickedItem} item - Quantity and comment.
+ * @param {string} [variantName] - Chosen variant in the list language.
  * @returns {string} The line.
  */
-export function formatItemLine(productName, item) {
+export function formatItemLine(productName, item, variantName = "") {
   const quantityPart = item.quantity > 1 ? `${item.quantity} × ` : "";
+  const variantPart = variantName ? `, ${variantName}` : "";
   const comment = item.comment.trim();
   const commentPart = comment ? ` (${comment})` : "";
-  return `- ${quantityPart}${productName}${commentPart}`;
+  return `- ${quantityPart}${productName}${variantPart}${commentPart}`;
 }
 
 /**
@@ -155,8 +164,11 @@ export function buildShoppingListText({ catalogue, ticked, language, title, grou
       lines.push("", `*${localizedName(group.category.name, language)}*`);
     }
     for (const product of group.products) {
+      const item = ticked[product.id];
       const name = localizedName(product.name, language, product.createdIn);
-      lines.push(formatItemLine(name, ticked[product.id]));
+      const variant = findVariant(product, item.variantId);
+      const variantName = variant ? localizedName(variant.name, language) : "";
+      lines.push(formatItemLine(name, item, variantName));
     }
   }
   return lines.join("\n");

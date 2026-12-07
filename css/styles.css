@@ -8,46 +8,54 @@
 :root {
   color-scheme: light dark;
 
-  --color-bg: #f6f4ef;
-  --color-surface: #ffffff;
-  --color-text: #1f2420;
-  --color-muted: #5f6861;
-  --color-border: #e2ded4;
-  --color-accent: #2e6b4a;
-  --color-accent-text: #ffffff;
-  --color-accent-soft: #e6f0e9;
-  --color-whatsapp: #1f8f4e;
-  --color-danger: #b3362c;
-  --color-focus: #2b6cb0;
-  --color-toast: #1f2420;
-  --color-toast-text: #ffffff;
+  /* "Market" palette: deep green, lime, orange and raspberry on cream. */
+  --market-green: #2f5d2e;
+  --market-green-dark: #1f3a22;
+  --market-lime: #c9d86b;
+  --market-orange: #f0883e;
+  --market-red: #b0263e;
+  --market-cream: #f6f0de;
+  --market-paper: #fffbef;
 
-  --radius: 12px;
+  --color-bg: var(--market-cream);
+  --color-surface: var(--market-paper);
+  --color-text: var(--market-green-dark);
+  --color-muted: #5d6f55;
+  --color-border: #e1d9bf;
+  --color-accent: var(--market-green);
+  --color-accent-text: var(--market-paper);
+  --color-accent-soft: #edf2cf;
+  --color-whatsapp: var(--market-green);
+  --color-danger: var(--market-red);
+  --color-focus: var(--market-orange);
+  --color-toast: var(--market-green-dark);
+  --color-toast-text: var(--market-paper);
+
+  --radius: 24px;
   --radius-small: 8px;
   --space: 16px;
   --tap-size: 44px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Headings; themes in css/themes/ can give them their own typeface. */
-  --font-display: var(--font);
+  --shadow: none;
+  /* System fonts only, so nothing is downloaded: Avenir Next where
+     available for text, the system serif (New York on Apple) for headings. */
+  --font: "Avenir Next", Avenir, "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --font-display: ui-serif, "New York", "Iowan Old Style", Palatino, Georgia, serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #161816;
-    --color-surface: #202320;
-    --color-text: #e9ece9;
-    --color-muted: #a2aba4;
-    --color-border: #343934;
-    --color-accent: #7cc49a;
-    --color-accent-text: #0f1a13;
-    --color-accent-soft: #24352a;
-    --color-whatsapp: #3fbf74;
-    --color-danger: #ff8a80;
-    --color-focus: #8ab4f8;
-    --color-toast: #e9ece9;
-    --color-toast-text: #161816;
-    --shadow: none;
+    --color-bg: #142418;
+    --color-surface: #1c3020;
+    --color-text: #f1ead2;
+    --color-muted: #b9c3a6;
+    --color-border: #2e4632;
+    --color-accent: var(--market-lime);
+    --color-accent-text: var(--market-green-dark);
+    --color-accent-soft: #26391f;
+    --color-whatsapp: var(--market-lime);
+    --color-danger: #ff8a9a;
+    --color-toast: var(--market-cream);
+    --color-toast-text: var(--market-green-dark);
   }
 }
 
@@ -75,6 +83,8 @@ body {
   line-height: 1.4;
   color: var(--color-text);
   background: var(--color-bg);
+  /* The header "stamps" stick out past the right edge on purpose. */
+  overflow-x: clip;
 }
 
 h1,
@@ -134,18 +144,65 @@ textarea {
   padding: calc(var(--space) + env(safe-area-inset-top)) 0 var(--space);
 }
 
+/* Header with two tilted "stamps" (pills with an inner line) behind it,
+   partly off-screen. isolation keeps them under the header content. */
+.app-header {
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(28px + env(safe-area-inset-top));
+  padding-bottom: 24px;
+}
+
+.app-header::before,
+.app-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 64px;
+  height: 104px;
+  border-radius: 999px;
+}
+
+.app-header::before {
+  top: -38px;
+  right: 120px;
+  background: var(--market-lime);
+  box-shadow: inset 0 0 0 6px var(--market-lime), inset 0 0 0 8px var(--market-green);
+  transform: rotate(-24deg);
+}
+
+.app-header::after {
+  top: 44px;
+  right: -28px;
+  background: var(--market-orange);
+  box-shadow: inset 0 0 0 6px var(--market-orange), inset 0 0 0 8px var(--market-red);
+  transform: rotate(18deg);
+}
+
 .brand {
   min-width: 0;
 }
 
 .brand h1 {
-  font-size: 1.5rem;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.6rem, 7vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--color-accent);
+}
+
+.brand h1::after {
+  content: ".";
+  color: var(--market-orange);
 }
 
 .tagline {
-  color: var(--color-muted);
-  font-size: 0.875rem;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text);
 }
 
 /* Language switchers ------------------------------------------------------ */
@@ -193,8 +250,9 @@ textarea {
   min-height: var(--tap-size);
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: var(--radius-small);
+  border-radius: 999px;
   font-weight: 600;
+  letter-spacing: 0.02em;
   text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
@@ -216,7 +274,9 @@ textarea {
 
 .button.secondary {
   background: var(--color-surface);
-  border-color: var(--color-border);
+  border-width: 1.5px;
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .button.secondary[aria-pressed="true"] {
@@ -277,6 +337,13 @@ textarea {
   margin: 0 auto;
 }
 
+/* Grid items default to min-width: auto, which let a wide control (e.g.
+   the toolbar with a long button label) push the page past a phone's
+   width. */
+.layout > * {
+  min-width: 0;
+}
+
 .output-panel {
   display: grid;
   gap: var(--space);
@@ -300,8 +367,8 @@ textarea {
   min-width: 0;
   min-height: var(--tap-size);
   padding: 0 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border: 1.5px solid var(--color-border);
+  border-radius: 999px;
   background: var(--color-surface);
 }
 
@@ -328,8 +395,8 @@ textarea {
 .field select {
   min-height: var(--tap-size);
   padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border: 1.5px solid var(--color-border);
+  border-radius: 999px;
   background: var(--color-bg);
   font-weight: 400;
 }
@@ -386,12 +453,36 @@ textarea {
   -webkit-user-select: none;
 }
 
+/* Category names are "stamp" badges; the colour rotates every 4. */
 .category-name {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--color-muted);
+  background: var(--market-green);
+  color: var(--market-paper);
+  box-shadow: inset 0 0 0 2px var(--market-green), inset 0 0 0 3px var(--market-lime);
+}
+
+.category:nth-child(4n + 2) .category-name {
+  background: var(--market-lime);
+  color: var(--market-green-dark);
+  box-shadow: inset 0 0 0 2px var(--market-lime), inset 0 0 0 3px var(--market-green);
+}
+
+.category:nth-child(4n + 3) .category-name {
+  background: var(--market-orange);
+  color: var(--market-green-dark);
+  box-shadow: inset 0 0 0 2px var(--market-orange), inset 0 0 0 3px var(--market-red);
+}
+
+.category:nth-child(4n + 4) .category-name {
+  background: var(--market-red);
+  color: var(--market-paper);
+  box-shadow: inset 0 0 0 2px var(--market-red), inset 0 0 0 3px var(--market-orange);
 }
 
 .category-count {
@@ -441,7 +532,7 @@ textarea {
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
   box-shadow: var(--shadow);
@@ -511,7 +602,7 @@ textarea {
   touch-action: manipulation;
 }
 
-/* Quantity stepper and comment of a ticked product ------------------------ */
+/* Quantity stepper, variant and comment of a ticked product --------------- */
 
 .item-controls {
   display: inline-flex;
@@ -589,13 +680,68 @@ textarea {
   margin: 0;
 }
 
+/* Variant picker ("Any type" / "Whole"...): a pill around a native
+   drop-down, so phones open their own picker. The chevron is drawn by the
+   wrapper because a <select> cannot have ::after. */
+.variant-picker {
+  grid-column: 2 / -1;
+  justify-self: start;
+  position: relative;
+  margin-bottom: 10px;
+  max-width: 100%;
+}
+
+.variant-picker::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  color: var(--color-accent);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.variant-select {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 36px 0 14px;
+  border: 1.5px solid var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+}
+
+/* Once a variant is chosen the pill is filled, like a ticked choice. */
+.variant-picker[data-chosen] .variant-select {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.variant-picker[data-chosen]::after {
+  color: var(--color-accent-text);
+}
+
+/* With a comment field below, the picker sits closer to it. */
+.variant-picker:has(+ .comment-input) {
+  margin-bottom: 6px;
+}
+
 .comment-input {
   grid-column: 2 / -1;
   min-height: 40px;
   margin-bottom: 10px;
   padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border: 1.5px solid var(--color-border);
+  border-radius: 999px;
   background: var(--color-surface);
 }
 
@@ -613,6 +759,37 @@ textarea {
   scroll-margin-top: var(--space);
 }
 
+/* The list is a deep green card. Scoped tokens keep it green and readable
+   in light and dark mode. */
+.output-card {
+  --color-muted: #dfe6c4;
+  --color-accent: var(--market-lime);
+  --color-accent-text: var(--market-green-dark);
+  --color-surface: var(--market-paper);
+  --color-whatsapp: var(--market-orange);
+  border: 0;
+  background: var(--market-green);
+  color: var(--market-paper);
+}
+
+.output-card h2 {
+  font-size: 1.375rem;
+}
+
+.output-card .button.secondary,
+.output-card .language-switcher {
+  border-color: transparent;
+  color: var(--market-green-dark);
+}
+
+.output-card .language-button:not([aria-pressed="true"]) {
+  color: var(--market-green);
+}
+
+.output-card .button.whatsapp {
+  color: var(--market-green-dark);
+}
+
 .output-header {
   display: flex;
   align-items: center;
@@ -628,9 +805,10 @@ textarea {
   width: 100%;
   max-height: 60vh;
   padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
-  background: var(--color-bg);
+  border: 0;
+  border-radius: 16px;
+  background: var(--market-paper);
+  color: var(--market-green-dark);
   font-size: 0.9375rem;
   line-height: 1.5;
   resize: vertical;

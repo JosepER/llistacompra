@@ -8,7 +8,13 @@
  * @module render
  */
 
-import { localizedName, LANGUAGE_CODES, LANGUAGE_LABELS, SUPPORTED_LANGUAGES } from "./i18n.js";
+import {
+  capitalizeFirst,
+  localizedName,
+  LANGUAGE_CODES,
+  LANGUAGE_LABELS,
+  SUPPORTED_LANGUAGES,
+} from "./i18n.js";
 import { MAX_COMMENT_LENGTH, MAX_QUANTITY, MIN_QUANTITY } from "./shopping-list.js";
 import { MAX_NAME_LENGTH } from "./catalogue.js";
 
@@ -239,6 +245,42 @@ function createItemDetails(product, name, item, showComment, t) {
 }
 
 /**
+ * Draw the variant picker of a ticked product that has variants: a pill
+ * with a native drop-down, so phones show their own picker. The first
+ * option, "Any type", means no variant was chosen.
+ * @param {Product} product - The ticked product (with variants).
+ * @param {string} name - Product name in the display language.
+ * @param {import("./shopping-list.js").TickedItem} item - Its details.
+ * @param {Language} language - Display language.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {HTMLElement} The picker.
+ */
+function createVariantPicker(product, name, item, language, t) {
+  const variants = product.variants ?? [];
+  const isChosen = variants.some((variant) => variant.id === item.variantId);
+  const select = createElement(
+    "select",
+    {
+      class: "variant-select",
+      "data-action": "variant",
+      "data-product-id": product.id,
+      "aria-label": t("item.variant", { name }),
+    },
+    [
+      createElement("option", { value: "", selected: !isChosen }, [t("item.variantAny")]),
+      ...variants.map((variant) =>
+        createElement(
+          "option",
+          { value: variant.id, selected: variant.id === item.variantId },
+          [capitalizeFirst(localizedName(variant.name, language), language)],
+        ),
+      ),
+    ],
+  );
+  return createElement("span", { class: "variant-picker", "data-chosen": isChosen }, [select]);
+}
+
+/**
  * Draw one product row.
  * @param {Product} product - Product to draw.
  * @param {ChecklistView} view - Checklist data.
@@ -289,7 +331,12 @@ function createProductRow(product, view) {
   );
   if (isTicked) {
     const showComment = item.comment !== "" || view.openCommentId === product.id;
-    row.append(...createItemDetails(product, name, item, showComment, t));
+    const [controls, ...commentField] = createItemDetails(product, name, item, showComment, t);
+    row.append(controls);
+    if (product.variants?.length) {
+      row.append(createVariantPicker(product, name, item, language, t));
+    }
+    row.append(...commentField);
   }
   return row;
 }
