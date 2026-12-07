@@ -124,8 +124,9 @@ Android still need a check.
 
 ## Plans in progress
 
-- **Alpha with accounts**: a backend (Cloudflare Worker + MongoDB Atlas),
-  personal access links (no passwords), each person's own checklist, and
-  linked accounts that share a list, for family and friends. Plan agreed
-  with the owner (one small question left), nothing built yet:
+- **Alpha with accounts**: a backend (Cloudflare Worker + MongoDB Atlas)
+  with one shared product catalogue, personal access links (no passwords),
+  each household's checklist as a subset of the catalogue, and linked
+  accounts that share a list, for family and friends. Plan agreed with the
+  owner (a few small questions left), nothing built yet:
   [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md).

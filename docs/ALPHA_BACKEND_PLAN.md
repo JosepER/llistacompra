@@ -1,7 +1,7 @@
 # Plan: alpha with a backend (accounts, products and lists per user)
 
-Status: agreed with the owner on 2026-12-06 (see section 11); one small
-question is still open. Nothing here is built yet. The live app on GitHub
+Status: agreed with the owner on 2026-12-06 and 07 (see section 11); a few
+small questions are open. Nothing here is built yet. The live app on GitHub
 Pages (`main`) is not affected by anything in this plan until the owner
 decides to switch.
 
@@ -20,16 +20,21 @@ An alpha for the owner, family and friends (roughly 5 to 30 people):
 1. **Accounts without passwords**: the owner creates an account for each
    person and sends them a **personal link**. Opening the link logs them
    in. No email, no password (section 6).
-2. **Each person's own checklist**: everyone starts from the default
-   products and shapes them into their own default list: hide what they
-   never buy (a vegetarian hides meat, someone who never buys ice cream
-   hides it), add their own products and variants. The checklist only shows
+2. **One shared product catalogue**: all products live once in the
+   database, with their translations, variants and attributes (organic,
+   health labels...), so nobody has to type or translate the same product
+   twice.
+3. **Each person's own checklist**: a subset of the shared catalogue.
+   Everyone starts from the starter products and shapes them into their own
+   default list: remove what they never buy (a vegetarian leaves out meat,
+   someone who never buys ice cream removes it), add more from the
+   catalogue, or create a product that is missing. The checklist only shows
    their products, on every device.
-3. **Linked accounts share a list**: two or more people (e.g. a couple) can
+4. **Linked accounts share a list**: two or more people (e.g. a couple) can
    link their accounts. They then share one checklist and one current list,
    so when one person ticks products at home, the person at the supermarket
    sees them.
-4. **The current list follows them**: ticks, quantities, variants and
+5. **The current list follows them**: ticks, quantities, variants and
    comments are saved in the account, so the phone and the laptop show the
    same list.
 
@@ -110,22 +115,28 @@ flowchart LR
 ## 4. Data model (MongoDB collections)
 
 Ids: the app's own string ids for products and categories (`carrots`,
-`user-<uuid>`); MongoDB `ObjectId` for users, households and lists. Times
-are stored as dates (UTC).
+`p-<uuid>` for new ones); MongoDB `ObjectId` for users, households and
+lists. Times are stored as dates (UTC).
 
-**Data belongs to a household, not to a user.** Every user is in exactly
+**Products live once, in a shared catalogue.** All products, with their
+translations, variants and attributes (organic, health labels...), are in
+one `products` collection that every household uses. A household's
+checklist is only a **subset**: a list of references to products in that
+collection (section 4.4). A product is translated and described once, and
+every household that picks it gets the same names and attributes.
+
+**Everything else belongs to a household, not to a user.** Every user is in exactly
 one household. When the account is created it is a household of one; linking accounts
-(section 4.5) puts two or more users in the same household. Products,
-hidden categories and the current list carry `householdId`, and **every
+(section 4.6) puts two or more users in the same household. The
+household's product subset and current list carry `householdId`, and **every
 query filters on the `householdId` of the logged-in user, read from the
 database, never from the request**. Personal things (access link, languages,
 folded categories) stay on the user.
 
-The default catalogue (`data/products.json`, schema version 2 with
-variants) is **not** copied into each household. The Worker ships it, and
-each household only stores what is different for them. That keeps the data
-small and lets improvements to the default list (new products, new
-variants, fixed translations) reach everyone.
+`data/products.json` becomes the **seed** of the shared catalogue: a
+script loads its categories and products into MongoDB once, and from then
+on the database is the source of truth (the file stays for guest mode on
+GitHub Pages, and can be regenerated from the database).
 
 ### 4.1 `users`
 
@@ -169,66 +180,118 @@ variants, fixed translations) reach everyone.
   "_id": "ObjectId",
   "name": "Casa",
   "memberIds": ["ObjectId", "ObjectId"],
-  "hiddenCategoryIds": ["meat-fish"],
   "createdAt": "date"
 }
 ```
 
-- Created with the account, with one member. At most 6 members.
-- `hiddenCategoryIds`: whole categories the household never buys from
-  (e.g. "Meat and fish" for vegetarians). Their products do not show in the
-  checklist; a single product of a hidden category can still be shown on
-  its own.
+Created with the account, with one member. At most 6 members.
 
-### 4.3 `products` (what a household added or changed)
+### 4.3 Shared catalogue: `categories`, `products`, `tags`
 
-One document per product that the household created, or per default
-product it changed or hid. Together with `hiddenCategoryIds`, this **is**
-the household's default list: the products its checklist shows.
+**`categories`**: the aisles, in display order.
+
+```json
+{ "_id": "dairy-eggs", "position": 2,
+  "name": { "en": "Dairy and eggs", "ca": "Làctics i ous", "es": "Lácteos y huevos" } }
+```
+
+**`products`**: every product, once.
 
 ```json
 {
-  "_id": "ObjectId",
-  "householdId": "ObjectId",
-  "createdBy": "ObjectId of the user",
-  "productId": "user-3f2a9c1e-7b4d-4e0a-9d1f-2c6b8e5a1f00",
-  "origin": "user",
-  "categoryId": "other",
-  "name": { "ca": "Paper de forn" },
-  "createdIn": "ca",
-  "variants": [],
-  "hidden": false,
+  "_id": "milk-brick",
+  "categoryId": "dairy-eggs",
+  "name": { "en": "Milk (brick)", "ca": "Llet (brick)", "es": "Leche (brick)" },
+  "variants": [
+    { "id": "whole", "name": { "en": "whole", "ca": "sencera", "es": "entera" } },
+    { "id": "semi", "name": { "en": "semi-skimmed", "ca": "semidesnatada", "es": "semidesnatada" },
+      "tags": ["lactose-free"] }
+  ],
+  "tags": ["dairy", "vegetarian"],
+  "starter": true,
+  "status": "public",
+  "createdBy": null,
+  "createdByHousehold": null,
+  "createdIn": null,
   "createdAt": "date",
   "updatedAt": "date"
 }
 ```
 
-- `origin: "user"`: a product someone in the household added. Same fields
-  as a product in the catalogue file (SPEC.md 7.1), plus timestamps and
-  `createdBy`. "Remember the products they introduced" is exactly this set.
-- `origin: "default"`: a change to a default product, keyed by its id. Only
-  the fields that differ are stored, e.g. `{ "productId": "ice-cream",
-  "hidden": true }` for a household that never buys ice cream, `hidden:
-  false` to show one product of a hidden category, or extra `variants` on
-  Milk. "Restore defaults" deletes these documents and empties
-  `hiddenCategoryIds`.
-- Hiding a user product sets `hidden: true` (so it can be shown again and
-  old lists still know its name). It is deleted for good only from the
-  "Hidden products" screen.
-- **Variants** use the same shape as the catalogue (`{ id, name: { en, ca,
-  es } }`). A household can add its own variants to its own products and,
-  later, to default products. Variant ids are unique within a product.
-- New products added to the default file later show up for everyone, unless
-  their category is hidden.
+- `name` and `variants` use the same shapes as the catalogue file (SPEC.md
+  7.1, schema version 2), so the app's existing pure functions keep
+  working on them.
+- `tags`: attributes of the product, from the `tags` collection below. A
+  variant can have its own tags (e.g. an organic or lactose-free kind).
+- `starter: true` marks the products a new household starts with (today's
+  default list). Other public products are available to add but not
+  pre-selected.
+- `status`:
+  - `public`: reviewed and translated; every household can find and add it.
+  - `private`: created by a household (section 4.4) and visible only to
+    that household (`createdByHousehold`) until the admin reviews it.
+  - `merged`: a duplicate the admin folded into another product;
+    `mergedInto` holds the other id, and references are moved over.
+- Text index on all `name` fields (and variant names), so the "add
+  product" search finds "llet", "leche" and "milk" alike.
+
+**`tags`**: the attribute vocabulary, translated once.
+
+```json
+{ "_id": "organic", "kind": "label",
+  "name": { "en": "organic", "ca": "ecològic", "es": "ecológico" } }
+```
+
+`kind` groups tags: `label` (organic, fair trade), `diet` (vegetarian,
+vegan, gluten-free, lactose-free), `contains` (meat, fish, dairy, nuts),
+`health` (e.g. a Nutri-Score grade, where known). The alpha seeds a small
+set; the admin adds more. Tags make "Choose your products" smarter ("I am
+vegetarian" leaves out everything tagged `contains: meat` or `fish`) and
+can later filter or badge products in the checklist.
+
+### 4.4 `householdProducts` (each household's subset)
+
+One small document per product in a household's checklist.
+
+```json
+{
+  "_id": "ObjectId",
+  "householdId": "ObjectId",
+  "productId": "milk-brick",
+  "addedBy": "ObjectId of the user",
+  "addedAt": "date"
+}
+```
+
+- This **is** the household's default list: the products its checklist
+  shows. Removing a product from the checklist deletes this document; the
+  product itself stays in the shared catalogue.
+- A new household gets one document per `starter` product, minus what the
+  person leaves out in "Choose your products".
 - Unique index on `{ householdId, productId }`.
+- **Adding a product** (edit mode): the person types a name; the app
+  searches the shared catalogue in all three languages and offers matches
+  first ("Oat milk – add to my list"). Only if nothing fits do they create
+  a new product: it goes into `products` with `status: "private"`, their
+  household as `createdByHousehold`, the language it was typed in as
+  `createdIn`, and is added to their subset. "Remember the products they
+  introduced" is exactly these.
+- **The admin's review queue**: private products appear on the admin page,
+  where the owner can add translations and tags and make them `public`, or
+  merge them into an existing product (the household's references and list
+  items move to the existing id). This is how the shared catalogue grows
+  without everyone typing the same things.
+- What reaches households automatically: fixed translations, new variants
+  and new tags on products they already have. What does not: new products.
+  They are offered instead ("12 new products – have a look"), never added to
+  someone's checklist without asking.
 
-The checklist a household sees = default file, minus hidden categories,
-then its `products` documents applied on top (added, changed, hidden,
-shown). This merge is a pure function in `js/catalogue.js`
-(`applyHouseholdLayer(defaults, hiddenCategoryIds, products)`), used by the
-Worker.
+The checklist a household sees = its `householdProducts`, joined with
+`products` and `categories`, in the catalogue file format. This is a pure
+function in `js/catalogue.js` (`buildHouseholdCatalogue(categories,
+products, productIds)`), used by the Worker.
 
-### 4.4 `lists` (the current list)
+### 4.5 `lists` (the current list)
 
 ```json
 {
@@ -274,31 +337,34 @@ Worker.
 - Later, `kind: "sent"` documents can keep the history of sent lists (with
   names copied in at send time), without changing this shape.
 
-### 4.5 Linking accounts
+### 4.6 Linking accounts
 
 Linking moves a user into another user's household:
 
 1. Anna opens "Share my list" and gets a sharing link (valid 48 hours, not
    the same as her personal link), which she sends to Marc by WhatsApp.
-2. Marc opens the sharing link on a device where he is logged in. The app says what will happen:
-   "You will share Anna's checklist and current list. Your own products
-   will be added to it." Marc confirms.
-3. Marc's user products are copied into Anna's household (same id: skipped),
-   his ticked items are added to the shared current list, and his old
-   household is deleted. His hidden products are not carried over: the
-   shared checklist is the one Anna's household already had.
+2. Marc opens the sharing link on a device where he is logged in. The app
+   says what will happen: "You will share Anna's checklist and current
+   list. Products you created will be added to it." Marc confirms.
+3. The private products Marc's household created move to Anna's household
+   and join its checklist, his ticked items are added to the shared current
+   list, and his old household is deleted. The rest of his checklist is not
+   carried over: the shared checklist is the one Anna's household already
+   had.
 
-Any member can then hide or show products for everyone, so the checklist is
-the household's, not one person's.
+Any member can then add or remove products for everyone, so the checklist
+is the household's, not one person's.
 
 **Unlinking** ("Stop sharing"): the person leaves with a copy of the
-household's products and hidden categories in a new household of their own,
-and an empty current list. The others keep everything. A household whose
+household's checklist (the same references) in a new household of their
+own, and an empty current list. Private (not yet reviewed) products in it
+are copied as private products of the new household. The others keep
+everything. A household whose
 last member leaves is deleted.
 
-Link codes live in their own small collection (section 4.7).
+Link codes live in their own small collection (section 4.8).
 
-### 4.6 `sessions`
+### 4.7 `sessions`
 
 ```json
 {
@@ -314,7 +380,7 @@ A TTL index on `expiresAt` makes MongoDB delete expired sessions by itself.
 Only the hash of the token is stored, so a database leak does not give
 working sessions.
 
-### 4.7 `linkCodes` (for linking accounts)
+### 4.8 `linkCodes` (for linking accounts)
 
 ```json
 { "_id": "sha256 of the code", "householdId": "ObjectId",
@@ -324,10 +390,12 @@ working sessions.
 TTL index on `expiresAt`. (No invite or password-reset collections: the
 personal link replaces both.)
 
-### 4.8 Size check
+### 4.9 Size check
 
-A household with 60 products changed and a 30-item list uses well under
-20 KB. 30 people fit in the free 0.5 GB many thousand times over.
+A household's subset (about 60 references) and a 30-item list use well
+under 20 KB. A shared catalogue of a few thousand products with three
+languages and variants is a few MB. 30 people fit in the free 0.5 GB many
+times over.
 
 ## 5. API
 
@@ -352,15 +420,16 @@ status; the app translates `error` codes through the i18n files.
 
 | Method and path | Body | Does |
 |---|---|---|
-| `GET catalogue` | `?hidden=1` to include hidden products | The household's checklist (default + its changes), in the catalogue file format, schema version 2 |
-| `PUT catalogue/hidden-categories` | `{ categoryIds }` | Hides whole categories (e.g. meat for vegetarians) |
-| `POST products` | `{ categoryId, name, variants? }` | Adds a user product; returns it with its new id |
-| `PATCH products/:productId` | `{ name?, categoryId?, variants? }` | Edits a product (for a default product, stores the difference) |
-| `POST products/:productId/hide` | | Removes the product from the checklist (default or own product) |
-| `POST products/:productId/show` | | Shows it again (also works for one product of a hidden category) |
-| `DELETE products/:productId` | | Deletes an own product for good (from the "Hidden products" screen) |
-| `POST catalogue/restore-defaults` | | Removes the household's changes to default products and shows every category (keeps its own products) |
-| `POST catalogue/import` | `{ file, mode: "replace" \| "merge" }` | Same rules as today's JSON import (SPEC.md 6.4) |
+| `GET catalogue` | | The household's checklist (its subset of the shared catalogue), in the catalogue file format, schema version 2 |
+| `GET products/search` | `?q=llet` | Searches the shared catalogue (public products plus the household's private ones), in all three languages; marks which are already in the checklist |
+| `GET products/new` | `?since=<date>` | Public products added since a date that the household does not have, for "new products – have a look" |
+| `GET tags` | | The tag vocabulary, translated |
+| `POST checklist/:productId` | | Adds an existing product to the household's checklist |
+| `DELETE checklist/:productId` | | Removes it from the checklist (the product stays in the shared catalogue) |
+| `POST checklist/choose` | `{ productIds }` | Sets the whole subset at once ("Choose your products") |
+| `POST products` | `{ categoryId, name, variants? }` | Creates a new private product and adds it to the checklist; refuses with the match when a product with the same name exists |
+| `PATCH products/:productId` | `{ name?, categoryId?, variants? }` | Edits a private product of this household (public products are edited by the admin only) |
+| `POST catalogue/import` | `{ file, mode: "replace" \| "merge" }` | Imports a catalogue file: products whose id exists in the shared catalogue are added to the checklist; unknown ones become private products |
 
 ### 5.3 Lists
 
@@ -380,9 +449,9 @@ few seconds, and changes to different products never clash.
 
 | Method and path | Body | Does |
 |---|---|---|
-| `GET household` | | Members (names only) and hidden categories |
+| `GET household` | | Members (names only) |
 | `POST household/link-codes` | | Creates a link code valid 48 hours; returns a link `…/?link=<code>` |
-| `POST household/join` | `{ linkCode }` | Joins that household (section 4.5) |
+| `POST household/join` | `{ linkCode }` | Joins that household (section 4.6) |
 | `POST household/leave` | | Stops sharing; leaves with a copy of the products |
 
 ### 5.5 Admin (owner only)
@@ -393,6 +462,10 @@ few seconds, and changes to different products never clash.
 | `GET admin/users` | Lists accounts (name, household, created, last seen, number of devices) |
 | `POST admin/users/:id/new-link` | Makes a new personal link; the old link stops working and every device of that person is logged out |
 | `DELETE admin/users/:id` | Deletes an account (as `DELETE me`) |
+| `GET admin/products/review` | Private products waiting for review, with the household that made them |
+| `PATCH admin/products/:id` | Edits any product: names, category, variants, tags, `starter`, `status: "public"` |
+| `POST admin/products/:id/merge` | `{ intoId }`: folds a duplicate into another product, moving every household's reference and list item |
+| `POST admin/tags` | Adds a tag with its translations |
 
 ### 5.6 Other
 
@@ -482,27 +555,33 @@ relative URLs.
 - **Account menu**: name, my devices (log out one), export my data, delete
   my account, log out.
 - **"Choose your products" on first use** (and later from the account
-  menu): one switch per category ("I buy meat and fish"), then the
-  products of the categories kept on, with every product ticked; untick
-  what you never buy. Skippable: everything stays on.
-- **Edit mode**: today's "delete" becomes "Hide from my list" (with undo),
-  for default and own products alike. A "Hidden products" screen lists
-  them with "Show again" (and "Delete for good" for own products).
+  menu): quick diet switches from the tags ("I am vegetarian", "vegan"),
+  one switch per category ("I buy meat and fish"), then the starter
+  products of the categories kept on, all ticked; untick what you never
+  buy. Skippable: all starter products stay on.
+- **Edit mode**: today's "delete" becomes "Remove from my list" (with
+  undo). "Add product" searches the shared catalogue first and only then
+  offers "Create new product". A "Browse all products" screen shows the
+  public products not in the checklist, by category, with an "Add" button
+  each, and a "New" badge on recently added ones.
 - **Share my list** (account menu): shows who is linked, creates a link to
   send by WhatsApp, and "Stop sharing".
 - **Who ticked it**: in a shared list, a small initial next to items ticked
   by someone else on another device ("A" for Anna). Only when the household
   has more than one member.
 - **Admin page** (owner only): add a person (gives their personal link,
-  with a "Share on WhatsApp" button), list people, "New link", delete.
+  with a "Share on WhatsApp" button), list people, "New link", delete; and
+  the **catalogue**: review queue of private products (translate, tag,
+  make public, merge duplicates), edit any product, manage tags.
 
 ### 7.3 First time on a device that already has data
 
 If `localStorage` holds a catalogue or ticked items when someone opens
 their personal link for the first time, the app offers: "Bring the products and list from this
-device into your account?". Yes sends them to `catalogue/import` (merge)
-and to the current list. User products (`user-…` ids) become user
-products; default products missing from the saved catalogue become hidden.
+device into your account?". Yes sends them to `catalogue/import` (replace)
+and to the current list. The products in the saved catalogue become the
+household's subset: known ids point to the shared catalogue, and
+user-added products (`user-…` ids) become private products.
 No leaves the account as it is. Either way, guest data stays on the device
 until the person logs out.
 
@@ -565,7 +644,8 @@ Each phase ends with something that works and can be tried.
 | 0. Decisions and accounts | Last open question in section 11; Cloudflare and Atlas accounts (EU region); secrets set | The accounts exist and the secrets are set |
 | 1. Skeleton | Worker serving the app at the alpha address; `health`; MongoDB connection; indexes script; test setup; deploy Action | The alpha address shows today's app, and `health` says the database is reachable |
 | 2. Accounts | Personal links, `auth/key`, sessions, my devices, admin page (add person, new link), welcome screen, guest option, rate limits | The owner and one other person are logged in on their phones from their links; "New link" logs the old devices out |
-| 3. Own checklist | Households, `GET catalogue` merge, "Choose your products", hide / show products and categories, add / edit products, variants, restore defaults, import from this device, prefs saved | A vegetarian test account sees no meat, on phone and laptop |
+| 3. Shared catalogue and own checklist | Seed script from `data/products.json` (plus first tags), households, `householdProducts`, `GET catalogue`, search, add / remove from checklist, create private products, "Choose your products", import from this device, prefs saved | A vegetarian test account sees no meat, on phone and laptop; a product created by one household is not visible to another |
+| 3b. Catalogue admin | Review queue, make public, merge duplicates, edit products and tags, "new products" | A private product, once made public, can be found and added by another household |
 | 4. Lists | Current list synced per item, offline queue, refresh every 30 seconds | Ticking on the phone shows on the laptop within 30 seconds |
 | 5. Linked accounts | Link codes, join, leave, who-ticked initials | Two linked phones: one ticks at home, the other sees it in the shop |
 | 6. Alpha release | Export / delete account, admin page, weekly backup, i18n review, check on iPhone and Android, short "how to join" note | 5 to 10 invited people use it for two weeks |
@@ -599,6 +679,7 @@ Decided on 2026-12-06:
 | Default list | Each person's own set of products shown in the checklist (hide what you never buy) |
 | Sharing | Linked accounts share one checklist and one current list |
 | Stack | Cloudflare Worker + MongoDB Atlas M0 (EU) |
+| Products | One shared catalogue in MongoDB (names, translations, variants, tags stored once); each household's checklist is a subset of it (section 4.3–4.4) |
 | Accounts | No email or password in the alpha: the owner creates each account and sends a personal link (section 6) |
 | Recovery | The owner makes a new personal link; the old one and its devices stop working |
 | Guest mode | The public GitHub Pages app stays, without accounts |
@@ -607,8 +688,13 @@ Decided on 2026-12-06:
 
 Still open:
 
-1. **Default catalogue updates**: today a saved catalogue never changes when
-   `data/products.json` changes. With accounts, improvements to the default
-   list (new products, translations) would reach everyone, except in
-   categories they hid; their own changes stay. Recommended, and the plan
-   assumes it; to be confirmed.
+1. **Catalogue updates** (replaces the earlier question, now that products
+   are shared): fixes to products a household already has (translations,
+   variants, tags) reach it automatically; new public products are only
+   offered ("have a look"), never added on their own. OK?
+2. **Who can make products public**: only the owner, as admin
+   (recommended for the alpha), or also trusted members?
+3. **Health labels**: which ones matter to you (e.g. Nutri-Score, organic,
+   gluten-free)? The alpha seeds a small set of tags; brand-level data
+   such as Nutri-Score varies by brand, so it fits better on variants or
+   later on store-specific products.
