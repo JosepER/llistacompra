@@ -128,5 +128,5 @@ Android still need a check.
   with one shared product catalogue, personal access links (no passwords),
   each household's checklist as a subset of the catalogue, and linked
   accounts that share a list, for family and friends. Plan agreed with the
-  owner (a few small questions left), nothing built yet:
+  owner; implementation starting:
   [docs/ALPHA_BACKEND_PLAN.md](docs/ALPHA_BACKEND_PLAN.md).

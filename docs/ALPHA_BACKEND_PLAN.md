@@ -1,7 +1,7 @@
 # Plan: alpha with a backend (accounts, products and lists per user)
 
-Status: agreed with the owner on 2026-12-06 and 07 (see section 11); a few
-small questions are open. Nothing here is built yet. The live app on GitHub
+Status: final, agreed with the owner on 2026-12-06 and 07 (section 11).
+Implementation is starting. Nothing here is built yet. The live app on GitHub
 Pages (`main`) is not affected by anything in this plan until the owner
 decides to switch.
 
@@ -228,7 +228,8 @@ Created with the account, with one member. At most 6 members.
   pre-selected.
 - `status`:
   - `public`: reviewed and translated; every household can find and add it.
-  - `private`: created by a household (section 4.4) and visible only to
+  - `suggested`: a temporary product a household created (section 4.4),
+    a suggestion for the shared catalogue, visible only to
     that household (`createdByHousehold`) until the admin reviews it.
   - `merged`: a duplicate the admin folded into another product;
     `mergedInto` holds the other id, and references are moved over.
@@ -272,11 +273,11 @@ One small document per product in a household's checklist.
 - **Adding a product** (edit mode): the person types a name; the app
   searches the shared catalogue in all three languages and offers matches
   first ("Oat milk – add to my list"). Only if nothing fits do they create
-  a new product: it goes into `products` with `status: "private"`, their
+  a new product: it goes into `products` with `status: "suggested"`, their
   household as `createdByHousehold`, the language it was typed in as
   `createdIn`, and is added to their subset. "Remember the products they
   introduced" is exactly these.
-- **The admin's review queue**: private products appear on the admin page,
+- **The admin's review queue**: suggested products appear on the admin page,
   where the owner can add translations and tags and make them `public`, or
   merge them into an existing product (the household's references and list
   items move to the existing id). This is how the shared catalogue grows
@@ -346,7 +347,7 @@ Linking moves a user into another user's household:
 2. Marc opens the sharing link on a device where he is logged in. The app
    says what will happen: "You will share Anna's checklist and current
    list. Products you created will be added to it." Marc confirms.
-3. The private products Marc's household created move to Anna's household
+3. The suggested products Marc's household created move to Anna's household
    and join its checklist, his ticked items are added to the shared current
    list, and his old household is deleted. The rest of his checklist is not
    carried over: the shared checklist is the one Anna's household already
@@ -357,8 +358,8 @@ is the household's, not one person's.
 
 **Unlinking** ("Stop sharing"): the person leaves with a copy of the
 household's checklist (the same references) in a new household of their
-own, and an empty current list. Private (not yet reviewed) products in it
-are copied as private products of the new household. The others keep
+own, and an empty current list. Suggested (not yet reviewed) products in it
+are copied as suggested products of the new household. The others keep
 everything. A household whose
 last member leaves is deleted.
 
@@ -421,15 +422,15 @@ status; the app translates `error` codes through the i18n files.
 | Method and path | Body | Does |
 |---|---|---|
 | `GET catalogue` | | The household's checklist (its subset of the shared catalogue), in the catalogue file format, schema version 2 |
-| `GET products/search` | `?q=llet` | Searches the shared catalogue (public products plus the household's private ones), in all three languages; marks which are already in the checklist |
+| `GET products/search` | `?q=llet` | Searches the shared catalogue (public products plus the household's suggested ones), in all three languages; marks which are already in the checklist |
 | `GET products/new` | `?since=<date>` | Public products added since a date that the household does not have, for "new products – have a look" |
 | `GET tags` | | The tag vocabulary, translated |
 | `POST checklist/:productId` | | Adds an existing product to the household's checklist |
 | `DELETE checklist/:productId` | | Removes it from the checklist (the product stays in the shared catalogue) |
 | `POST checklist/choose` | `{ productIds }` | Sets the whole subset at once ("Choose your products") |
-| `POST products` | `{ categoryId, name, variants? }` | Creates a new private product and adds it to the checklist; refuses with the match when a product with the same name exists |
-| `PATCH products/:productId` | `{ name?, categoryId?, variants? }` | Edits a private product of this household (public products are edited by the admin only) |
-| `POST catalogue/import` | `{ file, mode: "replace" \| "merge" }` | Imports a catalogue file: products whose id exists in the shared catalogue are added to the checklist; unknown ones become private products |
+| `POST products` | `{ categoryId, name, variants? }` | Suggests a new product: creates it as a temporary product visible only to this household and adds it to the checklist; refuses with the match when a product with the same name exists |
+| `PATCH products/:productId` | `{ name?, categoryId?, variants? }` | Edits a suggested product of this household (public products are edited by the admin only) |
+| `POST catalogue/import` | `{ file, mode: "replace" \| "merge" }` | Imports a catalogue file: products whose id exists in the shared catalogue are added to the checklist; unknown ones become suggested products |
 
 ### 5.3 Lists
 
@@ -462,7 +463,7 @@ few seconds, and changes to different products never clash.
 | `GET admin/users` | Lists accounts (name, household, created, last seen, number of devices) |
 | `POST admin/users/:id/new-link` | Makes a new personal link; the old link stops working and every device of that person is logged out |
 | `DELETE admin/users/:id` | Deletes an account (as `DELETE me`) |
-| `GET admin/products/review` | Private products waiting for review, with the household that made them |
+| `GET admin/products/review` | Suggested products waiting for review, with the household that made them |
 | `PATCH admin/products/:id` | Edits any product: names, category, variants, tags, `starter`, `status: "public"` |
 | `POST admin/products/:id/merge` | `{ intoId }`: folds a duplicate into another product, moving every household's reference and list item |
 | `POST admin/tags` | Adds a tag with its translations |
@@ -571,7 +572,7 @@ relative URLs.
   has more than one member.
 - **Admin page** (owner only): add a person (gives their personal link,
   with a "Share on WhatsApp" button), list people, "New link", delete; and
-  the **catalogue**: review queue of private products (translate, tag,
+  the **catalogue**: review queue of suggested products (translate, tag,
   make public, merge duplicates), edit any product, manage tags.
 
 ### 7.3 First time on a device that already has data
@@ -581,7 +582,7 @@ their personal link for the first time, the app offers: "Bring the products and 
 device into your account?". Yes sends them to `catalogue/import` (replace)
 and to the current list. The products in the saved catalogue become the
 household's subset: known ids point to the shared catalogue, and
-user-added products (`user-…` ids) become private products.
+user-added products (`user-…` ids) become suggested products.
 No leaves the account as it is. Either way, guest data stays on the device
 until the person logs out.
 
@@ -641,11 +642,11 @@ Each phase ends with something that works and can be tried.
 
 | Phase | Delivers | Done when |
 |---|---|---|
-| 0. Decisions and accounts | Last open question in section 11; Cloudflare and Atlas accounts (EU region); secrets set | The accounts exist and the secrets are set |
+| 0. Decisions and accounts | Decisions done (section 11); Cloudflare and Atlas accounts (EU region); secrets set | The accounts exist and the secrets are set |
 | 1. Skeleton | Worker serving the app at the alpha address; `health`; MongoDB connection; indexes script; test setup; deploy Action | The alpha address shows today's app, and `health` says the database is reachable |
 | 2. Accounts | Personal links, `auth/key`, sessions, my devices, admin page (add person, new link), welcome screen, guest option, rate limits | The owner and one other person are logged in on their phones from their links; "New link" logs the old devices out |
-| 3. Shared catalogue and own checklist | Seed script from `data/products.json` (plus first tags), households, `householdProducts`, `GET catalogue`, search, add / remove from checklist, create private products, "Choose your products", import from this device, prefs saved | A vegetarian test account sees no meat, on phone and laptop; a product created by one household is not visible to another |
-| 3b. Catalogue admin | Review queue, make public, merge duplicates, edit products and tags, "new products" | A private product, once made public, can be found and added by another household |
+| 3. Shared catalogue and own checklist | Seed script from `data/products.json` (plus first tags), households, `householdProducts`, `GET catalogue`, search, add / remove from checklist, create suggested products, "Choose your products", import from this device, prefs saved | A vegetarian test account sees no meat, on phone and laptop; a product created by one household is not visible to another |
+| 3b. Catalogue admin | Review queue, make public, merge duplicates, edit products and tags, "new products" | A suggested product, once made public, can be found and added by another household |
 | 4. Lists | Current list synced per item, offline queue, refresh every 30 seconds | Ticking on the phone shows on the laptop within 30 seconds |
 | 5. Linked accounts | Link codes, join, leave, who-ticked initials | Two linked phones: one ticks at home, the other sees it in the shop |
 | 6. Alpha release | Export / delete account, admin page, weekly backup, i18n review, check on iPhone and Android, short "how to join" note | 5 to 10 invited people use it for two weeks |
@@ -672,7 +673,7 @@ the earlier plan, added to the same Worker.
 
 ## 11. Owner decisions
 
-Decided on 2026-12-06:
+Decided on 2026-12-06 and 2026-12-07:
 
 | Topic | Decision |
 |---|---|
@@ -680,21 +681,17 @@ Decided on 2026-12-06:
 | Sharing | Linked accounts share one checklist and one current list |
 | Stack | Cloudflare Worker + MongoDB Atlas M0 (EU) |
 | Products | One shared catalogue in MongoDB (names, translations, variants, tags stored once); each household's checklist is a subset of it (section 4.3–4.4) |
+| New products | Households suggest them: a suggested product is temporary and seen only by that household until the admin reviews it (makes it public, edits it or merges it into an existing one) |
+| Who makes products public | Only the owner, as admin |
+| Catalogue updates | Fixes to products a household already has (translations, variants, tags) reach it automatically; new public products are only offered, never added on their own |
 | Accounts | No email or password in the alpha: the owner creates each account and sends a personal link (section 6) |
 | Recovery | The owner makes a new personal link; the old one and its devices stop working |
 | Guest mode | The public GitHub Pages app stays, without accounts |
 | Dependencies | `mongodb` and `wrangler`, in `server/` only |
 | Address | Free `…workers.dev` address for the alpha |
 
-Still open:
+Nothing is open for the alpha. Left for later:
 
-1. **Catalogue updates** (replaces the earlier question, now that products
-   are shared): fixes to products a household already has (translations,
-   variants, tags) reach it automatically; new public products are only
-   offered ("have a look"), never added on their own. OK?
-2. **Who can make products public**: only the owner, as admin
-   (recommended for the alpha), or also trusted members?
-3. **Health labels**: which ones matter to you (e.g. Nutri-Score, organic,
-   gluten-free)? The alpha seeds a small set of tags; brand-level data
-   such as Nutri-Score varies by brand, so it fits better on variants or
-   later on store-specific products.
+- **Health labels** (e.g. Nutri-Score): not in the alpha. The `tags`
+  collection can take them later; brand-level data fits better on
+  variants.
