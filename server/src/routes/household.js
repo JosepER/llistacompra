@@ -102,7 +102,7 @@ async function joinHousehold(ctx) {
   // Only someone alone in their household brings things along: otherwise
   // the products and list belong to the people who stay.
   if (isAlone) {
-    const ownProducts = await col(ctx.db, "products").find({ status: "private", createdByHousehold: oldId }).toArray();
+    const ownProducts = await col(ctx.db, "products").find({ status: "suggested", createdByHousehold: oldId }).toArray();
     const ownIds = ownProducts.map((/** @type {Doc} */ product) => product._id);
     if (ownIds.length > 0) {
       await col(ctx.db, "products").updateMany({ _id: { $in: ownIds } }, { $set: { createdByHousehold: targetId } });
@@ -168,7 +168,7 @@ async function leaveHousehold(ctx) {
   }
   const checklistIds = await loadChecklistIds(ctx.db, household._id);
   const ownProducts = await col(ctx.db, "products")
-    .find({ status: "private", createdByHousehold: household._id, _id: { $in: [...checklistIds] } })
+    .find({ status: "suggested", createdByHousehold: household._id, _id: { $in: [...checklistIds] } })
     .toArray();
   const ownIds = new Set(ownProducts.map((/** @type {Doc} */ product) => product._id));
   const sharedIds = [...checklistIds].filter((id) => !ownIds.has(id));

@@ -133,7 +133,7 @@ async function loadPeople() {
 async function loadProducts() {
   const query = encodeURIComponent(dom.productSearch.value.trim());
   const [review, shared] = await Promise.all([
-    call("GET", "admin/products?status=private"),
+    call("GET", "admin/products?status=suggested"),
     call("GET", `admin/products?status=public&q=${query}`),
   ]);
   if (!review || !shared) return;

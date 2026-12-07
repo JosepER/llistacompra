@@ -120,13 +120,13 @@ export async function loadCategories(db) {
 
 /**
  * Filter for the products a household can see: public ones plus its own
- * private (not yet reviewed) ones.
+ * suggested (not yet reviewed) ones.
  * @param {string} householdId - Household id.
  * @returns {Doc} MongoDB filter.
  */
 export function visibleProductsFilter(householdId) {
   return {
-    $or: [{ status: "public" }, { status: "private", createdByHousehold: householdId }],
+    $or: [{ status: "public" }, { status: "suggested", createdByHousehold: householdId }],
   };
 }
 
@@ -264,7 +264,7 @@ export async function createHousehold(db, { userId, name, productIds, now }) {
 
 /**
  * Delete a household and everything that only belongs to it: checklist,
- * lists, link codes and its private products.
+ * lists, link codes and its suggested products.
  * @param {Db} db - Database.
  * @param {string} householdId - Household id.
  * @returns {Promise<void>}
@@ -273,7 +273,7 @@ export async function deleteHouseholdData(db, householdId) {
   await col(db, "householdProducts").deleteMany({ householdId });
   await col(db, "lists").deleteMany({ householdId });
   await col(db, "linkCodes").deleteMany({ householdId });
-  await col(db, "products").deleteMany({ status: "private", createdByHousehold: householdId });
+  await col(db, "products").deleteMany({ status: "suggested", createdByHousehold: householdId });
   await col(db, "households").deleteOne({ _id: householdId });
 }
 

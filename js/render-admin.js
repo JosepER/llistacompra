@@ -211,7 +211,7 @@ function productEditor(product, categories, tags, language, t) {
   const buttons = createElement("div", { class: "tool-buttons" }, [
     createElement("button", { type: "button", class: "button secondary", "data-action": "save-product" }, [t("admin.save")]),
   ]);
-  if (product.status === "private") {
+  if (product.status === "suggested") {
     buttons.append(
       createElement("button", { type: "button", class: "button primary", "data-action": "publish-product" }, [
         t("admin.publish"),

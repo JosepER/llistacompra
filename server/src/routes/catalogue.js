@@ -85,7 +85,7 @@ async function currentHousehold(ctx) {
 }
 
 /**
- * Create a product suggested by a household: private (visible only to that
+ * Create a product suggested by a household: `suggested` (visible only to that
  * household) until the admin reviews it (plan, 4.4).
  * @param {Context} ctx - Request context.
  * @param {Product} product - Validated product (its id is replaced).
@@ -96,7 +96,7 @@ async function currentHousehold(ctx) {
 async function createSuggestedProduct(ctx, product, createdIn) {
   const user = currentUser(ctx);
   const waiting = await col(ctx.db, "products").countDocuments({
-    status: "private",
+    status: "suggested",
     createdByHousehold: user.householdId,
   });
   if (waiting >= MAX_PRIVATE_PRODUCTS) {
@@ -109,7 +109,7 @@ async function createSuggestedProduct(ctx, product, createdIn) {
     variants: product.variants ?? [],
     tags: [],
     starter: false,
-    status: "private",
+    status: "suggested",
     position: SUGGESTED_PRODUCT_POSITION,
     createdBy: user._id,
     createdByHousehold: user.householdId,
@@ -263,7 +263,7 @@ async function chooseProducts(ctx) {
 /**
  * `POST products`: add a product by name. When the shared catalogue
  * already has a product with that name (in any language) the household
- * gets that one; otherwise a private product is created and waits for the
+ * gets that one; otherwise a suggested product is created and waits for the
  * admin's review.
  * @param {Context} ctx - Request context; body `{ categoryId, name,
  *   variants?, createdIn }`.
@@ -309,7 +309,7 @@ async function editSuggestedProduct(ctx) {
   const user = currentUser(ctx);
   const doc = await col(ctx.db, "products").findOne({
     _id: ctx.params.productId,
-    status: "private",
+    status: "suggested",
     createdByHousehold: user.householdId,
   });
   if (!doc) {

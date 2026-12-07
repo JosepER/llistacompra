@@ -105,15 +105,15 @@ async function deleteUser(ctx) {
 // Products -------------------------------------------------------------------
 
 /**
- * `GET admin/products?status=private&q=`: products for the admin: by
+ * `GET admin/products?status=suggested&q=`: products for the admin: by
  * default the review queue (suggestions waiting), with who suggested them
  * and how many households use each.
  * @param {Context} ctx - Request context.
  * @returns {Promise<object>} `{ categories, tags, products }`.
  */
 async function listAdminProducts(ctx) {
-  const status = ctx.url.searchParams.get("status") ?? "private";
-  if (!["private", "public", "merged"].includes(status)) {
+  const status = ctx.url.searchParams.get("status") ?? "suggested";
+  if (!["suggested", "public", "merged"].includes(status)) {
     throw new HttpError(400, "bad_request", "Unknown status");
   }
   const query = (ctx.url.searchParams.get("q") ?? "").toLowerCase();
@@ -146,7 +146,7 @@ async function listAdminProducts(ctx) {
         starter: Boolean(product.starter),
         status: product.status,
         mergedInto: product.mergedInto ?? null,
-        suggestedBy: product.status === "private" ? namesByHousehold(product.createdByHousehold) : [],
+        suggestedBy: product.status === "suggested" ? namesByHousehold(product.createdByHousehold) : [],
         householdCount: useCount.get(product._id) ?? 0,
         createdAt: product.createdAt,
       })),
@@ -196,7 +196,7 @@ async function editProduct(ctx) {
     starter: typeof body.starter === "boolean" ? body.starter : Boolean(doc.starter),
     updatedAt: ctx.now,
   };
-  if (body.status === "public" && doc.status === "private") {
+  if (body.status === "public" && doc.status === "suggested") {
     const missing = SUPPORTED_LANGUAGES.filter((language) => !validated.name[language]);
     if (missing.length > 0) {
       throw new HttpError(400, "translations_missing", `Add the names in: ${missing.join(", ")}`);
