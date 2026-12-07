@@ -31,8 +31,9 @@ Done and live:
   comment field is hidden behind an "Add comment" button so ticked rows
   stay one line high.
 - Product variants: milk, yogurt, skyr, bread, rice, coffee, water and tofu
-  show an "Any type" picker when ticked (e.g. milk → whole, yogurt → 0%
-  fat). The chosen kind goes in the list text after a comma:
+  show a "More options" button when ticked that opens an "Any type"
+  picker (e.g. milk → whole, yogurt → 0% fat); folded, the chosen kind
+  shows under the name. The chosen kind goes in the list text after a comma:
   `- 2 × Milk (brick), whole`. Variants live in the catalogue
   (`variants` on a product), translated like names.
 - Generated WhatsApp text (category headings in bold, `- 3 × Courgettes`,

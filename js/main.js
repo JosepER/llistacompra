@@ -61,6 +61,7 @@ import { fetchDefaultCatalogue, loadStoredState, saveState } from "./state.js";
  *   editMode: boolean,
  *   search: string,
  *   openCommentId: string | null,
+ *   openOptionsIds: string[],
  * }} AppState
  */
 
@@ -194,6 +195,7 @@ function renderChecklistKeepingFocus() {
     language: state.uiLanguage,
     editMode: state.editMode,
     openCommentId: state.openCommentId,
+    openOptionsIds: new Set(state.openOptionsIds),
     foldedCategoryIds: new Set(state.foldedCategoryIds),
     isSearching,
     t,
@@ -330,7 +332,8 @@ function hideToast() {
 function toggleProduct(productId, isTicked) {
   const item = isTicked ? { ...NEW_TICKED_ITEM } : null;
   const openCommentId = state.openCommentId === productId ? null : state.openCommentId;
-  updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId });
+  const openOptionsIds = state.openOptionsIds.filter((id) => id !== productId);
+  updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId, openOptionsIds });
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
@@ -374,6 +377,21 @@ function openComment(productId) {
   renderChecklistKeepingFocus();
   const selector = `[data-action="comment"][data-product-id="${CSS.escape(productId)}"]`;
   /** @type {HTMLInputElement | null} */ (dom.checklist.querySelector(selector))?.focus();
+}
+
+/**
+ * Show or hide the "More options" (variant picker) of a ticked product.
+ * Only remembered for this visit: the chosen variant itself is saved.
+ * @param {string} productId - Product id.
+ * @returns {void}
+ */
+function toggleOptions(productId) {
+  const isOpen = state.openOptionsIds.includes(productId);
+  const openOptionsIds = isOpen
+    ? state.openOptionsIds.filter((id) => id !== productId)
+    : [...state.openOptionsIds, productId];
+  state = { ...state, openOptionsIds };
+  renderChecklistKeepingFocus();
 }
 
 /**
@@ -480,7 +498,7 @@ function deleteProduct(productId) {
  */
 function clearTicks() {
   const previousTicked = state.ticked;
-  updateState({ ticked: {} });
+  updateState({ ticked: {}, openOptionsIds: [] });
   renderChecklistKeepingFocus();
   renderShoppingList();
   showToast(t("list.cleared"), {
@@ -776,6 +794,8 @@ function wireEvents() {
       deleteProduct(target.productId);
     } else if (target?.action === "add-comment") {
       openComment(target.productId);
+    } else if (target?.action === "options") {
+      toggleOptions(target.productId);
     }
   });
 
@@ -831,6 +851,7 @@ async function start() {
     editMode: false,
     search: "",
     openCommentId: null,
+    openOptionsIds: [],
   };
   saveState(state);
 
