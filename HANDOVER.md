@@ -183,7 +183,8 @@ whether more products need variants (eggs by size, pasta by shape...).
   lists such as "Weekly basics", the gaps in the household-shared list
   (faster refresh, "sent by" state, recently sent lists), and list codes
   (a whole list as a short text, like a card game's deck code, to share
-  or keep). Plan and three open questions:
+  or keep), and logging (errors, activity log, voice costs) on the admin
+  page. Plan and three open questions:
   [docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md).
 - **No guest mode on the alpha** (2026-12-08, owner's decision): the
   welcome screen only takes a personal link; "Continue without account"

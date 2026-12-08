@@ -1,14 +1,13 @@
-# Plan: after the alpha (remote accounts, voice, shared and saved lists, list codes)
+# Plan: after the alpha (remote accounts, voice, lists, list codes, logging)
 
-Status: draft for the owner, 2026-12-08 (stages 4 and 5 added the same
-day; stage 5 reworked into list codes). Nothing here is built. Three open
-questions are in section 8; everything else is a recommendation that can
-be changed.
+Status: draft for the owner, 2026-12-08 (stages 4 to 6 added the same
+day). Nothing here is built. Three open questions are in section 9;
+everything else is a recommendation that can be changed.
 
 This plan builds on the alpha described in
 [ALPHA_BACKEND_PLAN.md](ALPHA_BACKEND_PLAN.md) (Cloudflare Worker +
 MongoDB Atlas, personal links, one shared product catalogue, household
-checklists, suggested products reviewed by the admin). It covers five
+checklists, suggested products reviewed by the admin). It covers six
 stages:
 
 1. **Run the alpha without a laptop**: create accounts and look after the
@@ -23,6 +22,9 @@ stages:
 5. **List codes**: a whole list in one short piece of text, like a card
    game's deck code, to share a list with anyone or keep it anywhere; every
    saved list has one (section 6).
+6. **Logging**: errors, an activity log of account and catalogue
+   actions, and voice requests with their cost, readable on the admin
+   page from a phone (section 7).
 
 Recommended order: **1 first**, then **2 (voice) in parallel with 3, 4
 and 5**. Stage 1 is small and unblocks the owner. Voice is the largest
@@ -30,7 +32,9 @@ stage and the only one with running costs; the list stages are small,
 need no new service, and touch different files, so they can be built
 alongside it. Among them, 4 comes first (it is mostly there already),
 then 3 and 5 together: they share the "add to my list / replace my list"
-step, and a saved list's "Copy code" is a list code.
+step, and a saved list's "Copy code" is a list code. Logging (6a and 6b)
+is best done early, before more people join; its voice part comes with
+voice.
 
 ## 1. Terminology
 
@@ -243,7 +247,7 @@ framework or hosted agents.
 `output_config.effort: "low"`: matching words to a product list is simple
 work, and low effort keeps it fast. `claude-haiku-5-5` is about 40 times
 cheaper per input token; whether it is good enough is measured in phase
-2a (section 3.7) and decided by the owner (question 8.2).
+2a (section 3.7) and decided by the owner (question 9.2).
 
 **Shared settings**:
 
@@ -300,7 +304,7 @@ none); `tags` from the existing vocabulary only (e.g. `organic`,
 the same meaning ("civada" vs "Oat milk") and, if it finds one, returns
 its id instead.
 
-### 3.5 How many agents? (recommendation; the owner decides, question 8.1)
+### 3.5 How many agents? (recommendation; the owner decides, question 9.1)
 
 The owner suggested three agents: one transcribes, one checks what exists,
 one creates what is missing (with kinds and translations). That split is
@@ -359,7 +363,7 @@ actions. The owner and family can record some of them.
   **fake** Claude and Whisper answers: no network, no cost.
 - `npm run eval:voice` (by hand, real APIs, a few cents) sends each case
   through the real pipeline and prints how many came out right. It is run
-  for Opus 5.5 and Haiku 5.5 to answer question 8.2 with numbers.
+  for Opus 5.5 and Haiku 5.5 to answer question 9.2 with numbers.
 
 Target before inviting others: at least 9 of 10 phrases right, and no
 phrase that changes the list in a way the person would not expect after
@@ -376,7 +380,7 @@ looking at the confirmation sheet.
   document), 30 seconds of audio, a monthly spend limit set in the
   Anthropic console, and a `VOICE_ENABLED` variable to switch it all off.
 - **Who gets it**: a per-account switch on the admin page
-  (`features.voice`), off by default (question 8.3).
+  (`features.voice`), off by default (question 9.3).
 - **Privacy**: audio goes to Cloudflare Workers AI and is not kept;
   the transcript and product names go to Anthropic's API. The app keeps
   the transcript and the proposal for 14 days (`voiceLogs`, TTL index) to
@@ -391,12 +395,12 @@ looking at the confirmation sheet.
 |---|---|---|
 | `POST voice/interpret` | audio (`multipart/form-data`, field `audio`) or `{ text }` | Transcribes if needed, interprets, drafts, checks; returns `{ transcript, proposal }`. Changes nothing |
 | `POST voice/apply` | `{ actions, newProducts }` (the lines kept) | Applies them; returns the new list version |
-| `GET admin/voice-logs` | | Last 14 days of requests (admin only) |
+| `GET admin/logs/voice` | | Last 14 days of requests (admin only; section 7) |
 
 ### 3.10 Dependencies and setup
 
 - `@anthropic-ai/sdk` in `server/package.json` (runtime). AGENTS.md needs
-  the owner's approval for a new dependency (question 8.2). The web app
+  the owner's approval for a new dependency (question 9.2). The web app
   stays dependency-free.
 - An Anthropic API account (Claude Console) with a spend limit, and
   `wrangler secret put ANTHROPIC_API_KEY` (or the Cloudflare dashboard).
@@ -721,7 +725,87 @@ codes work everywhere, last forever and need no server.
 About three days in total. SPEC.md gets the code format in its data
 section, next to the catalogue file format.
 
-## 7. Docs and rules for whoever builds this
+## 7. Stage 6: logging
+
+The goal: when something goes wrong, or costs money, the owner can see
+what happened and why, **from a phone**, without reading code. Four kinds
+of records, each kept only as long as it is useful.
+
+### 7.1 What is recorded
+
+| Log | What | Where | Kept |
+|---|---|---|---|
+| **Request log** | One line per API request: time, route, status, duration, a short user id, error code | Cloudflare Workers Logs (already on: `observability` in `wrangler.jsonc`) | 7 days (Cloudflare's free plan) |
+| **Error log** | Server errors (5xx, exceptions) and errors the app reports from phones (message, where, app version, browser) | MongoDB `errorLog` | 30 days |
+| **Activity log** (audit) | Who did what to accounts and the catalogue: account created, deleted, new link, recovery code used or failed, household joined or left, product suggested, published, edited or merged, tags added, catalogue imported | MongoDB `auditLog` | 1 year |
+| **Agent log** | Each voice request: transcript, the proposal, which lines the person kept, models, tokens (input, cached, output), estimated cost, time per step, refusals | MongoDB `voiceLogs` (section 3.8) | 14 days; daily totals kept |
+
+Not logged: ticks and unticks one by one (the current list already keeps
+who changed each item and when), list contents, and anything secret.
+
+### 7.2 Rules for every log line
+
+- **Never** personal keys, session tokens, link codes, the recovery code,
+  the Anthropic key or cookies. A test sends a request with a key and
+  checks that no log line contains it.
+- People appear as a short id (first 8 characters of the user id); the
+  admin page shows the name next to it. When an account is deleted, its
+  activity entries keep the action but the name becomes "deleted
+  account".
+- Lines are JSON (`{ "level", "event", "route", "status", "ms", "user",
+  "error" }`), so Cloudflare's log view can filter them.
+- One small module, `server/src/log.js`, writes all of them, so the rules
+  live in one place; route handlers call `log.audit(ctx, "product.publish",
+  { productId })` and never build log lines themselves.
+- Writing a log entry never makes a request fail: if MongoDB refuses it,
+  the line still goes to Workers Logs.
+
+### 7.3 Seeing the logs from a phone
+
+A **Logs** section on the admin page (`admin.html`), in three tabs:
+
+- **Activity**: the activity log, newest first, filter by person or kind
+  ("Catalogue", "Accounts").
+- **Errors**: server and app errors grouped by message, with how many
+  times and when last ("TypeError in sync.js · 12 times · last 18:05").
+- **Voice**: requests with transcript, outcome (applied, cancelled,
+  failed), time and cost; at the top, cost today and this month against
+  the monthly limit.
+
+A small badge on the admin link in the account card when there are new
+errors since the admin last looked. Deeper digging (a single request,
+timing) is in the Cloudflare dashboard → Workers → llistacompra-alpha →
+Logs, which also works in a phone browser.
+
+### 7.4 API
+
+| Method and path | Body | Does |
+|---|---|---|
+| `POST logs/client-error` | `{ message, where, appVersion }` | The app reports an error it caught (logged-in users only; 10 a day per person; text cut to 500 characters) |
+| `GET admin/logs/activity` | `?before=&kind=&user=` | Activity log, 50 at a time |
+| `GET admin/logs/errors` | | Errors of the last 30 days, grouped |
+| `GET admin/logs/voice` | `?before=` | Voice requests and cost totals (replaces `GET admin/voice-logs` of section 3.9) |
+
+### 7.5 Size and privacy
+
+- All four together stay in the low megabytes at alpha size (TTL indexes
+  delete old entries), far below the 0.5 GB of Atlas M0.
+- The privacy note on the welcome screen says what is logged and for how
+  long, in three languages. Only the admin sees logs. "Export my data"
+  includes the person's own activity entries.
+
+### 7.6 Phases
+
+| Phase | Delivers | Done when |
+|---|---|---|
+| 6a | `log.js`, JSON request lines, `errorLog` with server errors and `POST logs/client-error`, the no-secrets test, Errors tab | A thrown error on a phone shows on the admin page within a minute |
+| 6b | `auditLog` for every action in 7.1, Activity tab | Publishing a suggested product shows "Josep published Oat milk" |
+| 6c | Voice tab and cost totals (with voice phase 2d) | The month's voice cost is visible on the phone |
+
+6a and 6b take about a day and a half and are worth doing early, before
+more people join; 6c comes with voice.
+
+## 8. Docs and rules for whoever builds this
 
 - Each phase updates SPEC.md (behaviour) and HANDOVER.md (state) in the
   same commit, as AGENTS.md asks. This plan gets a "what was built"
@@ -734,7 +818,7 @@ section, next to the catalogue file format.
   wrangler or the dashboard, never in `wrangler.jsonc` (the repository is
   public).
 
-## 8. Open questions for the owner
+## 9. Open questions for the owner
 
 1. **Voice agents**: go with the recommended split (speech-to-text, then
    one Claude call to match, and a second only when a product must be
