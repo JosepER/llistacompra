@@ -1,8 +1,8 @@
 # Plan: after the alpha (remote accounts, voice, shared and saved lists, list codes)
 
 Status: draft for the owner, 2026-12-08 (stages 4 and 5 added the same
-day; stage 5 reworked into list codes). Nothing here is built. Three open questions are in section 8;
-everything else is a recommendation that can
+day; stage 5 reworked into list codes). Nothing here is built. Three open
+questions are in section 8; everything else is a recommendation that can
 be changed.
 
 This plan builds on the alpha described in
