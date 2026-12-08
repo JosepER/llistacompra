@@ -108,6 +108,40 @@ variables) makes a new one and logs out your old devices.
   household; tags, "starter" and products the admin published stay as
   they are.
 
+### 6. Voice requests (optional)
+
+Voice (SPEC.md section 17) needs two services:
+
+- **Speech to text**: Workers AI, already set up by the `ai` binding in
+  `wrangler.jsonc`. Nothing to sign up for; the free daily allowance
+  covers about 200 minutes of audio.
+- **Claude**: an Anthropic API key. A Claude.ai subscription (Pro or Max)
+  does **not** include API use: the API is a separate account with its own
+  prepaid credits.
+  1. Sign up at <https://console.anthropic.com> (Claude Console). You can
+     use the same email as Claude.ai, but billing is separate.
+  2. **Settings → Billing**: add a card and buy credits (the minimum,
+     about $5, lasts a long time at alpha size).
+  3. **Settings → Limits**: set a monthly spend limit, e.g. $10.
+  4. **Settings → API keys → Create key**, name it `llistacompra-alpha`,
+     and copy it (it is shown once).
+  5. Store it as a Worker secret, from `server/`:
+     `npx wrangler secret put ANTHROPIC_API_KEY` and paste it, or in the
+     Cloudflare dashboard: Workers & Pages → llistacompra-alpha → Settings
+     → Variables and secrets → Add → type Secret. Never put it in a file:
+     the repository is public.
+  6. If the deploy runs from GitHub Actions, also add it as a repository
+     secret named `ANTHROPIC_API_KEY` so the deploy can pass it on.
+
+Without the key, voice answers "Voice is not set up on the server yet".
+The admin has voice straight away; switch it on for others on the admin
+page. `VOICE_MODEL` in `wrangler.jsonc` chooses the Claude model and
+`VOICE_ENABLED = "false"` (a variable) switches voice off.
+
+Locally, `ANTHROPIC_API_KEY=... npm run dev:local` makes typed requests
+work (real Claude calls, real cost); recordings need Workers AI, so only
+`npm run dev` or the deployed alpha can transcribe them.
+
 ## Limits and costs
 
 - Cloudflare free plan: 100,000 API requests a day (static files do not
@@ -115,6 +149,9 @@ variables) makes a new one and logs out your old devices.
 - Atlas M0: 0.5 GB. A household uses a few KB.
 - Atlas pauses a free cluster after 30 days without connections; using the
   app keeps it awake.
+- Voice: about 2 to 4 cents per request with Claude Opus 5.5 (the
+  Anthropic console shows the real figure); speech to text stays inside
+  Workers AI's free allowance. Each person has 30 requests a day.
 - No automatic backups on M0. Each person can export their data from the
   account card; a weekly backup job is planned for phase 6.
 
@@ -124,7 +161,8 @@ variables) makes a new one and logs out your old devices.
 |---|---|
 | `src/index.js` | Worker entry: static files, or the API with a database connection per request |
 | `src/app.js` | API routing, sessions, error handling |
-| `src/routes/` | `auth`, `me`, `catalogue` (checklist, search, suggestions, import), `list`, `household`, `admin` |
+| `src/routes/` | `auth`, `me`, `catalogue` (checklist, search, suggestions, import), `list`, `household`, `admin`, `voice` |
+| `src/voice/` | Whisper (speech to text) and Claude (what to change) clients |
 | `src/store.js` | Shared data functions (households, accounts, checklists) |
 | `src/db/` | `mongo.js` (Atlas), `memory.js` (in-memory, for tests and local), `indexes.js` |
 | `src/seed.js`, `seed/tags.json` | Loading `data/products.json` and the first tags |

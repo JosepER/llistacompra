@@ -1,0 +1,359 @@
+/**
+ * Voice requests (docs/NEXT_STAGES_PLAN.md, section 3): the pure checking
+ * step between Claude's proposal and the confirmation sheet. The Worker
+ * runs it on Claude's answer, so the app only ever sees lines about
+ * products that exist; tests run it on fake answers.
+ *
+ * Nothing here changes the list: this step stops at the confirmation
+ * sheet. Applying the kept lines is the next step of the plan.
+ * @module voice
+ */
+
+import { findVariant } from "./catalogue.js";
+import { localizedName } from "./i18n.js";
+import { clampQuantity, formatItemLine, MAX_COMMENT_LENGTH } from "./shopping-list.js";
+
+// Types ----------------------------------------------------------------------
+
+/** @typedef {import("./catalogue.js").Product} Product */
+/** @typedef {import("./i18n.js").LocalizedName} LocalizedName */
+/** @typedef {import("./i18n.js").Language} Language */
+/** @typedef {(key: string, params?: Record<string, string | number>) => string} TranslateFn */
+
+/**
+ * One change Claude proposes. Fields that were not said are empty ("" or
+ * 0), because structured outputs ask for every field.
+ * @typedef {object} ProposedAction
+ * @property {"add" | "remove" | "set"} op - What to do.
+ * @property {string} productId - Product id, or "" when none fits.
+ * @property {string} newName - Name of a product that is not in the
+ *   catalogue, in the person's language ("" otherwise).
+ * @property {string} variantId - Variant id, or "".
+ * @property {number} quantity - How many, or 0 when not said.
+ * @property {string} comment - Comment, or "".
+ * @property {string} heard - The words this action comes from.
+ */
+
+/**
+ * Claude's answer, as the JSON schema below describes it.
+ * @typedef {object} Proposal
+ * @property {ProposedAction[]} actions - Changes.
+ * @property {{ heard: string, reason: string }[]} unclear - Parts it could
+ *   not place.
+ */
+
+/**
+ * An item of the current list.
+ * @typedef {object} ListItem
+ * @property {number} quantity - How many.
+ * @property {string} variantId - Chosen variant ("" for any).
+ * @property {string} comment - Comment.
+ */
+
+/**
+ * A line of the confirmation sheet.
+ * - `add`: tick a product (from the checklist, or from the central
+ *   catalogue when `fromCatalogue`).
+ * - `change`: a product already on the list gets a new quantity, kind or
+ *   comment; `previous` is what it has now.
+ * - `remove`: untick a product.
+ * - `new`: nothing in the catalogue fits; a product would have to be
+ *   created (not done in this step).
+ * - `already`: what was said is already on the list (information only).
+ * - `unclear`: could not be placed; `reason` is a code (`notOnList`,
+ *   `unknownProduct`) or Claude's short explanation.
+ * @typedef {object} VoiceLine
+ * @property {"add" | "change" | "remove" | "new" | "already" | "unclear"} kind
+ * @property {string} heard - The words it comes from.
+ * @property {string} [productId] - Product id.
+ * @property {LocalizedName} [name] - Product name.
+ * @property {string} [newName] - Name of a missing product (`new`).
+ * @property {boolean} [fromCatalogue] - Not in the household's checklist
+ *   yet: it would be added to it too.
+ * @property {ListItem} [item] - The item after the change.
+ * @property {LocalizedName | null} [variantName] - Name of `item.variantId`.
+ * @property {ListItem} [previous] - The item before (`change`).
+ * @property {LocalizedName | null} [previousVariantName] - Its variant name.
+ * @property {string} [reason] - Why it is unclear.
+ */
+
+// Constants ------------------------------------------------------------------
+
+/** Longest recording the app sends, in seconds (plan, 3.3). */
+export const MAX_RECORDING_SECONDS = 30;
+
+/** Largest recording the Worker accepts, in bytes before base64. */
+export const MAX_AUDIO_BYTES = 700_000;
+
+/** Longest typed request, in characters. */
+export const MAX_REQUEST_TEXT_LENGTH = 500;
+
+/** Most lines one request can produce (a longer answer is cut). */
+export const MAX_VOICE_LINES = 30;
+
+const MAX_HEARD_LENGTH = 120;
+
+/**
+ * JSON schema of Claude's answer (structured outputs). Every field is
+ * required, so "not said" is an empty value rather than a missing one.
+ */
+export const PROPOSAL_SCHEMA = Object.freeze({
+  type: "object",
+  additionalProperties: false,
+  required: ["actions", "unclear"],
+  properties: {
+    actions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["op", "productId", "newName", "variantId", "quantity", "comment", "heard"],
+        properties: {
+          op: { type: "string", enum: ["add", "remove", "set"] },
+          productId: { type: "string" },
+          newName: { type: "string" },
+          variantId: { type: "string" },
+          quantity: { type: "integer" },
+          comment: { type: "string" },
+          heard: { type: "string" },
+        },
+      },
+    },
+    unclear: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["heard", "reason"],
+        properties: {
+          heard: { type: "string" },
+          reason: { type: "string" },
+        },
+      },
+    },
+  },
+});
+
+// Helpers --------------------------------------------------------------------
+
+/**
+ * A short, trimmed string from an untrusted value.
+ * @param {unknown} value - Value.
+ * @param {number} maxLength - Longest allowed.
+ * @returns {string} Text ("" when not a string).
+ */
+function cleanText(value, maxLength) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
+/**
+ * The name of a product's variant, or null for "any".
+ * @param {Product} product - Product.
+ * @param {string} variantId - Variant id.
+ * @returns {LocalizedName | null} Name.
+ */
+function variantName(product, variantId) {
+  return findVariant(product, variantId)?.name ?? null;
+}
+
+/**
+ * True when two list items are the same.
+ * @param {ListItem} a - Item.
+ * @param {ListItem} b - Item.
+ * @returns {boolean} Same quantity, kind and comment.
+ */
+function sameItem(a, b) {
+  return a.quantity === b.quantity && a.variantId === b.variantId && a.comment === b.comment;
+}
+
+// Checking -------------------------------------------------------------------
+
+/**
+ * The line for an `add` or `set` of a known product.
+ * @param {ProposedAction} action - Cleaned action.
+ * @param {Product} product - The product.
+ * @param {ListItem | undefined} current - Its item on the list, if ticked.
+ * @param {boolean} inChecklist - In the household's checklist.
+ * @returns {VoiceLine} The line.
+ */
+function addOrSetLine(action, product, current, inChecklist) {
+  // A kind the product does not have becomes "not said": the next step of
+  // the plan may move it into the comment, but only Claude knows its words.
+  const variantId = findVariant(product, action.variantId) ? action.variantId : "";
+  /** @type {ListItem} */
+  const item = {
+    quantity: action.quantity > 0 ? clampQuantity(action.quantity) : current?.quantity ?? 1,
+    variantId: variantId || (current?.variantId ?? ""),
+    comment: action.comment || (current?.comment ?? ""),
+  };
+  const line = {
+    heard: action.heard,
+    productId: product.id,
+    name: product.name,
+    item,
+    variantName: variantName(product, item.variantId),
+  };
+  if (!current) {
+    return { kind: "add", ...line, fromCatalogue: !inChecklist };
+  }
+  if (sameItem(item, current)) {
+    return { kind: "already", ...line };
+  }
+  return {
+    kind: "change",
+    ...line,
+    previous: { quantity: current.quantity, variantId: current.variantId ?? "", comment: current.comment ?? "" },
+    previousVariantName: variantName(product, current.variantId),
+  };
+}
+
+/**
+ * Turn Claude's proposal into confirmation-sheet lines, trusting nothing:
+ * unknown products become `unclear` (or `new` when Claude gave a name),
+ * unknown kinds are dropped, quantities are clamped to 1–99 and comments
+ * cut to the app's length. When one product appears twice, the later
+ * action wins.
+ * @param {object} input - What to check against.
+ * @param {unknown} input.proposal - Claude's parsed answer (untrusted).
+ * @param {Product[]} input.products - Products the household can see.
+ * @param {Iterable<string>} input.checklistIds - Ids in its checklist.
+ * @param {Record<string, ListItem>} input.items - Current list items.
+ * @returns {VoiceLine[]} Lines, in the order they were said.
+ */
+export function checkProposal({ proposal, products, checklistIds, items }) {
+  const raw = /** @type {Partial<Proposal> | null} */ (proposal && typeof proposal === "object" ? proposal : null);
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const checklist = new Set(checklistIds);
+  /** @type {Map<string, VoiceLine>} */
+  const byProduct = new Map();
+  /** @type {(VoiceLine | string)[]} */
+  const order = [];
+
+  for (const rawAction of Array.isArray(raw?.actions) ? raw.actions : []) {
+    if (!rawAction || !["add", "remove", "set"].includes(rawAction.op)) {
+      continue;
+    }
+    /** @type {ProposedAction} */
+    const action = {
+      op: rawAction.op,
+      productId: cleanText(rawAction.productId, 80),
+      newName: cleanText(rawAction.newName, 60),
+      variantId: cleanText(rawAction.variantId, 80),
+      quantity: Number.isFinite(rawAction.quantity) ? Number(rawAction.quantity) : 0,
+      comment: cleanText(rawAction.comment, MAX_COMMENT_LENGTH),
+      heard: cleanText(rawAction.heard, MAX_HEARD_LENGTH),
+    };
+    const product = productsById.get(action.productId);
+    if (!product) {
+      const line = action.newName && action.op !== "remove"
+        ? { kind: /** @type {const} */ ("new"), heard: action.heard, newName: action.newName,
+            item: { quantity: action.quantity > 0 ? clampQuantity(action.quantity) : 1, variantId: "", comment: action.comment } }
+        : { kind: /** @type {const} */ ("unclear"), heard: action.heard || action.newName, reason: "unknownProduct" };
+      order.push(line);
+      continue;
+    }
+    const current = items[product.id];
+    /** @type {VoiceLine} */
+    let line;
+    if (action.op === "remove") {
+      line = current
+        ? { kind: "remove", heard: action.heard, productId: product.id, name: product.name }
+        : { kind: "unclear", heard: action.heard, productId: product.id, name: product.name, reason: "notOnList" };
+    } else {
+      line = addOrSetLine(action, product, current, checklist.has(product.id));
+    }
+    if (!byProduct.has(product.id)) {
+      order.push(product.id);
+    }
+    byProduct.set(product.id, line);
+  }
+
+  for (const entry of Array.isArray(raw?.unclear) ? raw.unclear : []) {
+    const heard = cleanText(entry?.heard, MAX_HEARD_LENGTH);
+    if (heard) {
+      const line = { kind: /** @type {const} */ ("unclear"), heard, reason: cleanText(entry?.reason, MAX_HEARD_LENGTH) };
+      order.push(line);
+    }
+  }
+
+  return order
+    .map((entry) => (typeof entry === "string" ? /** @type {VoiceLine} */ (byProduct.get(entry)) : entry))
+    .slice(0, MAX_VOICE_LINES);
+}
+
+/**
+ * True when a line is a change the person can keep or untick (the others
+ * only inform).
+ * @param {VoiceLine} line - Line.
+ * @returns {boolean} Selectable.
+ */
+export function isActionLine(line) {
+  return line.kind === "add" || line.kind === "change" || line.kind === "remove" || line.kind === "new";
+}
+
+// Display --------------------------------------------------------------------
+
+/** Symbol shown before each kind of line. */
+const LINE_ICONS = Object.freeze({
+  add: "+",
+  change: "✎",
+  remove: "−",
+  new: "✨",
+  already: "✓",
+  unclear: "?",
+});
+
+/**
+ * A product with its quantity, kind and comment, as it reads in the list
+ * ("2 × Milk (brick), whole (Pascual)").
+ * @param {LocalizedName} name - Product name.
+ * @param {ListItem} item - Item.
+ * @param {LocalizedName | null | undefined} variant - Variant name.
+ * @param {Language} language - Interface language.
+ * @returns {string} Text.
+ */
+function itemText(name, item, variant, language) {
+  const variantText = variant ? localizedName(variant, language) : "";
+  return formatItemLine(localizedName(name, language), item, variantText).replace(/^- /, "");
+}
+
+/**
+ * The words of one confirmation-sheet line, in the interface language.
+ * @param {VoiceLine} line - Line.
+ * @param {Language} language - Interface language.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {{ icon: string, text: string, note: string }} Symbol, main
+ *   text and an optional smaller note ("" when none).
+ */
+export function describeVoiceLine(line, language, t) {
+  const icon = LINE_ICONS[line.kind];
+  const name = line.name ? localizedName(line.name, language) : "";
+  const item = line.name && line.item ? itemText(line.name, line.item, line.variantName, language) : "";
+  switch (line.kind) {
+    case "add":
+      return { icon, text: t("voice.lineAdd", { item }), note: line.fromCatalogue ? t("voice.noteFromCatalogue") : "" };
+    case "change": {
+      const before = itemText(/** @type {LocalizedName} */ (line.name), /** @type {ListItem} */ (line.previous),
+        line.previousVariantName, language);
+      return { icon, text: t("voice.lineChange", { before, after: item }), note: "" };
+    }
+    case "remove":
+      return { icon, text: t("voice.lineRemove", { name }), note: "" };
+    case "new": {
+      const newItem = line.item ?? { quantity: 1, variantId: "", comment: "" };
+      const text = formatItemLine(line.newName ?? "", newItem).replace(/^- /, "");
+      return { icon, text: t("voice.lineNew", { item: text }), note: t("voice.noteNew") };
+    }
+    case "already":
+      return { icon, text: t("voice.lineAlready", { item }), note: "" };
+    default: {
+      const reasons = { notOnList: t("voice.reasonNotOnList", { name }), unknownProduct: t("voice.reasonUnknown") };
+      const reason = line.reason ?? "";
+      return {
+        icon,
+        text: t("voice.lineUnclear", { heard: line.heard }),
+        note: reason in reasons ? reasons[/** @type {"notOnList" | "unknownProduct"} */ (reason)] : reason,
+      };
+    }
+  }
+}

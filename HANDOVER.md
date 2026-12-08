@@ -188,3 +188,30 @@ whether more products need variants (eggs by size, pasta by shape...).
   Claude through the Claude API (needs an Anthropic Console account and
   an `ANTHROPIC_API_KEY` Worker secret; a Claude.ai subscription does not
   include API credits).
+
+  Built on branch `claude/project-thread-x7kyg4` (2026-12-08): microphone
+  button and "Say or type what to change" dialog, `POST voice/interpret`,
+  the checking code (`js/voice.js`) and the sheet with a disabled
+  "Apply". Behaviour: SPEC.md section 17; setup: server/README.md step 6.
+  Choices made for the plan's open questions (the owner can change them):
+  - **Agents**: the plan's recommended split. Speech to text is Whisper
+    (not an LLM), then one Claude call matches against the checklist and
+    the catalogue. The drafting call for missing products is not needed
+    until products are created.
+  - **Model**: Claude Opus 5.5 at low effort (`VOICE_MODEL` in
+    `wrangler.jsonc`), with Anthropic's refusal fallback. Haiku 5.5 is
+    about 40 times cheaper; compare them with the phrase test before
+    switching.
+  - **Who gets it**: per-account switch on the admin page, off by
+    default; the admin always has it. 30 requests per person per day.
+  - **No new dependency**: Claude is called with `fetch`, not
+    `@anthropic-ai/sdk`, because AGENTS.md needs the owner's approval
+    for a dependency. Moving to the SDK only touches `callClaude` in
+    `server/src/voice/claude.js`.
+
+  Not tried yet against the real Whisper and Claude (no key in the
+  sandbox): recordings in WebM and MP4, Catalan accuracy, and timing are
+  the first things to check after deploying with the key. Not built from
+  the plan's stage 2 yet: applying (`voice/apply`), creating products
+  (Claude drafting call), the 60-phrase test file and `eval:voice`, and
+  `voiceLogs`.

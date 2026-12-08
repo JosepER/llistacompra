@@ -555,7 +555,10 @@ llistacompra/
 │   ├── household.js     # alpha: pure helpers (member initials)
 │   ├── render-account.js # alpha: DOM of the account card and chooser
 │   ├── admin.js         # alpha: admin page (admin.html)
-│   └── render-admin.js  # alpha: DOM of the admin page
+│   ├── render-admin.js  # alpha: DOM of the admin page
+│   ├── voice.js         # alpha: pure checks and words of voice requests (section 17)
+│   ├── voice-panel.js   # alpha: microphone, recording and voice dialog
+│   └── render-voice.js  # alpha: DOM of the voice confirmation sheet
 ├── i18n/
 │   ├── ca.json
 │   ├── es.json
@@ -566,7 +569,8 @@ llistacompra/
 │   └── index.html       # side-by-side preview of production and themes
 ├── tests/
 │   ├── logic.test.js    # unit tests of the pure functions (`npm test`)
-│   └── alpha.test.js    # unit tests of the alpha's pure helpers
+│   ├── alpha.test.js    # unit tests of the alpha's pure helpers
+│   └── voice.test.js    # unit tests of js/voice.js
 ├── server/              # alpha backend: Cloudflare Worker + MongoDB (own README)
 ├── docs/
 │   └── ALPHA_BACKEND_PLAN.md
@@ -744,7 +748,66 @@ my account.
 
 **Admin page** (`admin.html`, owner only): add a person (own list, or
 sharing someone's list) and get their link with "Copy" and "Send via
-WhatsApp"; new link or delete per person; review suggested products (add
+WhatsApp"; new link, "Voice: on/off" (section 17) or delete per person; review suggested products (add
 translations, category, tags, starter flag, variants; "Publish for
 everyone" needs all three names; or merge into an existing product); search
 and edit shared products; add tags.
+
+## 17. Voice requests (alpha, preview)
+
+Stage 2 of [docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md), built up
+to and including the confirmation sheet. Nothing on the list changes yet;
+applying the changes and creating missing products are the next step.
+
+**Who sees it**: only accounts on the alpha with voice switched on. The
+admin always has it; for anyone else the admin taps "Voice: off" next to
+their name on the admin page to switch it on. The Worker variable
+`VOICE_ENABLED = "false"` switches it off for everyone. GitHub Pages never
+shows it. Each person can make 30 voice requests a day.
+
+**What the person sees**:
+
+- A microphone button next to the search box. Tapping it opens "Say or
+  type what to change" and starts listening at once ("Listening… (25 s
+  left)"). "Stop" ends the recording; it also stops by itself after 30
+  seconds. If the browser cannot record or the microphone is not allowed,
+  a message says to type instead.
+- A text field ("two milks and take the bread off") with "Send", for
+  typing the same request.
+- "Working it out…", then the confirmation sheet: "Heard: …" with the
+  transcript, and one line per change, each with a checkbox ticked by
+  default:
+  - `+ Add 2 × Milk (brick), whole` (with "From the shared catalogue: it
+    joins your products too." when the product is not in the checklist);
+  - `✎ Change 2 × Milk (brick) to 3 × Milk (brick)`;
+  - `− Remove Bread`;
+  - `✨ New product: Oat milk` ("It is not in the catalogue. Creating
+    products by voice comes later.");
+  - information lines without a checkbox: `✓ Already on the list: …` and
+    `? Not sure what "kale chips" means`, with a reason.
+- "Apply" is shown but disabled, with the note "Preview only: applying
+  the changes comes in the next version, so nothing on your list has
+  changed." "Close" closes the sheet.
+- A privacy line: the recording goes to Cloudflare to be turned into text
+  and the text to Claude (Anthropic); the app keeps neither.
+
+**How it works** (`POST api/v1/voice/interpret`, JSON `{ text }` or
+`{ audio }` with a base64 WebM/Opus or MP4/AAC recording of at most 30
+seconds and 700 KB, plus `language`):
+
+1. A recording is turned into text by Whisper on Cloudflare Workers AI
+   (`@cf/openai/whisper-large-v3-turbo`), with the interface language and
+   the checklist's product names as a hint.
+2. One Claude request (`claude-opus-5-5`, low effort, structured JSON
+   output, refusal fallback) matches what was said against the household's
+   checklist first, then the central catalogue, then proposes a new
+   product name only if nothing fits. Anything it cannot place goes to
+   "unclear".
+3. Plain code (`checkProposal` in `js/voice.js`) checks every line: unknown
+   products become "unclear" (or "new" when Claude named one), kinds the
+   product does not have are dropped, quantities are clamped to 1–99,
+   comments cut to 80 characters, and a product said twice keeps the
+   later request.
+
+The answer is `{ transcript, lines }`. Logs hold the model, token counts
+and timing, never the transcript or the audio.

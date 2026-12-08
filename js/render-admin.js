@@ -81,6 +81,23 @@ export function renderPeople(list, users, myId, language, t) {
           [t("admin.newLink")],
         ),
       ]);
+      if (user.role !== "admin") {
+        // Voice is off until the admin switches it on (next stages plan,
+        // 3.8); the button says the current state and flips it.
+        buttons.append(
+          createElement(
+            "button",
+            {
+              type: "button",
+              class: "button text",
+              "data-action": "toggle-voice",
+              "data-user-id": user.id,
+              "aria-pressed": String(user.voice),
+            },
+            [t(user.voice ? "admin.voiceOn" : "admin.voiceOff")],
+          ),
+        );
+      }
       if (user.id !== myId) {
         buttons.append(
           createElement(

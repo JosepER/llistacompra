@@ -1382,6 +1382,133 @@ textarea {
   }
 }
 
+/* Alpha: voice dialog and confirmation sheet ------------------------------ */
+
+.voice-button {
+  flex: none;
+  width: var(--tap-size);
+  padding: 0;
+}
+
+.voice-dialog {
+  width: min(520px, calc(100% - 2 * var(--space)));
+}
+
+.voice-dialog h2 {
+  margin: 0 0 12px;
+}
+
+.voice-record-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.voice-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Recording: the button turns raspberry, like a red "rec" light. */
+.voice-record[aria-pressed="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-bg);
+}
+
+.voice-status {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.voice-type-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.voice-result {
+  margin-top: var(--space);
+}
+
+.voice-transcript {
+  margin: 0 0 8px;
+  color: var(--color-muted);
+}
+
+.voice-transcript q {
+  color: var(--color-text);
+  font-style: italic;
+}
+
+.voice-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voice-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.voice-line input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.voice-line.info {
+  color: var(--color-muted);
+}
+
+/* Information lines have no checkbox: indent them to line up. */
+.voice-line.info .voice-icon {
+  margin-left: 30px;
+}
+
+.voice-icon {
+  flex: none;
+  width: 1.4em;
+  font-weight: 700;
+  text-align: center;
+}
+
+.voice-icon.add {
+  color: var(--color-accent);
+}
+
+.voice-icon.remove,
+.voice-icon.unclear {
+  color: var(--color-danger);
+}
+
+.voice-line-body {
+  display: grid;
+  gap: 2px;
+}
+
+.voice-line-body label {
+  cursor: pointer;
+}
+
+.voice-dialog .hint.small {
+  margin: 8px 0 0;
+}
+
+.voice-line-note {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
 /* Reduced motion ---------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {

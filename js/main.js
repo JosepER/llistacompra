@@ -50,6 +50,7 @@ import {
 } from "./shopping-list.js";
 import { fetchDefaultCatalogue, loadStoredState, prefersGuest, saveState } from "./state.js";
 import { readHashParams } from "./api.js";
+import { VoicePanel } from "./voice-panel.js";
 import {
   AccountSession,
   cachedAccountData,
@@ -1056,6 +1057,9 @@ async function startWithAccount(data, fallbackLanguage) {
   });
   account.persist(state);
   showApp();
+  if (data.me.features?.voice) {
+    new VoicePanel({ t, getLanguage: () => state.uiLanguage }).start();
+  }
   await account.start(data.newProductCount);
 }
 

@@ -9,7 +9,7 @@
   <title>llistacompra</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
   <!-- Bump ?v= when the CSS changes so open browsers fetch the new file. -->
-  <link rel="stylesheet" href="css/styles.css?v=2">
+  <link rel="stylesheet" href="css/styles.css?v=3">
   <script>
     // Pre-production themes: "?theme=<name>" adds css/themes/<name>.css on
     // top of the default look (SPEC.md, 15). Without the parameter
@@ -64,6 +64,11 @@
       <div class="toolbar">
         <input type="search" id="search" class="search-input" autocomplete="off" enterkeyhint="search"
                data-i18n-placeholder="search.placeholder" data-i18n-aria-label="search.label">
+        <!-- Alpha only, for accounts with voice switched on -->
+        <button type="button" id="voice-button" class="button secondary voice-button" hidden
+                data-i18n-aria-label="voice.open">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+        </button>
         <button type="button" id="edit-toggle" class="button secondary" aria-pressed="false"></button>
       </div>
 
@@ -223,6 +228,33 @@
       <div class="dialog-actions">
         <button value="cancel" class="button secondary" data-i18n="common.cancel"></button>
         <button value="save" class="button primary" data-i18n="choose.save"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="voice-dialog" class="dialog voice-dialog" aria-labelledby="voice-heading">
+    <form method="dialog">
+      <h2 id="voice-heading" data-i18n="voice.heading"></h2>
+      <div class="voice-record-row">
+        <button type="button" id="voice-record" class="button primary voice-record" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+          <span id="voice-record-label"></span>
+        </button>
+        <p id="voice-status" class="voice-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="voice-type-row">
+        <input type="text" id="voice-text" class="search-input" maxlength="500" autocomplete="off" enterkeyhint="send"
+               data-i18n-placeholder="voice.typePlaceholder" data-i18n-aria-label="voice.typePlaceholder">
+        <button type="button" id="voice-send" class="button secondary" data-i18n="voice.send"></button>
+      </div>
+      <div id="voice-result" class="voice-result" hidden>
+        <p class="voice-transcript"><span data-i18n="voice.heard"></span> <q id="voice-transcript"></q></p>
+        <ul id="voice-lines" class="voice-lines"></ul>
+        <p class="hint small" data-i18n="voice.previewNote"></p>
+      </div>
+      <p class="hint small" data-i18n="voice.privacy"></p>
+      <div class="dialog-actions">
+        <button value="close" class="button secondary" data-i18n="common.close"></button>
+        <button type="button" id="voice-apply" class="button primary" disabled data-i18n="voice.apply"></button>
       </div>
     </form>
   </dialog>
