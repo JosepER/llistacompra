@@ -134,8 +134,13 @@ Single page, mobile first, one column. From top to bottom:
 Above the app name, a greeting: "Hello {name}" (EN), "Bon dia {name}"
 (CA), "Hola {name}" (ES), with the account's display name in the alpha
 with accounts (section 16). In guest mode (GitHub Pages, or the alpha
-without an account) there is no name, so it shows only "Hello" /
-"Bon dia" / "Hola".
+without an account) every guest has a name too: on the first visit a
+"What's your name?" card replaces the app until a name is given (trimmed,
+up to 40 characters). It is saved only on the device
+(`llistacompra.guestName` in localStorage). A "Change name" link next to
+the greeting opens the same card above the app, with Cancel. "Hello" /
+"Bon dia" / "Hola" without a name only shows while the card is waiting
+for one.
 
 `[+c]` is the "Add comment" button; the comment field only appears after
 tapping it (as on the Bread row). `[=]` is the "More options" button, only
@@ -492,6 +497,8 @@ same keys. Starting set:
 | `app.title` | llistacompra | llistacompra | llistacompra |
 | `greeting.named` | Hello {name} | Bon dia {name} | Hola {name} |
 | `greeting.guest` | Hello | Bon dia | Hola |
+| `guestName.heading` | What's your name? | Com et dius? | ¿Cómo te llamas? |
+| `guestName.change` | Change name | Canvia el nom | Cambiar nombre |
 | `search.placeholder` | Search products… | Cerca productes… | Buscar productos… |
 | `edit.toggleOn` | Edit products | Edita els productes | Editar productos |
 | `edit.toggleOff` | Done | Fet | Hecho |

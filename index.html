@@ -31,12 +31,32 @@
 <body>
   <header class="app-header">
     <div class="brand">
-      <p class="greeting" id="greeting"></p>
+      <p class="greeting">
+        <span id="greeting"></span>
+        <button type="button" id="guest-name-change" class="greeting-change" hidden data-i18n="guestName.change"></button>
+      </p>
       <h1>llistacompra</h1>
       <p class="tagline" data-i18n="app.tagline"></p>
     </div>
     <div class="language-switcher" id="ui-language" role="group" data-i18n-aria-label="language.label"></div>
   </header>
+
+  <!-- Guest mode: asks for a name once (on the first visit, or to change it) -->
+  <section class="welcome" id="guest-name" hidden aria-labelledby="guest-name-heading">
+    <h2 id="guest-name-heading" data-i18n="guestName.heading"></h2>
+    <p class="hint" data-i18n="guestName.hint"></p>
+    <form id="guest-name-form" class="welcome-form" novalidate>
+      <label class="field">
+        <span data-i18n="guestName.label"></span>
+        <input type="text" id="guest-name-input" maxlength="40" autocomplete="given-name" enterkeyhint="done">
+      </label>
+      <p class="form-error" id="guest-name-error" role="alert"></p>
+      <div class="guest-name-actions">
+        <button type="submit" class="button primary" data-i18n="guestName.save"></button>
+        <button type="button" id="guest-name-cancel" class="button text" data-i18n="guestName.cancel"></button>
+      </div>
+    </form>
+  </section>
 
   <!-- Alpha only: shown on the alpha address before logging in -->
   <section class="welcome" id="welcome" hidden aria-labelledby="welcome-heading">

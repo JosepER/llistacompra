@@ -58,7 +58,11 @@ const STORAGE_KEYS = Object.freeze({
   listLanguage: "llistacompra.listLanguage",
   settings: "llistacompra.settings",
   foldedCategories: "llistacompra.foldedCategories",
+  guestName: "llistacompra.guestName",
 });
+
+/** Longest guest name kept; matches the input's maxlength. */
+const MAX_GUEST_NAME_LENGTH = 40;
 
 const DEFAULT_CATALOGUE_PATH = "data/products.json";
 
@@ -135,6 +139,39 @@ export function loadStoredState() {
       ? folded.filter((id) => typeof id === "string")
       : [],
   };
+}
+
+// Guest name -----------------------------------------------------------------
+
+/**
+ * Tidy a name typed by a guest: trim, collapse inner spaces and cut it to
+ * the maximum length.
+ * @param {unknown} value - What was typed or stored.
+ * @returns {string} The clean name, or "" when there is none.
+ */
+export function normalizeGuestName(value) {
+  if (typeof value !== "string") {
+    return "";
+  }
+  return value.trim().replace(/\s+/g, " ").slice(0, MAX_GUEST_NAME_LENGTH).trim();
+}
+
+/**
+ * Read the guest's name. Kept apart from the rest of the state because
+ * accounts take the name from the server instead.
+ * @returns {string} The saved name, or "" when none was saved.
+ */
+export function loadGuestName() {
+  return normalizeGuestName(readJson(STORAGE_KEYS.guestName));
+}
+
+/**
+ * Save the guest's name on this device.
+ * @param {string} name - Clean name (see normalizeGuestName).
+ * @returns {void}
+ */
+export function saveGuestName(name) {
+  writeJson(STORAGE_KEYS.guestName, name);
 }
 
 /**
