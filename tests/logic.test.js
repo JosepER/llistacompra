@@ -20,7 +20,6 @@ import {
   upgradeCatalogue,
   validateCatalogue,
 } from "../js/catalogue.js";
-import { normalizeGuestName } from "../js/state.js";
 import { capitalizeFirst, detectLanguage, greetingText, localizedName, translate } from "../js/i18n.js";
 import {
   buildShoppingListText,
@@ -61,14 +60,6 @@ test("capitalizeFirst only changes the first letter", () => {
   assert.equal(capitalizeFirst("whole", "en"), "Whole");
   assert.equal(capitalizeFirst("0% fat", "en"), "0% fat");
   assert.equal(capitalizeFirst("", "ca"), "");
-});
-
-test("normalizeGuestName tidies the typed name", () => {
-  assert.equal(normalizeGuestName("  Anna   Maria "), "Anna Maria");
-  assert.equal(normalizeGuestName("   "), "");
-  assert.equal(normalizeGuestName(null), "");
-  assert.equal(normalizeGuestName(42), "");
-  assert.equal(normalizeGuestName("x".repeat(60)).length, 40);
 });
 
 test("greetingText uses the account name, or a plain greeting without one", () => {

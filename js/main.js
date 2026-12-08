@@ -48,15 +48,7 @@ import {
   pruneTicked,
   setTickedItem,
 } from "./shopping-list.js";
-import {
-  fetchDefaultCatalogue,
-  loadGuestName,
-  loadStoredState,
-  normalizeGuestName,
-  prefersGuest,
-  saveGuestName,
-  saveState,
-} from "./state.js";
+import { fetchDefaultCatalogue, loadStoredState, prefersGuest, saveState } from "./state.js";
 import { readHashParams } from "./api.js";
 import {
   AccountSession,
@@ -116,14 +108,6 @@ const dom = {
   app: byId("app"),
   loadError: byId("load-error"),
   greeting: byId("greeting"),
-  guestNameChange: byId("guest-name-change"),
-  guestName: {
-    section: byId("guest-name"),
-    form: /** @type {HTMLFormElement} */ (byId("guest-name-form")),
-    input: /** @type {HTMLInputElement} */ (byId("guest-name-input")),
-    error: byId("guest-name-error"),
-    cancel: byId("guest-name-cancel"),
-  },
   uiLanguage: byId("ui-language"),
   search: /** @type {HTMLInputElement} */ (byId("search")),
   editToggle: /** @type {HTMLButtonElement} */ (byId("edit-toggle")),
@@ -174,13 +158,6 @@ let translations;
  * @type {AccountSession | null}
  */
 let account = null;
-
-/**
- * Name of the person in guest mode, saved on this device ("" until they
- * give one). Accounts use their display name instead.
- * @type {string}
- */
-let guestName = "";
 
 /**
  * Replace parts of the state and save it.
@@ -328,8 +305,7 @@ function renderEditControls() {
 function renderAll() {
   document.documentElement.lang = state.uiLanguage;
   applyStaticTranslations(document, t);
-  dom.greeting.textContent = greetingText(translations[state.uiLanguage], account ? account.me.displayName : guestName);
-  dom.guestNameChange.hidden = account !== null || guestName === "";
+  dom.greeting.textContent = greetingText(translations[state.uiLanguage], account?.me.displayName);
   renderLanguageSwitcher(dom.uiLanguage, state.uiLanguage);
   renderTranslationFields(dom.addTranslations, state.uiLanguage);
   dom.addError.textContent = "";
@@ -954,55 +930,6 @@ function wireEvents() {
   });
 }
 
-// Guest name -----------------------------------------------------------------
-
-/**
- * Show the "What's your name?" form. On the first visit it replaces the
- * app until a name is given, so every guest has one; later it sits above
- * the app and can be cancelled.
- * @returns {void}
- */
-function openGuestNameForm() {
-  const isFirstTime = guestName === "";
-  dom.guestName.input.value = guestName;
-  dom.guestName.error.textContent = "";
-  dom.guestName.cancel.hidden = isFirstTime;
-  dom.app.hidden = isFirstTime;
-  dom.guestName.section.hidden = false;
-  dom.guestName.input.focus();
-}
-
-/**
- * Hide the name form and show the app.
- * @returns {void}
- */
-function closeGuestNameForm() {
-  dom.guestName.section.hidden = true;
-  dom.app.hidden = false;
-}
-
-/**
- * Wire the name form and the "Change name" button.
- * @returns {void}
- */
-function wireGuestName() {
-  dom.guestName.form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const name = normalizeGuestName(dom.guestName.input.value);
-    if (name === "") {
-      dom.guestName.error.textContent = t("guestName.required");
-      dom.guestName.input.focus();
-      return;
-    }
-    guestName = name;
-    saveGuestName(name);
-    closeGuestNameForm();
-    renderAll();
-  });
-  dom.guestName.cancel.addEventListener("click", closeGuestNameForm);
-  dom.guestNameChange.addEventListener("click", openGuestNameForm);
-}
-
 // Start-up -------------------------------------------------------------------
 
 /**
@@ -1076,12 +1003,7 @@ async function startAsGuest(stored, fallbackLanguage) {
     openOptionsIds: [],
   };
   saveState(state);
-  guestName = loadGuestName();
-  wireGuestName();
   showApp();
-  if (guestName === "") {
-    openGuestNameForm();
-  }
 }
 
 /**

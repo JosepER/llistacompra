@@ -191,24 +191,6 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.greeting-change {
-  margin-left: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  font-size: 0.8125rem;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.guest-name-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .brand h1 {
   font-size: clamp(1.6rem, 7vw, 2.5rem);
   font-weight: 700;
