@@ -176,3 +176,15 @@ whether more products need variants (eggs by size, pasta by shape...).
   | 3. `wrangler login`, `wrangler secret put MONGODB_URI`, `npm run deploy` | To do |
   | 4c. `npm run create-admin -- "Josep"` (needs `ALPHA_URL` from the deploy) | To do |
   | Review and merge PRs #2, #4 and #3 | To do. Merging #3 alone covers #2 and #4; merging to `main` is safe because Pages ignores the alpha |
+
+- **Voice, stage 2 of the post-alpha plan** (started 2026-12-08, owner's
+  decision). The plan is `docs/NEXT_STAGES_PLAN.md`, section 3 (in PR #5,
+  not merged yet). **This step stops at, and includes, the confirmation
+  sheet**: the app listens, transcribes, matches what was said against
+  the household's checklist and then the central catalogue, and shows a
+  summary of the suggested changes for the person to confirm. It does
+  **not** apply the changes and does **not** create products yet; those
+  are the next step. Transcription: Workers AI Whisper. Interpretation:
+  Claude through the Claude API (needs an Anthropic Console account and
+  an `ANTHROPIC_API_KEY` Worker secret; a Claude.ai subscription does not
+  include API credits).
