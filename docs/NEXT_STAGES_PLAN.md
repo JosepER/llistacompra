@@ -160,6 +160,25 @@ Spoken requests it understands:
 Not in this stage: removing products from the checklist itself ("I never
 buy tofu"), editing products, conversations with follow-up questions.
 
+**The central catalogue comes first.** The shared product catalogue is
+permanent, not only an alpha arrangement: translations, variants and tags
+are done once there, for everyone. Voice works in this order:
+
+1. **The household's checklist**: most things said are already there.
+2. **The central catalogue**: public products the household has not
+   picked yet are found and added; nothing is translated or described
+   again.
+3. **Only if neither has it**: a temporary **suggested product** for that
+   household, with names in three languages, a category, and variants and
+   tags drafted by Claude (call 3 below), so it works straight away.
+4. **Central review**: the admin checks the suggested product, fixes
+   names, variants and tags, and makes it public or merges it into an
+   existing one. From then on every household finds it in step 2, so
+   the drafting is never repeated for the same product.
+
+So the drafting step is a stopgap for one household until review, not a
+second catalogue, and the catalogue gets better as people use voice.
+
 ### 3.2 Pipeline
 
 ```mermaid
