@@ -176,3 +176,9 @@ whether more products need variants (eggs by size, pasta by shape...).
   | 3. `wrangler login`, `wrangler secret put MONGODB_URI`, `npm run deploy` | To do |
   | 4c. `npm run create-admin -- "Josep"` (needs `ALPHA_URL` from the deploy) | To do |
   | Review and merge PRs #2, #4 and #3 | To do. Merging #3 alone covers #2 and #4; merging to `main` is safe because Pages ignores the alpha |
+
+- **After the alpha** (draft, not built): running the alpha without a
+  laptop (admin recovery code, deploy/seed from GitHub Actions), voice
+  requests to change the list (Workers AI Whisper + Claude), and saved
+  lists such as "Weekly basics". Plan and three open questions:
+  [docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md).
