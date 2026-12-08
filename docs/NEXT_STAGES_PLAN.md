@@ -1,7 +1,7 @@
-# Plan: after the alpha (remote accounts, voice, shared and saved lists)
+# Plan: after the alpha (remote accounts, voice, shared and saved lists, list codes)
 
 Status: draft for the owner, 2026-12-08 (stages 4 and 5 added the same
-day). Nothing here is built. Three open questions are in section 8;
+day; stage 5 reworked into list codes). Nothing here is built. Three open questions are in section 8;
 everything else is a recommendation that can
 be changed.
 
@@ -20,15 +20,17 @@ stages:
    the current list in one tap (section 4).
 4. **One list for the household**: one person starts the list, the other
    finishes it and sends it on WhatsApp (section 5).
-5. **Share a list by link**: send a list to anyone, in any household or
-   none, and they import it with one tap (section 6).
+5. **List codes**: a whole list in one short piece of text, like a card
+   game's deck code, to share a list with anyone or keep it anywhere; every
+   saved list has one (section 6).
 
 Recommended order: **1 first**, then **2 (voice) in parallel with 3, 4
 and 5**. Stage 1 is small and unblocks the owner. Voice is the largest
 stage and the only one with running costs; the list stages are small,
 need no new service, and touch different files, so they can be built
 alongside it. Among them, 4 comes first (it is mostly there already),
-then 3 and 5, which share the "add to my list / replace my list" step.
+then 3 and 5 together: they share the "add to my list / replace my list"
+step, and a saved list's "Copy code" is a list code.
 
 ## 1. Words used here
 
@@ -39,7 +41,7 @@ then 3 and 5, which share the "add to my list / replace my list" step.
 | Saved list | **New** (stage 3): a named set of items with quantities and kinds, which can be loaded into the current list |
 | Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |
 | Variant | The kind of a product (milk → whole, semi-skimmed) |
-| Share link | **New** (stage 5): a link (or the code inside it) that carries a whole list, for someone else to import |
+| List code | **New** (stage 5): a short text such as `lc:AQAOAQEABQ…` that carries a whole list, to share or keep; also as a link |
 
 "Saved list" is a new name on purpose: the alpha already uses "default
 list" for the checklist, and mixing the two would confuse both people and
@@ -408,7 +410,9 @@ before any audio work.
     and **Add to my list**;
   - **Save current list as…**: names the current list and keeps it;
   - per saved list: **Edit** (rename, remove items, change quantities),
-    **Update from current list**, **Delete** (with undo).
+    **Update from current list**, **Share** / **Copy code** (stage 5),
+    **Delete** (with undo);
+  - **New from code**: paste a list code (stage 5) to make a saved list.
 - **Add to my list** adds the saved items that are not ticked yet; items
   already on the current list keep their quantity, kind and comment. A
   short message says what happened ("12 added, 2 were already on the
@@ -536,8 +540,8 @@ deployed (stage 1).
    from a real week.
 5. **Guest mode** (GitHub Pages, no account) cannot share a list between
    phones: there is no server. The list still survives on that device
-   (`localStorage`, as today). To hand it to someone else, use a share
-   link (stage 5).
+   (`localStorage`, as today). To hand it to someone else, use a list
+   code (stage 5).
 
 ### 5.3 API changes
 
@@ -556,101 +560,152 @@ deployed (stage 1).
 
 About a day and a half in total. 4b needs the Saved lists sheet (stage 3a).
 
-## 6. Stage 5: share a list by link
+## 6. Stage 5: list codes (share and keep lists as text)
 
-The goal: send a list to someone who is **not** in your household (a
-friend, a parent, someone using the public app without an account), and
-they import it with one tap instead of ticking everything by hand.
+The goal: a whole list fits in one short piece of text, a **list code**,
+like the deck codes of card games such as Hearthstone. The same code:
+
+- **shares** a list with anyone, in another household or with no account
+  (a friend, a parent, the public app);
+- **keeps** a list outside the app: in a note, a WhatsApp chat with
+  yourself, a fridge magnet;
+- **is** the "Copy code" / "New from code" of every saved list (stage 3),
+  so saving and sharing are one feature, not two.
+
+Example: 14 products, two of them with a kind and one with a comment, make
+a 79-character code (measured with a sketch of the format below):
+
+```
+lc:AQAOAQEABQIBBwEACQMADAECDgEADwIAEgEAFQEAFgYAGQEAHAEAHwIAIQEAAQQJZGUgcGFnw6hz
+```
 
 ### 6.1 What the person sees
 
-- In the list card, next to Copy and WhatsApp: **Share as link**. It
-  makes a link such as
-  `https://joseper.github.io/llistacompra/#list=v1.eNqrVkrOz...` and
-  opens the share sheet (or copies it on a computer). A setting, off by
-  default, also adds the link at the end of the WhatsApp text ("Open in
-  llistacompra: …"); off because people without the app would only see a
-  long address.
-- Whoever opens the link sees a sheet: "A shared list: 14 products" with
-  the items listed, and **Add to my list**, **Replace my list** (asks
-  first) and, after stage 3, **Save as a saved list**. Nothing changes
-  until they tap one.
-- **Import a list** in the menu takes a pasted link or just the code, for
-  when WhatsApp opens the link in its own browser, where the person's
-  list does not live. The sheet says so: "Opened in WhatsApp? Copy the
-  link and paste it in the app."
-- Works in both the public app and the alpha, in both directions, since
-  the link points at whichever address it was made on and both read it.
+- On each saved list and on the current list: **Share**. It shares (or
+  copies, on a computer) a message that people can read and the app can
+  import, in the list language, as deck codes do:
 
-### 6.2 What is in the code
+  ```
+  ### Weekly basics
+  # 2 × Milk (brick), whole
+  # Bread (de pagès)
+  # 6 × Eggs
+  # …
+  lc:AQAOAQEABQIBBwEACQMADAECDgEADwIAEgEAFQEAFgYAGQEAHAEAHwIAIQEAAQQJZGUgcGFnw6hz
+  #
+  # Paste this message in llistacompra → Import a list
+  # https://joseper.github.io/llistacompra/#lc=AQAOAQEABQ…
+  ```
 
-The list travels **inside the link**, after `#`, so it never reaches any
-server (the part after `#` is not sent with the request) and it works
-without the alpha. Format, versioned like the catalogue file:
+  The lines with `#` are only for people; the app reads the `lc:` line
+  and takes the name from the `###` line.
+- **Import a list** (menu, and "New from code" in the Saved lists sheet):
+  paste the whole message, the link or just the code. The app finds the
+  code anywhere in the pasted text. Opening the link does the same.
+- Then a sheet: "Weekly basics: 14 products", the items, and **Add to my
+  list**, **Replace my list** (asks first) or **Save as a saved list**.
+  Nothing changes until one is tapped.
+- If WhatsApp opens the link in its own browser (where the person's list
+  does not live), the sheet says: "Copy this message and paste it in the
+  app."
+- Works in the public app and the alpha, both ways.
 
-```json
-{
-  "v": 1,
-  "lang": "ca",
-  "items": [
-    ["milk-brick", 2, "whole", ""],
-    ["bread", 1, "", "de pagès"],
-    ["p-3f1c…", 1, "", "", { "name": { "ca": "Llet de civada" }, "categoryId": "dairy-eggs" }]
-  ]
-}
-```
+### 6.2 Why it can be short: product codes
 
-- Each item: product id, quantity, variant id, comment. Products of the
-  shared catalogue (every default product, everything public) are known
-  by id everywhere, so the id is enough.
-- Products the receiver may not have (suggested products, products a
-  guest added) also carry their name and category.
-- The JSON is compressed with the browser's built-in `CompressionStream`
-  (`deflate-raw`) and written in base64url: a 30-item list makes a link of
-  roughly 300 to 600 characters, fine for WhatsApp. No library.
-- `v1.` in front is the format version, so a later format can be read
-  next to the old one.
+Deck codes are short because every card has a fixed number. The catalogue
+gets the same thing:
 
-### 6.3 Importing
+- Every **public product** gets a `code`: a whole number that never
+  changes and is never reused (carrots 1, …). Each **category** gets one
+  too, and each **variant** a small number unique within its product
+  (whole milk 1, semi-skimmed 2…).
+- `data/products.json` gets these codes: `schemaVersion` 3, and files of
+  versions 1 and 2 stay importable (codes are optional when importing).
+  `validateCatalogue` checks that codes are unique whole numbers.
+- In the alpha, the admin's "make public" gives the next free code. A
+  merged product keeps its code, pointing at the product it was merged
+  into, so old codes still work.
+- Suggested products and products a guest added have **no code**: they
+  travel by name (6.3).
 
-Pure functions in a new `js/share.js` (encode, decode, validate, plan the
-import), used by the app and, for tests, by Node:
+### 6.3 Format (version 1)
 
-- Validation like `validateCatalogue`: unknown fields dropped, at most 99
-  items, quantities 1–99, comments and names cut to the app's limits.
-  Anything invalid gives "This link is damaged or from a newer version",
-  never a half import. Names are shown with `textContent`.
-- Known product ids (in the receiver's catalogue or, in the alpha, the
-  shared catalogue): ticked. If the product is not in the household's
-  checklist, it is added to it.
-- Unknown products: matched by name in any language (the same
-  accent-insensitive match the app uses today); otherwise, in guest mode,
-  added to the local catalogue as a new product; in the alpha, created as
-  a suggested product through the existing `POST products`. The sheet
-  marks these ("new to your list"). A default product that a guest had
-  deleted is taken back from `data/products.json`.
-- A variant the receiver's product does not have goes into the comment.
-- "Add to my list" uses the same rule as loading a saved list (stage 3):
-  items already ticked keep their values. In the alpha, the changes go
-  through the normal sync queue, so the rest of the household sees them.
+The code is `lc:` followed by base64url (letters, digits, `-`, `_`; safe
+in links and chats) of a few bytes. Numbers are written as varints (1 byte
+up to 127, 2 bytes up to 16,383), as in deck codes.
 
-### 6.4 Alternative considered: a short code on the server
+| Part | Contents |
+|---|---|
+| Header | Format version (1), flags (bit 0: the rest is compressed) |
+| Coded items | How many; then for each: product code, quantity (1–99), variant code (0 = any type) |
+| Named items | How many; then for each: category code, quantity, name (UTF-8, with its length) in the list language |
+| Comments | How many; then for each: item number, comment (UTF-8, with its length) |
 
-The alpha could store the list and hand out a short code ("K7M-2QX",
-valid 7 days). Shorter to type, but it only works with the alpha, sends
-the list to the server and needs a new collection and clean-up. The link
-works everywhere with no server, so it comes first; a short code can be
-added later if links turn out to be awkward.
+- **Ids or names**: a product that is in the default file
+  (`data/products.json`, which every copy of the app has) travels by code
+  only. Every other product travels by name and category: suggested
+  products, guest products, and public products added after the default
+  file, which a guest on the public app would not know.
+- **Kinds**: by variant code; a kind the receiver's product does not have
+  becomes a comment.
+- **Long lists**: when names and comments make it long, the body is
+  compressed with the browser's `CompressionStream` (`deflate-raw`) and
+  flag bit 0 is set. No library.
+- **Versions**: the first byte is the version. A new format gets version
+  2, and the app keeps reading version 1 forever. A code from a newer
+  version says "This list was made with a newer version of the app".
+- **Name**: not inside the code (it is the `###` line), so the code stays
+  short and the same list can be renamed freely.
+- **Limits**: at most 99 items; names and comments cut to the app's
+  limits; anything malformed gives "This code is damaged", never a half
+  import. Names are shown with `textContent`.
 
-### 6.5 Phases
+### 6.4 Importing
+
+Pure functions in a new `js/list-code.js` (`encodeListCode`,
+`decodeListCode`, `findListCode(text)`, `planImport(decoded, catalogue,
+ticked)`), used by the app, the Worker and the tests:
+
+- Coded products the receiver has: ticked (and added to the household's
+  checklist if missing). A default product a guest had deleted is taken
+  back from `data/products.json`.
+- Named products: matched by name in any language (the same
+  accent-insensitive match the app uses today); otherwise added as a new
+  product (guest) or a suggested product through the existing `POST
+  products` (alpha). The sheet marks them "new to your list".
+- "Add to my list" uses the same rule as loading a saved list: items
+  already ticked keep their values. In the alpha the changes go through
+  the normal sync queue, so the rest of the household sees them.
+
+### 6.5 Saved lists and codes
+
+Saved lists (stage 3) stay stored as items, not as codes, because their
+items must follow the catalogue (a renamed or merged product, a product
+that left the checklist). The code is made from them whenever it is asked
+for, and a pasted code becomes a new saved list. For the person, every
+saved list "has" a code and a code "is" a list; how it is stored does not
+show.
+
+A code made on one day keeps working: product, category and variant
+codes never change meaning.
+
+### 6.6 Alternative considered: a short code on the server
+
+The alpha could store the list and hand out a tiny code ("K7M-2QX", valid
+7 days). Even shorter, but it only works with the alpha, sends the list
+to the server, expires, and needs a new collection and clean-up. List
+codes work everywhere, last forever and need no server.
+
+### 6.7 Phases
 
 | Phase | Delivers | Done when |
 |---|---|---|
-| 5a | `js/share.js` with tests, Share as link, opening a link, Import a list, i18n keys | A list made on the public app on one phone is imported on another phone with one tap, including a product the second phone did not have |
-| 5b | The alpha: suggested products for unknown items, sync of imported ticks, optional link in the WhatsApp text | A guest's link imported into an alpha household shows on both partners' phones |
+| 5a | Product, category and variant codes in `data/products.json` (schema 3), validation, `js/list-code.js` with tests (round trips, old versions, damaged codes, names, comments) | `npm test` decodes a code made from every default product back to the same list |
+| 5b | Share and Import a list in the app, the readable message, the `#lc=` link, "New from code" and "Copy code" in the Saved lists sheet, i18n keys | A list shared from the public app on one phone is imported on another with one paste, including a product the second phone did not have |
+| 5c | The alpha: codes in MongoDB (seed and "make public"), suggested products for named items, sync of imported ticks | A guest's code imported into an alpha household shows on both partners' phones |
 
-About two days in total. SPEC.md gets the link format in its data section,
-next to the catalogue file format.
+About three days in total. SPEC.md gets the code format in its data
+section, next to the catalogue file format.
 
 ## 7. Docs and rules for whoever builds this
 
@@ -659,7 +714,7 @@ next to the catalogue file format.
   section at the end, like the alpha plan.
 - New interface text goes into `i18n/en.json`, `ca.json` and `es.json`.
 - The app keeps working on GitHub Pages without the API: voice and the
-  household list are alpha-only; saved lists and share links work
+  household list are alpha-only; saved lists and list codes work
   locally.
 - New secrets (`ADMIN_RECOVERY_CODE`, `ANTHROPIC_API_KEY`) are set with
   wrangler or the dashboard, never in `wrangler.jsonc` (the repository is

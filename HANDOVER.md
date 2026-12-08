@@ -181,6 +181,7 @@ whether more products need variants (eggs by size, pasta by shape...).
   laptop (admin recovery code, deploy/seed from GitHub Actions), voice
   requests to change the list (Workers AI Whisper + Claude), saved
   lists such as "Weekly basics", the gaps in the household-shared list
-  (faster refresh, "sent by" state, recently sent lists), and sharing a
-  list with anyone by link. Plan and three open questions:
+  (faster refresh, "sent by" state, recently sent lists), and list codes
+  (a whole list as a short text, like a card game's deck code, to share
+  or keep). Plan and three open questions:
   [docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md).
