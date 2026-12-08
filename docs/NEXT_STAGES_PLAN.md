@@ -32,20 +32,14 @@ alongside it. Among them, 4 comes first (it is mostly there already),
 then 3 and 5 together: they share the "add to my list / replace my list"
 step, and a saved list's "Copy code" is a list code.
 
-## 1. Words used here
+## 1. Terminology
 
-| Word | Means |
-|---|---|
-| Checklist | The household's set of products shown in the app (the "default list" of the alpha plan: what you can tick) |
-| Current list | What is ticked now: the list you send on WhatsApp |
-| Saved list | **New** (stage 3): a named set of items with quantities and kinds, which can be loaded into the current list |
-| Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |
-| Variant | The kind of a product (milk → whole, semi-skimmed) |
-| List code | **New** (stage 5): a short text such as `lc:AQAOAQEABQ…` that carries a whole list, to share or keep; also as a link |
-
-"Saved list" is a new name on purpose: the alpha already uses "default
-list" for the checklist, and mixing the two would confuse both people and
-code.
+The words used here (checklist, current list, saved list, list code…)
+are defined once, in the Terminology section of
+[AGENTS.md](../AGENTS.md#terminology), which CLAUDE.md includes, so every
+session reads them. "Saved list" is a new name on purpose: the alpha plan
+used "default list" for the checklist, and mixing the two would confuse
+both people and code.
 
 ## 2. Stage 1: run the alpha without a laptop
 

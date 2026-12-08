@@ -4,6 +4,26 @@ Rules for coding agents working on llistacompra. Read
 [HANDOVER.md](HANDOVER.md) for the current state and [SPEC.md](SPEC.md) for
 the expected behaviour.
 
+## Terminology
+
+Use these words, in code, docs and interface text, so people and agents
+mean the same thing. Terms marked *planned* come from
+[docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md) and are not built
+yet.
+
+| Term | Means |
+|---|---|
+| Catalogue | All products and categories. In guest mode, the device's own copy (from `data/products.json`); in the alpha, one shared catalogue in MongoDB |
+| Checklist | The products a household sees and can tick: its subset of the catalogue. The alpha plan called it the "default list"; avoid that name |
+| Current list | What is ticked now (quantity, variant, comment): the list sent on WhatsApp. In the alpha, one per household, shared by its members |
+| Variant | The kind of a product (milk → whole, semi-skimmed), picked under "More options"; "Any type" means none |
+| Household | One or more linked accounts sharing a checklist and a current list |
+| Personal link | The `#key=` link that logs a person in; there are no passwords |
+| Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |
+| Guest mode | The app without an account (GitHub Pages): everything stays in the browser |
+| Saved list | *Planned*: a named set of items, such as "Weekly basics", loaded into the current list in one tap |
+| List code | *Planned*: a short text such as `lc:AQAOAQEABQ…` that carries a whole list, to share or keep; like a card game's deck code |
+
 ## Project shape
 
 - Static site on GitHub Pages: plain HTML, CSS and JavaScript ES modules.
