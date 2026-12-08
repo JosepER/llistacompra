@@ -253,11 +253,13 @@ textarea {
 /*
  * Hovering a language button slides in its flag in place of the code.
  * Flags are inline SVG data URIs, not emoji: Windows draws no flag emoji
- * and there is none for the senyera. The rules only apply to a real mouse,
- * so on phones (no hover) the buttons look and work exactly as before.
+ * and there is none for the senyera. The rules apply whenever any pointer
+ * can hover (any-hover, not hover: a touchscreen laptop reports its primary
+ * pointer as coarse but still has a mouse or trackpad). Phones have no
+ * hover at all, so there the buttons look and work exactly as before.
  * Spain uses the plain civil flag: the coat of arms is unreadable this small.
  */
-@media (hover: hover) and (pointer: fine) {
+@media (any-hover: hover) {
   .language-button {
     position: relative;
     overflow: hidden;
@@ -305,7 +307,7 @@ textarea {
   }
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+@media (any-hover: hover) and (prefers-reduced-motion: reduce) {
   .language-button,
   .language-button::before {
     transition: none;
@@ -389,7 +391,7 @@ textarea {
   }
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (any-hover: hover) {
   .button.secondary:hover {
     border-color: var(--color-muted);
   }
@@ -712,7 +714,7 @@ textarea {
   touch-action: manipulation;
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (any-hover: hover) {
   .add-comment-button:hover,
   .options-button:hover {
     color: var(--color-accent);
