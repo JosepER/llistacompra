@@ -171,8 +171,8 @@ whether more products need variants (eggs by size, pasta by shape...).
   |---|---|
   | 1. Atlas cluster, user, network access, connection string | Done (2026-12-07; the owner's existing `Cluster0`) |
   | 4a. `npm run setup-indexes` (creates the `llistacompra` database) | Done (2026-12-07) |
-  | 4b. `npm run seed` (products, categories, tags) | Not confirmed; safe to run again |
+  | 4b. `npm run seed` (products, categories, tags) | Not confirmed; safe to run again. Can run from GitHub: Actions → Alpha → Run workflow → `seed` |
   | 2. Cloudflare account and `workers.dev` subdomain | Done (2026-12-07): subdomain `jespasareig.workers.dev`, so the alpha will be at `https://llistacompra-alpha.jespasareig.workers.dev` (worker name from `server/wrangler.jsonc`). No app created in the dashboard: `npm run deploy` creates the Worker |
-  | 3. `wrangler login`, `wrangler secret put MONGODB_URI`, `npm run deploy` | To do |
+  | 3. Deploy | To do. No laptop needed once `.github/workflows/alpha.yml` is on `main`: add the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MONGODB_URI` (server/README.md, "From GitHub, without a laptop"); every push to `main` that touches the app or server then deploys |
   | 4c. `npm run create-admin -- "Josep"` (needs `ALPHA_URL` from the deploy) | To do |
   | Review and merge PRs #2, #4 and #3 | To do. Merging #3 alone covers #2 and #4; merging to `main` is safe because Pages ignores the alpha |

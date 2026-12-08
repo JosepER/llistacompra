@@ -1,0 +1,119 @@
+# Alpha operations from GitHub, so the owner needs no laptop
+# (docs/NEXT_STAGES_PLAN.md, section 2.3; steps in server/README.md).
+#
+# - Push to main that touches the app or server: test, then deploy the
+#   Worker.
+# - "Run workflow" button: deploy, setup-indexes or seed.
+#
+# The repository is public, so these logs are public. This workflow never
+# runs create-admin or new-admin-link (they print a personal link), and it
+# masks every part of the MongoDB connection string before using it.
+
+name: Alpha
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "js/**"
+      - "css/**"
+      - "i18n/**"
+      - "data/**"
+      - "*.html"
+      - ".assetsignore"
+      - ".github/workflows/alpha.yml"
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "What to run"
+        type: choice
+        required: true
+        default: deploy
+        options:
+          - deploy
+          - setup-indexes
+          - seed
+
+permissions:
+  contents: read
+
+# One operation at a time; a second one waits instead of cancelling the
+# first (a half-done deploy or seed is worse than a short wait).
+concurrency:
+  group: alpha
+  cancel-in-progress: false
+
+jobs:
+  # Tests ------------------------------------------------------------------
+  test:
+    name: Test
+    if: github.event_name == 'push' || inputs.task == 'deploy'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The tests need no dependencies: the server tests use the in-memory
+      # database.
+      - run: npm test
+
+  # Deploy -----------------------------------------------------------------
+  deploy:
+    name: Deploy the Worker
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Check the secrets
+        run: node server/scripts/ci-secrets.js CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID MONGODB_URI
+      - name: Install wrangler and mongodb
+        working-directory: server
+        run: npm ci
+      # The connection string goes to the Worker as a secret with each
+      # deploy, so GitHub's copy is the only one to keep up to date. It is
+      # written to a temporary JSON file (never echoed) and removed after.
+      - name: Deploy
+        working-directory: server
+        run: |
+          secrets_file="$RUNNER_TEMP/worker-secrets.json"
+          trap 'rm -f "$secrets_file"' EXIT
+          node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ MONGODB_URI: process.env.MONGODB_URI }))' "$secrets_file"
+          npx wrangler deploy --secrets-file "$secrets_file"
+
+  # Database ---------------------------------------------------------------
+  database:
+    name: Database (${{ inputs.task }})
+    if: inputs.task == 'setup-indexes' || inputs.task == 'seed'
+    runs-on: ubuntu-latest
+    env:
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Check the secrets
+        run: node server/scripts/ci-secrets.js MONGODB_URI
+      - name: Install mongodb
+        working-directory: server
+        run: npm ci
+      # Only these two commands: the input is a fixed choice, so nothing
+      # else (such as create-admin) can be started from here.
+      - name: Run ${{ inputs.task }}
+        working-directory: server
+        env:
+          TASK: ${{ inputs.task }}
+        run: npm run "$TASK"

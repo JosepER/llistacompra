@@ -65,6 +65,9 @@ Keep this string secret: anyone with it can read and change the data.
 
 ### 3. Deploy
 
+Without a computer, use the GitHub workflow instead (see "From GitHub,
+without a laptop" below): add the three secrets, then run `deploy`.
+
 On your computer, in a clone of the repository:
 
 ```sh
@@ -101,12 +104,82 @@ variables) makes a new one and logs out your old devices.
 
 ### 5. Updating
 
-- **App or server changes**: `npm run deploy` from `server/` publishes the
-  current files. Production on GitHub Pages is not affected.
-- **Default products** (`data/products.json`): `npm run seed` again. Names,
-  categories and variants of existing products are updated for every
-  household; tags, "starter" and products the admin published stay as
+- **App or server changes**: merging to `main` deploys them (see "From
+  GitHub, without a laptop"); `npm run deploy` from `server/` does the same
+  from a computer. Production on GitHub Pages is not affected.
+- **Default products** (`data/products.json`): `npm run seed` again, or the
+  `seed` task from GitHub. Names, categories and variants of existing
+  products are updated for every household; tags, "starter" and products the admin published stay as
   they are.
+
+## From GitHub, without a laptop
+
+The workflow [.github/workflows/alpha.yml](../.github/workflows/alpha.yml)
+does the deploy, the indexes and the seed on GitHub's machines:
+
+- **Every push to `main`** that changes the app or the server runs the
+  tests and then deploys the Worker. Merging a pull request counts.
+- **By hand**: the "Run workflow" button, with a choice of `deploy`,
+  `setup-indexes` or `seed`.
+
+It never creates the admin account or a new admin link: the repository is
+public, so the workflow's logs are public, and a personal link in a log
+would let anyone in. Those two still run from a computer (or a GitHub
+Codespace) as in step 4.
+
+### One-time setup: three repository secrets
+
+Secrets are stored encrypted by GitHub; workflows can use them, but nobody
+can read them back, and GitHub hides them in the logs. The workflow also
+hides the parts of the connection string (user, password, cluster name).
+
+1. **Cloudflare API token.** In the Cloudflare dashboard: the person icon
+   (top right) → **Profile** → **API Tokens** → **Create Token** → next to
+   **Edit Cloudflare Workers**, **Use template**. Under *Account
+   Resources* choose *Include* → your account; under *Zone Resources*
+   leave *All zones*. **Continue to summary** → **Create Token**. Copy the
+   token now: Cloudflare shows it only once.
+2. **Cloudflare account ID.** Open **Workers & Pages**: the *Account ID* is
+   in the right-hand column (on a phone, further down the page). It is
+   also the long code right after `dash.cloudflare.com/` in the address
+   bar.
+3. **MongoDB connection string.** The same `mongodb+srv://...` string as
+   in step 1 of the setup, with your password in it.
+4. Open <https://github.com/JosepER/llistacompra/settings/secrets/actions/new>
+   (in a browser; the GitHub app has no settings). Add three secrets, one
+   at a time, with these exact names:
+
+   | Name | Value |
+   |---|---|
+   | `CLOUDFLARE_API_TOKEN` | the token from 1 |
+   | `CLOUDFLARE_ACCOUNT_ID` | the ID from 2 |
+   | `MONGODB_URI` | the connection string from 3 |
+
+   The path by hand: the repository → **Settings** → **Secrets and
+   variables** → **Actions** → **New repository secret**.
+
+The deploy also sends `MONGODB_URI` to the Worker each time, so there is no
+need to run `wrangler secret put`: to change the connection string, update
+the GitHub secret and deploy again.
+
+### Running a task by hand
+
+1. Open <https://github.com/JosepER/llistacompra/actions/workflows/alpha.yml>
+   (or, in the GitHub app: the repository → **Actions** → **Alpha**).
+2. **Run workflow** → choose the task → **Run workflow**.
+3. The run appears in the list after a few seconds; a green tick means it
+   worked. Tap it to see the steps.
+
+The button only appears once the workflow file is on `main`.
+
+| Task | When |
+|---|---|
+| `deploy` | Publish again without a code change, e.g. after changing a secret |
+| `setup-indexes` | Once, or after an update that adds indexes; safe to run again |
+| `seed` | After changing `data/products.json` (see step 5); safe to run again |
+
+If a run fails at "Check the secrets", the message names the secret that is
+missing.
 
 ## Limits and costs
 
@@ -128,6 +201,6 @@ variables) makes a new one and logs out your old devices.
 | `src/store.js` | Shared data functions (households, accounts, checklists) |
 | `src/db/` | `mongo.js` (Atlas), `memory.js` (in-memory, for tests and local), `indexes.js` |
 | `src/seed.js`, `seed/tags.json` | Loading `data/products.json` and the first tags |
-| `scripts/` | `dev-server.js` (local alpha), `setup-db.js` (indexes, seed, admin) |
+| `scripts/` | `dev-server.js` (local alpha), `setup-db.js` (indexes, seed, admin), `ci-secrets.js` (secret check for the GitHub workflow) |
 | `test/` | API tests and in-memory database tests |
 | `wrangler.jsonc` | Worker config (no secrets) |
