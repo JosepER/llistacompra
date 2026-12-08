@@ -179,6 +179,8 @@ whether more products need variants (eggs by size, pasta by shape...).
 
 - **After the alpha** (draft, not built): running the alpha without a
   laptop (admin recovery code, deploy/seed from GitHub Actions), voice
-  requests to change the list (Workers AI Whisper + Claude), and saved
-  lists such as "Weekly basics". Plan and three open questions:
+  requests to change the list (Workers AI Whisper + Claude), saved
+  lists such as "Weekly basics", the gaps in the household-shared list
+  (faster refresh, "sent by" state, recently sent lists), and sharing a
+  list with anyone by link. Plan and three open questions:
   [docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md).

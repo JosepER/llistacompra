@@ -1,13 +1,14 @@
-# Plan: after the alpha (remote accounts, voice, saved lists)
+# Plan: after the alpha (remote accounts, voice, shared and saved lists)
 
-Status: draft for the owner, 2026-12-08. Nothing here is built. Three open
-questions are in section 6; everything else is a recommendation that can
+Status: draft for the owner, 2026-12-08 (stages 4 and 5 added the same
+day). Nothing here is built. Three open questions are in section 8;
+everything else is a recommendation that can
 be changed.
 
 This plan builds on the alpha described in
 [ALPHA_BACKEND_PLAN.md](ALPHA_BACKEND_PLAN.md) (Cloudflare Worker +
 MongoDB Atlas, personal links, one shared product catalogue, household
-checklists, suggested products reviewed by the admin). It covers three
+checklists, suggested products reviewed by the admin). It covers five
 stages:
 
 1. **Run the alpha without a laptop**: create accounts and look after the
@@ -17,11 +18,17 @@ stages:
    (section 3).
 3. **Saved lists**: keep lists such as "Weekly basics" and load them into
    the current list in one tap (section 4).
+4. **One list for the household**: one person starts the list, the other
+   finishes it and sends it on WhatsApp (section 5).
+5. **Share a list by link**: send a list to anyone, in any household or
+   none, and they import it with one tap (section 6).
 
-Recommended order: **1, then 3, then 2**. Stage 1 is small and unblocks
-the owner. Stage 3 is small, needs no new service, and gives voice
-something useful to do later ("load my weekly list"). Stage 2 is the
-largest and the only one with running costs.
+Recommended order: **1 first**, then **2 (voice) in parallel with 3, 4
+and 5**. Stage 1 is small and unblocks the owner. Voice is the largest
+stage and the only one with running costs; the list stages are small,
+need no new service, and touch different files, so they can be built
+alongside it. Among them, 4 comes first (it is mostly there already),
+then 3 and 5, which share the "add to my list / replace my list" step.
 
 ## 1. Words used here
 
@@ -32,6 +39,7 @@ largest and the only one with running costs.
 | Saved list | **New** (stage 3): a named set of items with quantities and kinds, which can be loaded into the current list |
 | Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |
 | Variant | The kind of a product (milk → whole, semi-skimmed) |
+| Share link | **New** (stage 5): a link (or the code inside it) that carries a whole list, for someone else to import |
 
 "Saved list" is a new name on purpose: the alpha already uses "default
 list" for the checklist, and mixing the two would confuse both people and
@@ -220,7 +228,7 @@ framework or hosted agents.
 `output_config.effort: "low"`: matching words to a product list is simple
 work, and low effort keeps it fast. `claude-haiku-5-5` is about 40 times
 cheaper per input token; whether it is good enough is measured in phase
-2a (section 3.7) and decided by the owner (question 6.2).
+2a (section 3.7) and decided by the owner (question 8.2).
 
 **Shared settings**:
 
@@ -277,7 +285,7 @@ none); `tags` from the existing vocabulary only (e.g. `organic`,
 the same meaning ("civada" vs "Oat milk") and, if it finds one, returns
 its id instead.
 
-### 3.5 How many agents? (recommendation; the owner decides, question 6.1)
+### 3.5 How many agents? (recommendation; the owner decides, question 8.1)
 
 The owner suggested three agents: one transcribes, one checks what exists,
 one creates what is missing (with kinds and translations). That split is
@@ -336,7 +344,7 @@ actions. The owner and family can record some of them.
   **fake** Claude and Whisper answers: no network, no cost.
 - `npm run eval:voice` (by hand, real APIs, a few cents) sends each case
   through the real pipeline and prints how many came out right. It is run
-  for Opus 5.5 and Haiku 5.5 to answer question 6.2 with numbers.
+  for Opus 5.5 and Haiku 5.5 to answer question 8.2 with numbers.
 
 Target before inviting others: at least 9 of 10 phrases right, and no
 phrase that changes the list in a way the person would not expect after
@@ -353,7 +361,7 @@ looking at the confirmation sheet.
   document), 30 seconds of audio, a monthly spend limit set in the
   Anthropic console, and a `VOICE_ENABLED` variable to switch it all off.
 - **Who gets it**: a per-account switch on the admin page
-  (`features.voice`), off by default (question 6.3).
+  (`features.voice`), off by default (question 8.3).
 - **Privacy**: audio goes to Cloudflare Workers AI and is not kept;
   the transcript and product names go to Anthropic's API. The app keeps
   the transcript and the proposal for 14 days (`voiceLogs`, TTL index) to
@@ -373,7 +381,7 @@ looking at the confirmation sheet.
 ### 3.10 Dependencies and setup
 
 - `@anthropic-ai/sdk` in `server/package.json` (runtime). AGENTS.md needs
-  the owner's approval for a new dependency (question 6.2). The web app
+  the owner's approval for a new dependency (question 8.2). The web app
   stays dependency-free.
 - An Anthropic API account (Claude Console) with a spend limit, and
   `wrangler secret put ANTHROPIC_API_KEY` (or the Cloudflare dashboard).
@@ -475,19 +483,189 @@ already does for the current list.
 
 About two to three days in total.
 
-## 5. Docs and rules for whoever builds this
+## 5. Stage 4: one list for the household
+
+The goal: Anna starts the list at home and ticks some products; Marc, on
+his phone, sees them, adds what is missing and sends the list on
+WhatsApp. The list stays until someone starts a new one, whatever phone,
+browser or day it is.
+
+### 5.1 What the alpha already does
+
+Most of this is built (alpha plan, sections 4.5, 4.6 and 7.4; SPEC.md
+section 16), but not live yet: it starts working once the alpha is
+deployed (stage 1).
+
+| Need | In the alpha |
+|---|---|
+| The list survives closing the app, other devices, other days | Yes: one `current` list per household in MongoDB; each device also keeps a copy in `localStorage` |
+| Both partners see and change the same list | Yes: linked accounts share one household, so one checklist and one current list |
+| Changes made at the same time do not overwrite each other | Yes: each product is written on its own (`items.<productId>`), and the newer change wins per product |
+| Ticking with no signal in the shop | Yes: changes are queued on the device and sent when the connection comes back |
+| Seeing who ticked what | Yes: the initial of the person next to each item |
+| Clearing the list does not lose a tick made at the same moment | Yes: changes made before the clear and sent later are ignored; later ones are kept |
+| Anyone can send it | Yes: the WhatsApp text is built on each phone from the shared list |
+
+### 5.2 Gaps this stage closes
+
+1. **Faster updates.** Today the app asks for changes every 30 seconds
+   while it is open, and at once when it comes back to the screen. Change
+   it to **every 10 seconds** while the app is visible (still `304 Not
+   Modified` when nothing changed, so it costs almost nothing: two people
+   with the app open for an hour make about 720 requests, against
+   100,000 free a day). Live push (WebSockets through a Durable Object)
+   is not worth it at this size; the polling code can be swapped later
+   without changing the list format.
+2. **"Sent" state.** When someone taps Send via WhatsApp, Copy or Share,
+   the app calls `POST list/sent`. The list document gets `lastSent: {
+   at, by, itemCount, version }`. Every member then sees a line above the
+   list: "Sent by Marc at 18:05". If items change after that, it reads
+   "Sent by Marc at 18:05 · 2 changes since", so nobody wonders whether
+   the WhatsApp message is up to date. Sending does **not** clear the
+   list: the person in the shop may still need it.
+3. **Start a new list.** The existing "Clear" button keeps working (with
+   undo). After a send, the sent line offers **Start a new list**, which
+   clears it for everyone; the other phones show "Marc started a new list"
+   once, so a tick does not vanish without a reason.
+4. **Last sent lists.** Each send also keeps a copy in `lists` with `kind:
+   "sent"` (the alpha plan already reserved this): items plus product
+   names copied in at send time, so it still reads right if a product is
+   renamed or merged. The last 10 per household are kept. The Saved lists
+   sheet (stage 3) shows them under "Recently sent", with **Add to my
+   list** and **Save as…**, which is the easy way to build "Weekly basics"
+   from a real week.
+5. **Guest mode** (GitHub Pages, no account) cannot share a list between
+   phones: there is no server. The list still survives on that device
+   (`localStorage`, as today). To hand it to someone else, use a share
+   link (stage 5).
+
+### 5.3 API changes
+
+| Method and path | Body | Does |
+|---|---|---|
+| `POST list/sent` | `{ version, text? }` | Records who sent which version, and saves a "sent" copy (the text is not stored; the items are) |
+| `GET list` | | Also returns `lastSent` and `changesSinceSent` |
+| `GET lists/sent` | | The last 10 sent lists of the household |
+
+### 5.4 Phases
+
+| Phase | Delivers | Done when |
+|---|---|---|
+| 4a | 10-second refresh, `POST list/sent`, the sent line, "Start a new list", tests | Anna ticks 3 products, Marc sees them within 10 seconds, adds one and sends; Anna's phone shows "Sent by Marc" |
+| 4b | "Sent" copies, `GET lists/sent`, "Recently sent" in the Saved lists sheet | Last week's sent list can be added to this week's list in one tap |
+
+About a day and a half in total. 4b needs the Saved lists sheet (stage 3a).
+
+## 6. Stage 5: share a list by link
+
+The goal: send a list to someone who is **not** in your household (a
+friend, a parent, someone using the public app without an account), and
+they import it with one tap instead of ticking everything by hand.
+
+### 6.1 What the person sees
+
+- In the list card, next to Copy and WhatsApp: **Share as link**. It
+  makes a link such as
+  `https://joseper.github.io/llistacompra/#list=v1.eNqrVkrOz...` and
+  opens the share sheet (or copies it on a computer). A setting, off by
+  default, also adds the link at the end of the WhatsApp text ("Open in
+  llistacompra: …"); off because people without the app would only see a
+  long address.
+- Whoever opens the link sees a sheet: "A shared list: 14 products" with
+  the items listed, and **Add to my list**, **Replace my list** (asks
+  first) and, after stage 3, **Save as a saved list**. Nothing changes
+  until they tap one.
+- **Import a list** in the menu takes a pasted link or just the code, for
+  when WhatsApp opens the link in its own browser, where the person's
+  list does not live. The sheet says so: "Opened in WhatsApp? Copy the
+  link and paste it in the app."
+- Works in both the public app and the alpha, in both directions, since
+  the link points at whichever address it was made on and both read it.
+
+### 6.2 What is in the code
+
+The list travels **inside the link**, after `#`, so it never reaches any
+server (the part after `#` is not sent with the request) and it works
+without the alpha. Format, versioned like the catalogue file:
+
+```json
+{
+  "v": 1,
+  "lang": "ca",
+  "items": [
+    ["milk-brick", 2, "whole", ""],
+    ["bread", 1, "", "de pagès"],
+    ["p-3f1c…", 1, "", "", { "name": { "ca": "Llet de civada" }, "categoryId": "dairy-eggs" }]
+  ]
+}
+```
+
+- Each item: product id, quantity, variant id, comment. Products of the
+  shared catalogue (every default product, everything public) are known
+  by id everywhere, so the id is enough.
+- Products the receiver may not have (suggested products, products a
+  guest added) also carry their name and category.
+- The JSON is compressed with the browser's built-in `CompressionStream`
+  (`deflate-raw`) and written in base64url: a 30-item list makes a link of
+  roughly 300 to 600 characters, fine for WhatsApp. No library.
+- `v1.` in front is the format version, so a later format can be read
+  next to the old one.
+
+### 6.3 Importing
+
+Pure functions in a new `js/share.js` (encode, decode, validate, plan the
+import), used by the app and, for tests, by Node:
+
+- Validation like `validateCatalogue`: unknown fields dropped, at most 99
+  items, quantities 1–99, comments and names cut to the app's limits.
+  Anything invalid gives "This link is damaged or from a newer version",
+  never a half import. Names are shown with `textContent`.
+- Known product ids (in the receiver's catalogue or, in the alpha, the
+  shared catalogue): ticked. If the product is not in the household's
+  checklist, it is added to it.
+- Unknown products: matched by name in any language (the same
+  accent-insensitive match the app uses today); otherwise, in guest mode,
+  added to the local catalogue as a new product; in the alpha, created as
+  a suggested product through the existing `POST products`. The sheet
+  marks these ("new to your list"). A default product that a guest had
+  deleted is taken back from `data/products.json`.
+- A variant the receiver's product does not have goes into the comment.
+- "Add to my list" uses the same rule as loading a saved list (stage 3):
+  items already ticked keep their values. In the alpha, the changes go
+  through the normal sync queue, so the rest of the household sees them.
+
+### 6.4 Alternative considered: a short code on the server
+
+The alpha could store the list and hand out a short code ("K7M-2QX",
+valid 7 days). Shorter to type, but it only works with the alpha, sends
+the list to the server and needs a new collection and clean-up. The link
+works everywhere with no server, so it comes first; a short code can be
+added later if links turn out to be awkward.
+
+### 6.5 Phases
+
+| Phase | Delivers | Done when |
+|---|---|---|
+| 5a | `js/share.js` with tests, Share as link, opening a link, Import a list, i18n keys | A list made on the public app on one phone is imported on another phone with one tap, including a product the second phone did not have |
+| 5b | The alpha: suggested products for unknown items, sync of imported ticks, optional link in the WhatsApp text | A guest's link imported into an alpha household shows on both partners' phones |
+
+About two days in total. SPEC.md gets the link format in its data section,
+next to the catalogue file format.
+
+## 7. Docs and rules for whoever builds this
 
 - Each phase updates SPEC.md (behaviour) and HANDOVER.md (state) in the
   same commit, as AGENTS.md asks. This plan gets a "what was built"
   section at the end, like the alpha plan.
 - New interface text goes into `i18n/en.json`, `ca.json` and `es.json`.
-- The app keeps working on GitHub Pages without the API: voice is hidden
-  there; saved lists work locally.
+- The app keeps working on GitHub Pages without the API: voice and the
+  household list are alpha-only; saved lists and share links work
+  locally.
 - New secrets (`ADMIN_RECOVERY_CODE`, `ANTHROPIC_API_KEY`) are set with
   wrangler or the dashboard, never in `wrangler.jsonc` (the repository is
   public).
 
-## 6. Open questions for the owner
+## 8. Open questions for the owner
 
 1. **Voice agents**: go with the recommended split (speech-to-text, then
    one Claude call to match, and a second only when a product must be
