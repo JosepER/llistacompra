@@ -248,6 +248,70 @@ textarea {
   min-height: 32px;
 }
 
+/* Language flags on hover ------------------------------------------------- */
+
+/*
+ * Hovering a language button slides in its flag in place of the code.
+ * Flags are inline SVG data URIs, not emoji: Windows draws no flag emoji
+ * and there is none for the senyera. The rules only apply to a real mouse,
+ * so on phones (no hover) the buttons look and work exactly as before.
+ * Spain uses the plain civil flag: the coat of arms is unreadable this small.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .language-button {
+    position: relative;
+    overflow: hidden;
+    transition: color 150ms ease;
+  }
+
+  .language-button::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 24px;
+    height: 16px;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+    background: center / cover no-repeat;
+    opacity: 0;
+    transform: translate(-50%, 60%) scale(0.6);
+    transition:
+      opacity 150ms ease,
+      transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .language-button[data-language="en"]::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3CclipPath id='t'%3E%3Cpath d='M30,15h30v15zv15h-30zh-30v-15zv-15h30z'/%3E%3C/clipPath%3E%3Crect width='60' height='30' fill='%23012169'/%3E%3Cpath d='M0,0L60,30M60,0L0,30' stroke='%23fff' stroke-width='6'/%3E%3Cpath d='M0,0L60,30M60,0L0,30' clip-path='url(%23t)' stroke='%23c8102e' stroke-width='4'/%3E%3Cpath d='M30,0v30M0,15h60' stroke='%23fff' stroke-width='10'/%3E%3Cpath d='M30,0v30M0,15h60' stroke='%23c8102e' stroke-width='6'/%3E%3C/svg%3E");
+  }
+
+  .language-button[data-language="ca"]::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 27 18'%3E%3Crect width='27' height='18' fill='%23fcdd09'/%3E%3Cpath d='M0,3h27M0,7h27M0,11h27M0,15h27' stroke='%23da121a' stroke-width='2'/%3E%3C/svg%3E");
+  }
+
+  .language-button[data-language="es"]::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'%3E%3Crect width='3' height='2' fill='%23aa151b'/%3E%3Crect y='0.5' width='3' height='1' fill='%23f1bf00'/%3E%3C/svg%3E");
+  }
+
+  /* Specific enough to beat the green text in the list language card. */
+  .language-switcher .language-button[data-language]:hover {
+    color: transparent;
+  }
+
+  .language-button:hover::before {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .language-button,
+  .language-button::before {
+    transition: none;
+  }
+}
+
 /* Buttons ----------------------------------------------------------------- */
 
 .button {
