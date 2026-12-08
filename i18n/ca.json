@@ -1,5 +1,7 @@
 {
   "app.tagline": "Marca el que cal i envia-ho per WhatsApp",
+  "greeting.named": "Bon dia {name}",
+  "greeting.guest": "Bon dia",
   "language.label": "Idioma",
   "search.label": "Cerca productes",
   "search.placeholder": "Cerca productes…",

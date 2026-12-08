@@ -26,6 +26,7 @@ import {
 } from "./catalogue.js";
 import {
   detectLanguage,
+  greetingText,
   isSupportedLanguage,
   loadTranslations,
   localizedName,
@@ -106,6 +107,7 @@ function byId(id) {
 const dom = {
   app: byId("app"),
   loadError: byId("load-error"),
+  greeting: byId("greeting"),
   uiLanguage: byId("ui-language"),
   search: /** @type {HTMLInputElement} */ (byId("search")),
   editToggle: /** @type {HTMLButtonElement} */ (byId("edit-toggle")),
@@ -303,6 +305,7 @@ function renderEditControls() {
 function renderAll() {
   document.documentElement.lang = state.uiLanguage;
   applyStaticTranslations(document, t);
+  dom.greeting.textContent = greetingText(translations[state.uiLanguage], account?.me.displayName);
   renderLanguageSwitcher(dom.uiLanguage, state.uiLanguage);
   renderTranslationFields(dom.addTranslations, state.uiLanguage);
   dom.addError.textContent = "";

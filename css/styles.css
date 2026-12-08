@@ -183,6 +183,14 @@ textarea {
   min-width: 0;
 }
 
+.greeting {
+  margin-bottom: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
 .brand h1 {
   font-size: clamp(1.6rem, 7vw, 2.5rem);
   font-weight: 700;

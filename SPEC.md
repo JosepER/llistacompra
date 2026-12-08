@@ -131,6 +131,12 @@ Single page, mobile first, one column. From top to bottom:
 +------------------------------------------+
 ```
 
+Above the app name, a greeting: "Hello {name}" (EN), "Bon dia {name}"
+(CA), "Hola {name}" (ES), with the account's display name in the alpha
+with accounts (section 16). In guest mode (GitHub Pages, or the alpha
+without an account) there is no name, so it shows only "Hello" /
+"Bon dia" / "Hola".
+
 `[+c]` is the "Add comment" button; the comment field only appears after
 tapping it (as on the Bread row). `[=]` is the "More options" button, only
 on products that have variants (section 6.1): it opens the variant picker
@@ -484,6 +490,8 @@ same keys. Starting set:
 | Key | EN | CA | ES |
 |---|---|---|---|
 | `app.title` | llistacompra | llistacompra | llistacompra |
+| `greeting.named` | Hello {name} | Bon dia {name} | Hola {name} |
+| `greeting.guest` | Hello | Bon dia | Hola |
 | `search.placeholder` | Search products… | Cerca productes… | Buscar productos… |
 | `edit.toggleOn` | Edit products | Edita els productes | Editar productos |
 | `edit.toggleOff` | Done | Fet | Hecho |

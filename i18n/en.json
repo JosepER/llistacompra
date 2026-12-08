@@ -1,5 +1,7 @@
 {
   "app.tagline": "Tick what you need and send it on WhatsApp",
+  "greeting.named": "Hello {name}",
+  "greeting.guest": "Hello",
   "language.label": "Language",
   "search.label": "Search products",
   "search.placeholder": "Search products…",

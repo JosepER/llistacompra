@@ -1,5 +1,7 @@
 {
   "app.tagline": "Marca lo que falta y envíalo por WhatsApp",
+  "greeting.named": "Hola {name}",
+  "greeting.guest": "Hola",
   "language.label": "Idioma",
   "search.label": "Buscar productos",
   "search.placeholder": "Buscar productos…",

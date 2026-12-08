@@ -111,6 +111,20 @@ export function translate(translations, key, params = {}) {
   );
 }
 
+/**
+ * Greeting shown at the top of the page: with the account's name when
+ * there is one (alpha), otherwise a plain greeting (guest mode).
+ * @param {Translations} translations - Strings of one language.
+ * @param {string | null | undefined} name - Display name, or none.
+ * @returns {string} For example "Hello Josep" or "Hello".
+ */
+export function greetingText(translations, name) {
+  const trimmed = name?.trim() ?? "";
+  return trimmed
+    ? translate(translations, "greeting.named", { name: trimmed })
+    : translate(translations, "greeting.guest");
+}
+
 // Product and category names -------------------------------------------------
 
 /**

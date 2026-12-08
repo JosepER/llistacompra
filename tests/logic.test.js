@@ -20,7 +20,7 @@ import {
   upgradeCatalogue,
   validateCatalogue,
 } from "../js/catalogue.js";
-import { capitalizeFirst, detectLanguage, localizedName, translate } from "../js/i18n.js";
+import { capitalizeFirst, detectLanguage, greetingText, localizedName, translate } from "../js/i18n.js";
 import {
   buildShoppingListText,
   clampQuantity,
@@ -60,6 +60,14 @@ test("capitalizeFirst only changes the first letter", () => {
   assert.equal(capitalizeFirst("whole", "en"), "Whole");
   assert.equal(capitalizeFirst("0% fat", "en"), "0% fat");
   assert.equal(capitalizeFirst("", "ca"), "");
+});
+
+test("greetingText uses the account name, or a plain greeting without one", () => {
+  const ca = { "greeting.named": "Bon dia {name}", "greeting.guest": "Bon dia" };
+  assert.equal(greetingText(ca, "Josep"), "Bon dia Josep");
+  assert.equal(greetingText(ca, "  "), "Bon dia");
+  assert.equal(greetingText(ca, null), "Bon dia");
+  assert.equal(greetingText(ca, undefined), "Bon dia");
 });
 
 test("translate fills placeholders and keeps unknown keys", () => {
