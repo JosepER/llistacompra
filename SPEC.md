@@ -688,9 +688,11 @@ How the app decides what to do at start-up:
 
 | Where | What happens |
 |---|---|
-| GitHub Pages (`*.github.io`) | Guest mode, exactly as before; no API call is made |
+| GitHub Pages (`*.github.io`), the static pre-alpha deployment | Exactly as before the alpha, everything saved in the browser; no API call is made |
+| An address with no API (e.g. `python3 -m http.server` while developing) | Same as GitHub Pages |
 | Alpha address, logged in | Account mode (below) |
-| Alpha address, not logged in | Welcome screen: open or paste your personal link, or "Continue without account" (guest mode, remembered on the device) |
+| Alpha address, not logged in | Welcome screen: open or paste your personal link. There is no guest mode (using the alpha without an account) for now |
+| Alpha address, server not reachable, never logged in on this device | Welcome screen with "The alpha cannot be reached right now" |
 | Alpha address, offline, logged in before | Account mode from the copy saved on the device |
 
 **Logging in.** The owner creates each account on the admin page and sends
@@ -699,7 +701,8 @@ a personal link (`…/#key=<key>`). Opening it logs the browser in for a year
 the admin page makes a new key; the old link and every device of that
 person stop working. There is no email or password.
 
-**Account mode** differs from guest mode in these ways:
+**Account mode** differs from the static pre-alpha deployment in these
+ways:
 
 - The checklist is the household's subset of one shared catalogue. Edit
   mode's ✕ is "Remove from my products": the product stays in the shared
@@ -721,8 +724,9 @@ person stop working. There is no email or password.
 - Languages, grouping and folded categories are saved per person.
 - "Restore defaults" is hidden. Import sends the file to the server, which
   keeps known products and turns unknown ones into suggestions.
-- The first time someone logs in on a device with guest data, the app
-  offers to bring those products and ticks into the account.
+- The first time someone logs in on a device that has data saved without
+  an account (from before the alpha required one), the app offers to
+  bring those products and ticks into the account.
 
 **Account card** (below "Product list"): who is logged in and with whom the
 list is shared; Choose your products; Share my list (a link that works once

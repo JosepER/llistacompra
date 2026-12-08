@@ -29,7 +29,6 @@ import { productMatches } from "./catalogue.js";
  * @property {HTMLElement} memberTools - Buttons for logged-in people.
  * @property {HTMLElement} moreTools - Export, log out, delete...
  * @property {HTMLElement} devices - "My devices" section.
- * @property {HTMLElement} guestTools - "Log in with my link".
  * @property {HTMLElement} leaveButton - "Stop sharing".
  * @property {HTMLAnchorElement} adminLink - Link to the admin page.
  */
@@ -62,24 +61,15 @@ function createElement(tagName, attributes = {}, children = []) {
 
 /**
  * Draw the account card: who is logged in and with whom the list is
- * shared, or the guest version with a "Log in" button.
+ * shared.
  * @param {AccountCardElements} elements - Card elements.
  * @param {object} view - What to show.
- * @param {any | null} view.me - Profile from `GET me`, or null for guests.
+ * @param {any} view.me - Profile from `GET me`.
  * @param {TranslateFn} view.t - Interface text lookup.
  * @returns {void}
  */
 export function renderAccountCard(elements, { me, t }) {
   elements.card.hidden = false;
-  const isGuest = me === null;
-  elements.memberTools.hidden = isGuest;
-  elements.moreTools.hidden = isGuest;
-  elements.devices.hidden = isGuest;
-  elements.guestTools.hidden = !isGuest;
-  if (isGuest) {
-    elements.status.textContent = t("account.guestText");
-    return;
-  }
   const others = me.household.members
     .filter((/** @type {any} */ member) => member.id !== me.id)
     .map((/** @type {any} */ member) => member.displayName);

@@ -105,9 +105,9 @@ A GitHub Actions workflow, `.github/workflows/alpha.yml`:
   public, so workflow logs are public, and a personal link in a log would
   let anyone in. That is why recovery lives in the Worker (2.2).
 
-Pushing to `main` already publishes the guest app on GitHub Pages; with
-this workflow it also publishes the alpha. That matches how the project
-works today ("pushing to main deploys").
+Pushing to `main` already publishes the static pre-alpha deployment on
+GitHub Pages; with this workflow it also publishes the alpha. That matches
+how the project works today ("pushing to main deploys").
 
 ### 2.4 Until this is built
 
@@ -440,7 +440,7 @@ before any audio work.
 Saved lists belong to the **household**, like the checklist and the current
 list: linked accounts share them.
 
-### 4.2 Guest mode too
+### 4.2 In the static pre-alpha deployment too
 
 Saved lists do not need accounts, so the GitHub Pages app gets them as
 well, stored in `localStorage` (`llistacompra.savedLists`). The logic is
@@ -451,7 +451,7 @@ pure functions in `js/shopping-list.js`:
 - `renameSavedList`, `removeSavedList`, `updateSavedListItems`.
 
 The Worker imports the same functions. Exported data (`GET me/export` and
-the guest export) includes saved lists; importing an old file without them
+the export of the static deployment) includes saved lists; importing an old file without them
 still works.
 
 ### 4.3 Data
@@ -495,7 +495,7 @@ already does for the current list.
 
 | Phase | Delivers | Done when |
 |---|---|---|
-| 3a | Pure functions and tests; guest mode in `localStorage`; the sheet in the app; i18n keys in three languages | On GitHub Pages, "Save current list as…", then empty the list, then "Add to my list" brings it back |
+| 3a | Pure functions and tests; the static deployment in `localStorage`; the sheet in the app; i18n keys in three languages | On GitHub Pages, "Save current list as…", then empty the list, then "Add to my list" brings it back |
 | 3b | `savedLists` collection, routes, account mode, linking/leaving/merging rules, export | Two linked phones see the same saved lists; loading on one shows on the other within 30 seconds |
 
 About two to three days in total.
@@ -551,8 +551,8 @@ deployed (stage 1).
    sheet (stage 3) shows them under "Recently sent", with **Add to my
    list** and **Save as…**, which is the easy way to build "Weekly basics"
    from a real week.
-5. **Guest mode** (GitHub Pages, no account) cannot share a list between
-   phones: there is no server. The list still survives on that device
+5. **The static pre-alpha deployment** (GitHub Pages) cannot share a
+   list between phones: there is no server. The list still survives on that device
    (`localStorage`, as today). To hand it to someone else, use a list
    code (stage 5).
 
@@ -579,7 +579,7 @@ The goal: a whole list fits in one short piece of text, a **list code**,
 like the deck codes of card games such as Hearthstone. The same code:
 
 - **shares** a list with anyone, in another household or with no account
-  (a friend, a parent, the public app);
+  (a friend, a parent, someone on the static pre-alpha deployment);
 - **keeps** a list outside the app: in a note, a WhatsApp chat with
   yourself, a fridge magnet;
 - **is** the "Copy code" / "New from code" of every saved list (stage 3),
@@ -621,7 +621,7 @@ lc:AQAOAQEABQIBBwEACQMADAECDgEADwIAEgEAFQEAFgYAGQEAHAEAHwIAIQEAAQQJZGUgcGFnw6hz
 - If WhatsApp opens the link in its own browser (where the person's list
   does not live), the sheet says: "Copy this message and paste it in the
   app."
-- Works in the public app and the alpha, both ways.
+- Works in the static pre-alpha deployment and the alpha, both ways.
 
 ### 6.2 Why it can be short: product codes
 
@@ -638,7 +638,7 @@ gets the same thing:
 - In the alpha, the admin's "make public" gives the next free code. A
   merged product keeps its code, pointing at the product it was merged
   into, so old codes still work.
-- Suggested products and products a guest added have **no code**: they
+- Suggested products and products added on the static deployment have **no code**: they
   travel by name (6.3).
 
 ### 6.3 Format (version 1)
@@ -657,8 +657,9 @@ up to 127, 2 bytes up to 16,383), as in deck codes.
 - **Ids or names**: a product that is in the default file
   (`data/products.json`, which every copy of the app has) travels by code
   only. Every other product travels by name and category: suggested
-  products, guest products, and public products added after the default
-  file, which a guest on the public app would not know.
+  products, products added on the static deployment, and public products
+  added after the default file, which the static deployment would not
+  know.
 - **Kinds**: by variant code; a kind the receiver's product does not have
   becomes a comment.
 - **Long lists**: when names and comments make it long, the body is
@@ -680,11 +681,11 @@ Pure functions in a new `js/list-code.js` (`encodeListCode`,
 ticked)`), used by the app, the Worker and the tests:
 
 - Coded products the receiver has: ticked (and added to the household's
-  checklist if missing). A default product a guest had deleted is taken
+  checklist if missing). A default product deleted on the static deployment is taken
   back from `data/products.json`.
 - Named products: matched by name in any language (the same
   accent-insensitive match the app uses today); otherwise added as a new
-  product (guest) or a suggested product through the existing `POST
+  product (static deployment) or a suggested product through the existing `POST
   products` (alpha). The sheet marks them "new to your list".
 - "Add to my list" uses the same rule as loading a saved list: items
   already ticked keep their values. In the alpha the changes go through
@@ -714,8 +715,8 @@ codes work everywhere, last forever and need no server.
 | Phase | Delivers | Done when |
 |---|---|---|
 | 5a | Product, category and variant codes in `data/products.json` (schema 3), validation, `js/list-code.js` with tests (round trips, old versions, damaged codes, names, comments) | `npm test` decodes a code made from every default product back to the same list |
-| 5b | Share and Import a list in the app, the readable message, the `#lc=` link, "New from code" and "Copy code" in the Saved lists sheet, i18n keys | A list shared from the public app on one phone is imported on another with one paste, including a product the second phone did not have |
-| 5c | The alpha: codes in MongoDB (seed and "make public"), suggested products for named items, sync of imported ticks | A guest's code imported into an alpha household shows on both partners' phones |
+| 5b | Share and Import a list in the app, the readable message, the `#lc=` link, "New from code" and "Copy code" in the Saved lists sheet, i18n keys | A list shared from the static deployment on one phone is imported on another with one paste, including a product the second phone did not have |
+| 5c | The alpha: codes in MongoDB (seed and "make public"), suggested products for named items, sync of imported ticks | A code from the static deployment imported into an alpha household shows on both partners' phones |
 
 About three days in total. SPEC.md gets the code format in its data
 section, next to the catalogue file format.

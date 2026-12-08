@@ -18,7 +18,9 @@ mean the same thing.
 | Household | One or more linked accounts sharing a checklist and a current list |
 | Personal link | The `#key=` link that logs a person in; there are no passwords |
 | Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |
-| Guest mode | The app without an account (GitHub Pages): everything stays in the browser |
+| Static pre-alpha deployment | The app on GitHub Pages: no server and no accounts; everything stays in the browser |
+| Alpha | The app with accounts, served by the Cloudflare Worker with the database behind it |
+| Guest mode | Using the alpha without an account. Not allowed at the moment: the alpha needs a personal link |
 | Saved list | A named set of items, such as "Weekly basics", loaded into the current list in one tap |
 | List code | A short text such as `lc:AQAOAQEABQ…` that carries a whole list, to share or keep; like a card game's deck code |
 

@@ -63,13 +63,12 @@ const STORAGE_KEYS = Object.freeze({
 const DEFAULT_CATALOGUE_PATH = "data/products.json";
 
 /**
- * Alpha accounts keep their data apart from the guest data, so logging in
- * never overwrites what was saved on the device without an account
+ * Alpha accounts keep their data apart from the data saved on the device
+ * without an account, so logging in never overwrites it
  * (docs/ALPHA_BACKEND_PLAN.md, 7.3).
  */
 const ACCOUNT_KEYS = Object.freeze({
   cache: "llistacompra.account.cache",
-  guest: "llistacompra.account.guest",
   broughtAsked: "llistacompra.account.broughtAsked",
 });
 
@@ -225,24 +224,7 @@ export function clearAccountCache() {
 }
 
 /**
- * Whether the person chose "Continue without account" on the alpha.
- * @returns {boolean} True when they did.
- */
-export function prefersGuest() {
-  return readJson(ACCOUNT_KEYS.guest) === true;
-}
-
-/**
- * Remember (or forget) the choice to use the alpha without an account.
- * @param {boolean} value - Guest or not.
- * @returns {void}
- */
-export function setPrefersGuest(value) {
-  writeJson(ACCOUNT_KEYS.guest, value);
-}
-
-/**
- * Whether this device already offered to bring its guest data into the
+ * Whether this device already offered to bring its device data into the
  * account of a user.
  * @param {string} userId - User id.
  * @returns {boolean} True when already offered.
@@ -263,11 +245,12 @@ export function markBringOffered(userId) {
 }
 
 /**
- * Whether the device holds guest data worth bringing into an account: a
- * saved catalogue or ticked items.
+ * Whether the device holds data saved without an account (from before the
+ * alpha required one) worth bringing into an account: a saved catalogue or
+ * ticked items.
  * @returns {boolean} True when there is some.
  */
-export function hasGuestData() {
+export function hasDeviceData() {
   const stored = loadStoredState();
   return stored.catalogue !== null || Object.keys(stored.ticked).length > 0;
 }

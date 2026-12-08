@@ -185,3 +185,7 @@ whether more products need variants (eggs by size, pasta by shape...).
   (a whole list as a short text, like a card game's deck code, to share
   or keep). Plan and three open questions:
   [docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md).
+- **No guest mode on the alpha** (2026-12-08, owner's decision): the
+  welcome screen only takes a personal link; "Continue without account"
+  is gone. GitHub Pages is now called the static pre-alpha deployment
+  (AGENTS.md, Terminology).
