@@ -186,8 +186,11 @@ whether more products need variants (eggs by size, pasta by shape...).
   catalogue, and a confirmation sheet) was built on 2026-12-08 and is kept
   as commit `a222a69` (PR #7's earlier history) for the next steps; it
   needs an Anthropic Console account and an `ANTHROPIC_API_KEY` secret.
-  Not tried yet against the real Whisper: check a recording from an
-  iPhone (MP4) and an Android phone (WebM), in Catalan, after the deploy.
+  Tried by the owner on the live alpha (2026-12-10): works well, but
+  Whisper is a bit lost with Catalan.
+  **TODO (future stage):** improve Catalan speech to text, for example
+  another speech-to-text model, or stronger language and vocabulary
+  hints (`language`, `initial_prompt`).
 
 - **Voice, second step: suggested changes** (owner's request,
   2026-12-10). After "You said: …", "Use voice" sends the text to
