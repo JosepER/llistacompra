@@ -70,9 +70,10 @@ Notes:
   the first match among `ca`, `es`, `en`; otherwise **English** (the default
   language).
 - A language switcher (`CA | ES | EN`) is always visible in the header.
-- With a mouse or trackpad, hovering a language button swaps its code for a small flag
-  (UK, senyera, Spain) with a short slide-in. The flags are inline SVG in
-  the CSS, not emoji. Touch screens have no hover and see only the codes.
+- With a mouse or trackpad, hovering a language button swaps its code for a
+  small flag (UK, senyera, Spain) with a gentle fade and small rise. The flags
+  are inline SVG in the CSS, not emoji. Touch screens have no hover and see
+  only the codes.
 - The chosen language is saved in `localStorage` and reused next time.
 - The `<html lang>` attribute is updated when the language changes.
 - Everything is translated: buttons, labels, messages, category names,
