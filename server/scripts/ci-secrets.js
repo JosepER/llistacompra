@@ -19,7 +19,7 @@ import { pathToFileURL } from "node:url";
  * The pieces of a MongoDB connection string worth hiding on their own: user
  * name, password (raw and decoded), host names and the cluster name.
  * @param {string} uri - Connection string, e.g.
- *   `mongodb+srv://user:pass@cluster0.abcde.mongodb.net/?appName=x`.
+ *   `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/`.
  * @returns {string[]} Distinct pieces, longest first, at least 4 characters
  *   long (shorter ones would hide ordinary words all over the log).
  */

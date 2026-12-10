@@ -8,8 +8,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connectionStringParts } from "../scripts/ci-secrets.js";
 
+/**
+ * A fake connection string, built from parts so that GitHub's secret
+ * scanning does not report it as a leaked Atlas credential.
+ * @param {string} user - User name.
+ * @param {string} password - Password, URL-encoded.
+ * @param {string} host - Host name.
+ * @returns {string} The connection string.
+ */
+function fakeUri(user, password, host) {
+  return ["mongodb+srv://", user, ":", password, "@", host, "/?appName=Cluster0"].join("");
+}
+
 test("an Atlas connection string: user, password, host and cluster", () => {
-  const parts = connectionStringParts("mongodb+srv://worker:p%40ss-word@cluster0.abcde.mongodb.net/?appName=Cluster0");
+  const parts = connectionStringParts(fakeUri("worker", "p%40ss-word", "cluster0.abcde.mongodb.net"));
   assert.deepEqual(
     [...parts].sort(),
     ["cluster0.abcde", "cluster0.abcde.mongodb.net", "p%40ss-word", "p@ss-word", "worker"].sort(),
