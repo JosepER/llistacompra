@@ -527,6 +527,65 @@ export function findProductByName(products, name) {
   );
 }
 
+// Choosing products (alpha backend) ------------------------------------------
+
+/**
+ * How many products of a category are chosen, out of how many, so the
+ * "Select categories" view can tick, half-tick or untick the category.
+ * @param {Product[]} products - Products offered to the household.
+ * @param {string} categoryId - Category to count.
+ * @param {Set<string>} selected - Ids currently chosen.
+ * @returns {{ chosen: number, total: number }} The counts.
+ */
+export function countChosenInCategory(products, categoryId, selected) {
+  const inCategory = products.filter((product) => product.categoryId === categoryId);
+  const chosen = inCategory.filter((product) => selected.has(product.id)).length;
+  return { chosen, total: inCategory.length };
+}
+
+/**
+ * Choose or leave out every product of a category at once.
+ * @param {Product[]} products - Products offered to the household.
+ * @param {string} categoryId - Category to change.
+ * @param {Set<string>} selected - Ids currently chosen (not changed).
+ * @param {boolean} isChosen - True to choose them all, false to leave them out.
+ * @returns {Set<string>} The new chosen ids.
+ */
+export function setCategoryChosen(products, categoryId, selected, isChosen) {
+  const next = new Set(selected);
+  for (const product of products) {
+    if (product.categoryId !== categoryId) {
+      continue;
+    }
+    if (isChosen) {
+      next.add(product.id);
+    } else {
+      next.delete(product.id);
+    }
+  }
+  return next;
+}
+
+/**
+ * Leave out every product that has one of the given tags, for group choices
+ * such as "Leave out meat and fish". Tags cross categories (a ready meal can
+ * hold meat), which is why this is not a category choice.
+ * @param {(Product & { tags?: string[] })[]} products - Products offered to
+ *   the household, with their tags.
+ * @param {Set<string>} selected - Ids currently chosen (not changed).
+ * @param {readonly string[]} tags - Tags whose products are left out.
+ * @returns {Set<string>} The new chosen ids.
+ */
+export function leaveOutTagged(products, selected, tags) {
+  const next = new Set(selected);
+  for (const product of products) {
+    if ((product.tags ?? []).some((tag) => tags.includes(tag))) {
+      next.delete(product.id);
+    }
+  }
+  return next;
+}
+
 // Import and export ----------------------------------------------------------
 
 /**

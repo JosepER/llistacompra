@@ -216,10 +216,10 @@
       <h2 data-i18n="account.choose"></h2>
       <p class="hint" data-i18n="choose.help"></p>
       <input type="search" id="choose-search" class="search-input" autocomplete="off" data-i18n-placeholder="choose.search" data-i18n-aria-label="choose.search">
-      <div class="tool-buttons">
-        <button type="button" class="button text" data-diet="vegetarian" data-i18n="choose.noMeat"></button>
-        <button type="button" class="button text" data-diet="vegan" data-i18n="choose.vegan"></button>
-      </div>
+      <button type="button" id="choose-groups" class="button secondary choose-groups">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+        <span data-i18n="choose.groups"></span>
+      </button>
       <!-- Speech to text (Whisper): for now it only shows what was heard -->
       <div class="voice-box">
         <div class="voice-record-row">
@@ -235,6 +235,23 @@
       <div class="dialog-actions">
         <button value="cancel" class="button secondary" data-i18n="common.cancel"></button>
         <button value="save" class="button primary" data-i18n="choose.save"></button>
+      </div>
+    </form>
+  </dialog>
+  <!-- Opened from "Choose your products": whole categories and group choices -->
+  <dialog id="groups-dialog" class="dialog groups-dialog" aria-labelledby="groups-title">
+    <form method="dialog">
+      <h2 id="groups-title" data-i18n="choose.groups"></h2>
+      <p class="hint" data-i18n="groups.help"></p>
+      <h3 data-i18n="groups.quick"></h3>
+      <div class="tool-buttons">
+        <button type="button" class="button secondary" data-diet="vegetarian" data-i18n="choose.noMeat"></button>
+        <button type="button" class="button secondary" data-diet="vegan" data-i18n="choose.vegan"></button>
+      </div>
+      <h3 data-i18n="groups.categories"></h3>
+      <ul id="groups-list" class="groups-list"></ul>
+      <div class="dialog-actions">
+        <button value="done" class="button primary" data-i18n="groups.done"></button>
       </div>
     </form>
   </dialog>

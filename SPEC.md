@@ -727,10 +727,14 @@ person stop working. There is no email or password.
   the admin reviews it ("Only you see it until it is reviewed").
 - "Choose your products" (a button in the "Product list" card, shown when
   logged in) lists every product the household can have, by category,
-  with a "New" badge on recently published ones and "Leave out meat and
-  fish" / "Leave out animal products" shortcuts. When new products were
-  published, a message offers "Have a look"; they are never added on
-  their own.
+  with a "New" badge on recently published ones. Its "Select categories
+  and groups of products" button opens a second view with "Leave out meat
+  and fish" / "Leave out animal products" (by product tags) and one
+  checkbox per category ("6 of 12"; half-ticked when only some are
+  chosen) that ticks or unticks the whole category. Those changes show at
+  once in the chooser and are only stored with its "Save". When new
+  products were published, a message offers "Have a look"; they are never
+  added on their own.
 - "Use voice" in "Choose your products" (speech to text only, first step
   of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "Stop" (it
   also stops after 30 seconds); "Listening… (25 s left)", then "Turning it

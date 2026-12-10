@@ -11,9 +11,9 @@
  */
 
 import { ApiError, apiRequest, detectBackend, keyFromPastedLink, NetworkError, readHashParams } from "./api.js";
-import { toExportFile } from "./catalogue.js";
+import { leaveOutTagged, setCategoryChosen, toExportFile } from "./catalogue.js";
 import { memberInitials } from "./household.js";
-import { renderAccountCard, renderDevices, renderProductChooser } from "./render-account.js";
+import { renderAccountCard, renderCategoryChooser, renderDevices, renderProductChooser } from "./render-account.js";
 import { sanitizeTicked } from "./shopping-list.js";
 import {
   clearAccountCache,
@@ -663,7 +663,8 @@ export class AccountSession {
     const dialog = /** @type {HTMLDialogElement} */ (byId("choose-dialog"));
     const list = byId("choose-list");
     const search = /** @type {HTMLInputElement} */ (byId("choose-search"));
-    const selected = new Set(
+    // Replaced (never changed in place) by the category and group choices.
+    let selected = new Set(
       body.products.filter((/** @type {any} */ product) => product.inChecklist).map((/** @type {any} */ product) => product.id),
     );
     const draw = () =>
@@ -682,26 +683,21 @@ export class AccountSession {
     list.onchange = (event) => {
       const input = /** @type {HTMLInputElement} */ (event.target);
       const productId = input.dataset.productId;
-      if (productId) {
-        if (input.checked) {
-          selected.add(productId);
-        } else {
-          selected.delete(productId);
-        }
+      if (!productId) {
+        return;
+      }
+      selected = new Set(selected);
+      if (input.checked) {
+        selected.add(productId);
+      } else {
+        selected.delete(productId);
       }
     };
-    for (const button of dialog.querySelectorAll("[data-diet]")) {
-      /** @type {HTMLElement} */ (button).onclick = () => {
-        const diet = /** @type {keyof typeof DIET_EXCLUDED_TAGS} */ (/** @type {HTMLElement} */ (button).dataset.diet);
-        const excluded = DIET_EXCLUDED_TAGS[diet] ?? [];
-        for (const product of body.products) {
-          if (product.tags.some((/** @type {string} */ tag) => excluded.includes(tag))) {
-            selected.delete(product.id);
-          }
-        }
+    byId("choose-groups").onclick = () =>
+      this.openGroupChooser(body, () => selected, (next) => {
+        selected = next;
         draw();
-      };
-    }
+      });
 
     dialog.returnValue = "cancel";
     dialog.showModal();
@@ -721,6 +717,51 @@ export class AccountSession {
       },
       { once: true },
     );
+  }
+
+  /**
+   * Show the "Select categories and groups of products" view over "Choose
+   * your products": tick or untick whole categories, or leave out a group
+   * such as meat and fish. Every change goes straight back to the chooser,
+   * which is only saved with its own "Save".
+   * @param {{ categories: any[], products: any[] }} body - What the chooser
+   *   offers (from `GET products`).
+   * @param {() => Set<string>} getSelected - Current chosen ids.
+   * @param {(next: Set<string>) => void} setSelected - Store new chosen ids.
+   * @returns {void}
+   */
+  openGroupChooser(body, getSelected, setSelected) {
+    const { t } = this.app;
+    const dialog = /** @type {HTMLDialogElement} */ (byId("groups-dialog"));
+    const list = byId("groups-list");
+    const draw = () =>
+      renderCategoryChooser(list, {
+        categories: body.categories,
+        products: body.products,
+        selected: getSelected(),
+        language: this.app.getState().uiLanguage,
+        t,
+      });
+    const update = (/** @type {Set<string>} */ next) => {
+      setSelected(next);
+      draw();
+    };
+
+    draw();
+    list.onchange = (event) => {
+      const input = /** @type {HTMLInputElement} */ (event.target);
+      const categoryId = input.dataset.categoryId;
+      if (categoryId) {
+        update(setCategoryChosen(body.products, categoryId, getSelected(), input.checked));
+      }
+    };
+    for (const button of dialog.querySelectorAll("[data-diet]")) {
+      /** @type {HTMLElement} */ (button).onclick = () => {
+        const diet = /** @type {keyof typeof DIET_EXCLUDED_TAGS} */ (/** @type {HTMLElement} */ (button).dataset.diet);
+        update(leaveOutTagged(body.products, getSelected(), DIET_EXCLUDED_TAGS[diet] ?? []));
+      };
+    }
+    dialog.showModal();
   }
 }
 
