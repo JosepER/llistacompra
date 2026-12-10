@@ -586,7 +586,9 @@ export class AccountSession {
     // With an account, adding a product belongs to "Edit product list", so
     // the add-product form moves from the checklist into that dialog.
     byId("choose-add").append(byId("add-form"));
-    new VoiceInput({ t, getLanguage: () => this.app.getState().uiLanguage }).start();
+    /** "Use voice" in Edit product list, reset each time it opens. */
+    this.voice = new VoiceInput({ t, getLanguage: () => this.app.getState().uiLanguage });
+    this.voice.start();
     byId("account-share").addEventListener("click", () => this.share());
     byId("account-leave").addEventListener("click", async () => {
       if (!(await confirmDialog(t("account.leaveConfirm"), t("account.leave")))) {
@@ -760,6 +762,8 @@ export class AccountSession {
       });
 
     dialog.returnValue = "cancel";
+    // Also redraws the voice button's label in the current language.
+    this.voice?.reset();
     dialog.showModal();
     dialog.addEventListener(
       "close",

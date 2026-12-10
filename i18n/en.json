@@ -164,7 +164,7 @@
   "admin.tagId": "Id (e.g. gluten-free)",
   "admin.tagKind": "Kind",
   "admin.addTag": "Save tag",
-  "voice.use": "Use voice",
+  "voice.use": "Use voice to add or delete products from the list",
   "voice.stop": "Stop",
   "voice.listening": "Listening… ({seconds} s left). Tap Stop when you are done.",
   "voice.working": "Turning it into text…",
