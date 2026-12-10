@@ -169,5 +169,20 @@
   "voice.errors.voice_not_configured": "Voice is not available on the server right now.",
   "voice.errors.voice_limit": "You have used today's voice requests. Try again tomorrow.",
   "voice.errors.voice_nothing_heard": "Nothing was heard. Try again, closer to the microphone.",
-  "voice.errors.voice_failed": "That did not work. Try again."
+  "voice.errors.voice_failed": "That did not work. Try again.",
+  "voice.suggesting": "Working out what to change…",
+  "voice.suggestions": "Suggested changes to your list:",
+  "voice.notApplied": "Suggestions only: nothing on your list has changed.",
+  "voice.nothing": "Nothing to change was found.",
+  "voice.lineAdd": "Add {item}",
+  "voice.lineChange": "Change {before} to {after}",
+  "voice.lineRemove": "Remove {name}",
+  "voice.lineNew": "New product: {item}",
+  "voice.lineAlready": "Already on the list: {item}",
+  "voice.lineUnclear": "Not sure what “{heard}” means",
+  "voice.noteFromCatalogue": "From the shared catalogue: it would join your products too.",
+  "voice.noteNew": "It is not in the catalogue yet.",
+  "voice.reasonNotOnList": "{name} is not on the list.",
+  "voice.reasonUnknown": "No product matches.",
+  "voice.errors.claude_not_configured": "Suggestions are not set up on the server yet."
 }

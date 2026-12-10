@@ -181,6 +181,37 @@ The button only appears once the workflow file is on `main`.
 If a run fails at "Check the secrets", the message names the secret that is
 missing.
 
+## Claude key for voice suggestions
+
+"Use voice" turns speech into text with Workers AI (no key). The next
+step, suggested changes, uses Claude through the Claude API, which needs
+its own account and key. A Claude.ai subscription (Pro or Max) does
+**not** include API use: the API is billed separately, with prepaid
+credits.
+
+1. Go to <https://console.anthropic.com> and sign up (the same email as
+   Claude.ai is fine; billing is separate).
+2. **Billing**: add a card and buy credits. The minimum (about $5) lasts a
+   long time at alpha size.
+3. **Limits**: set a monthly spend limit, e.g. $10.
+4. **API keys → Create key**, name it `llistacompra-alpha`, and copy it:
+   it is shown only once.
+5. On GitHub: the repository → **Settings → Secrets and variables →
+   Actions → New repository secret**, name `ANTHROPIC_API_KEY`, paste the
+   key. The deploy passes it to the Worker.
+6. Deploy: Actions → Alpha → **Run workflow** → `deploy` (or merge any
+   change to `main`).
+
+Never paste the key in a file, an issue or a chat: the repository and its
+logs are public. Without the key, "Use voice" still shows the text, with
+"Suggestions are not set up on the server yet." `VOICE_MODEL` in
+`wrangler.jsonc` chooses the model; `VOICE_ENABLED = "false"` (a Worker
+variable) switches voice off.
+
+Locally, `ANTHROPIC_API_KEY=... npm run dev:local` lets
+`POST voice/interpret` call Claude for real (real cost); recordings still
+need Workers AI, so the app's "Use voice" only works fully on Cloudflare.
+
 ## Limits and costs
 
 - Speech to text ("Use voice"): Whisper on Workers AI, through the `ai`
@@ -188,6 +219,9 @@ missing.
   daily allowance covers roughly 200 minutes of audio, and each person can
   send 30 recordings a day. It only works on Cloudflare (the local
   `npm run dev:local` server answers "not available").
+- Suggestions after "Use voice": one Claude request each, about 2 to 4
+  cents with Claude Opus 5.5; 30 per person per day. Needs the
+  `ANTHROPIC_API_KEY` secret (below).
 
 - Cloudflare free plan: 100,000 API requests a day (static files do not
   count). Two people with the app open for an hour make about 240.
@@ -204,7 +238,7 @@ missing.
 | `src/index.js` | Worker entry: static files, or the API with a database connection per request |
 | `src/app.js` | API routing, sessions, error handling |
 | `src/routes/` | `auth`, `me`, `catalogue` (checklist, search, suggestions, import), `list`, `household`, `admin`, `voice` (speech to text) |
-| `src/voice/` | Whisper client (Workers AI) |
+| `src/voice/` | Whisper (Workers AI) and Claude (suggestions) clients |
 | `src/store.js` | Shared data functions (households, accounts, checklists) |
 | `src/db/` | `mongo.js` (Atlas), `memory.js` (in-memory, for tests and local), `indexes.js` |
 | `src/seed.js`, `seed/tags.json` | Loading `data/products.json` and the first tags |

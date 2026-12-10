@@ -169,5 +169,20 @@
   "voice.errors.voice_not_configured": "Ara mateix la veu no està disponible al servidor.",
   "voice.errors.voice_limit": "Ja has fet servir les peticions de veu d'avui. Torna-ho a provar demà.",
   "voice.errors.voice_nothing_heard": "No s'ha sentit res. Torna-ho a provar més a prop del micròfon.",
-  "voice.errors.voice_failed": "No ha funcionat. Torna-ho a provar."
+  "voice.errors.voice_failed": "No ha funcionat. Torna-ho a provar.",
+  "voice.suggesting": "Pensant què cal canviar…",
+  "voice.suggestions": "Canvis suggerits a la llista:",
+  "voice.notApplied": "Només són suggeriments: la llista no ha canviat.",
+  "voice.nothing": "No he trobat res per canviar.",
+  "voice.lineAdd": "Afegir {item}",
+  "voice.lineChange": "Canviar {before} per {after}",
+  "voice.lineRemove": "Treure {name}",
+  "voice.lineNew": "Producte nou: {item}",
+  "voice.lineAlready": "Ja és a la llista: {item}",
+  "voice.lineUnclear": "No sé ben bé què vol dir «{heard}»",
+  "voice.noteFromCatalogue": "Del catàleg compartit: també s'afegiria als teus productes.",
+  "voice.noteNew": "Encara no és al catàleg.",
+  "voice.reasonNotOnList": "{name} no és a la llista.",
+  "voice.reasonUnknown": "Cap producte hi encaixa.",
+  "voice.errors.claude_not_configured": "Els suggeriments encara no estan configurats al servidor."
 }

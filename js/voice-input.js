@@ -1,13 +1,14 @@
 /**
  * "Use voice" in "Choose your products" (alpha only): record what the
  * person says, send it to `POST voice/transcribe` (Whisper on Cloudflare
- * Workers AI) and show the text. For now that is all it does: the text is
- * not matched to products and nothing changes (docs/NEXT_STAGES_PLAN.md,
- * section 3, first step).
+ * Workers AI) and show the text, then send the text to
+ * `POST voice/interpret` (Claude) and show the suggested actions. Nothing
+ * is applied yet (docs/NEXT_STAGES_PLAN.md, section 3).
  * @module voice-input
  */
 
 import { ApiError, apiRequest } from "./api.js";
+import { renderVoiceLines } from "./render-voice.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -38,7 +39,13 @@ const RECORDING_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
 const RECORDING_BITS_PER_SECOND = 32_000;
 
 /** Error codes of the API that have their own message. */
-const KNOWN_ERRORS = new Set(["voice_not_configured", "voice_limit", "voice_nothing_heard", "voice_failed"]);
+const KNOWN_ERRORS = new Set([
+  "voice_not_configured",
+  "claude_not_configured",
+  "voice_limit",
+  "voice_nothing_heard",
+  "voice_failed",
+]);
 
 // Helpers --------------------------------------------------------------------
 
@@ -95,6 +102,9 @@ export class VoiceInput {
     this.status = byId("choose-voice-status");
     this.result = byId("choose-voice-result");
     this.text = byId("choose-voice-text");
+    this.suggestions = byId("choose-voice-suggestions");
+    this.lines = byId("choose-voice-lines");
+    this.suggestStatus = byId("choose-voice-suggest-status");
     /** @type {MediaRecorder | null} */
     this.recorder = null;
     /** @type {number | undefined} */
@@ -133,6 +143,9 @@ export class VoiceInput {
     this.result.hidden = true;
     this.text.textContent = "";
     this.status.textContent = "";
+    this.suggestions.hidden = true;
+    this.lines.replaceChildren();
+    this.suggestStatus.textContent = "";
   }
 
   /**
@@ -170,6 +183,8 @@ export class VoiceInput {
     });
     this.recorder = recorder;
     this.result.hidden = true;
+    this.suggestions.hidden = true;
+    this.suggestStatus.textContent = "";
     recorder.start();
     this.button.setAttribute("aria-pressed", "true");
     this.label.textContent = t("voice.stop");
@@ -233,12 +248,37 @@ export class VoiceInput {
       this.text.textContent = body.text;
       this.result.hidden = false;
       this.status.textContent = "";
+      await this.suggest(body.text, number);
     } catch (error) {
       if (number !== this.requestNumber) return;
       const code = error instanceof ApiError ? error.code : "";
       this.status.textContent = KNOWN_ERRORS.has(code) ? t(`voice.errors.${code}`) : t("errors.generic");
     } finally {
       if (number === this.requestNumber) this.button.disabled = false;
+    }
+  }
+
+  /**
+   * Ask Claude what the text wants changed and show the suggestions. A
+   * failure here keeps the text on screen, with its own message.
+   * @param {string} text - What was said.
+   * @param {number} number - Request number, to drop late answers.
+   * @returns {Promise<void>}
+   */
+  async suggest(text, number) {
+    const { t, getLanguage } = this.hooks;
+    const language = getLanguage();
+    this.suggestStatus.textContent = t("voice.suggesting");
+    try {
+      const { body } = await apiRequest("POST", "voice/interpret", { text, language });
+      if (number !== this.requestNumber) return;
+      renderVoiceLines(this.lines, body.lines, language, t);
+      this.suggestions.hidden = false;
+      this.suggestStatus.textContent = t("voice.notApplied");
+    } catch (error) {
+      if (number !== this.requestNumber) return;
+      const code = error instanceof ApiError ? error.code : "";
+      this.suggestStatus.textContent = KNOWN_ERRORS.has(code) ? t(`voice.errors.${code}`) : t("errors.generic");
     }
   }
 }

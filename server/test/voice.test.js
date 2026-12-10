@@ -1,14 +1,27 @@
 /**
- * Tests of speech to text (`POST voice/transcribe`) with a fake Whisper,
- * and of the Whisper client with a fake Workers AI binding. No network.
+ * Tests of speech to text (`POST voice/transcribe`) and suggested actions
+ * (`POST voice/interpret`) with fake Whisper and Claude, and of both
+ * clients with fake bindings and a fake fetch. No network, no cost.
  * @module server/test/voice
  */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAlpha, createPerson } from "./helpers.js";
-import { VOICE_REQUESTS_PER_DAY } from "../src/routes/voice.js";
+import { INTERPRET_REQUESTS_PER_DAY, VOICE_REQUESTS_PER_DAY } from "../src/routes/voice.js";
+import { buildClaudeRequest, interpretWithClaude } from "../src/voice/claude.js";
 import { transcribeWithWhisper, vocabularyHint, WHISPER_MODEL } from "../src/voice/whisper.js";
+
+// Fixtures -------------------------------------------------------------------
+
+const PROPOSAL = {
+  actions: [
+    { op: "add", productId: "milk-brick", newName: "", variantId: "whole", quantity: 2, comment: "", heard: "dues llets senceres" },
+    { op: "remove", productId: "bread", newName: "", variantId: "", quantity: 0, comment: "", heard: "treu el pa" },
+    { op: "add", productId: "", newName: "Llet de civada", variantId: "", quantity: 0, comment: "", heard: "llet de civada" },
+  ],
+  unclear: [{ heard: "kale chips", reason: "No sé què és" }],
+};
 
 // Helpers --------------------------------------------------------------------
 
@@ -17,14 +30,19 @@ import { transcribeWithWhisper, vocabularyHint, WHISPER_MODEL } from "../src/voi
  * @param {string} [text] - What the fake "hears".
  * @returns {Promise<any>} The alpha, with `calls` of the fake.
  */
-async function voiceAlpha(text = "dues llets i pa") {
+async function voiceAlpha(text = "dues llets i pa", proposal = PROPOSAL) {
   const alpha = /** @type {any} */ (await createAlpha());
   alpha.calls = [];
+  alpha.interpretCalls = [];
   alpha.env = {};
   alpha.services = {
     transcribe: async (/** @type {any} */ env, /** @type {any} */ input) => {
       alpha.calls.push(input);
       return text;
+    },
+    interpret: async (/** @type {any} */ env, /** @type {any} */ input) => {
+      alpha.interpretCalls.push(input);
+      return { proposal, usage: { model: "fake", inputTokens: 1, cachedTokens: 0, outputTokens: 1 } };
     },
   };
   return alpha;
@@ -81,6 +99,123 @@ test("each person has a daily allowance, and VOICE_ENABLED=false switches it off
 
   alpha.env = { VOICE_ENABLED: "false" };
   assert.equal((await anna.client.call("POST", "voice/transcribe", { audio: "AAAA" })).status, 503);
+});
+
+// Suggested actions ----------------------------------------------------------
+
+test("text comes back as checked suggestions, and nothing changes", async () => {
+  const alpha = await voiceAlpha();
+  const anna = await createPerson(alpha, "Anna");
+  const now = alpha.clock.now.toISOString();
+  await anna.client.call("PUT", "list/items/bread", { quantity: 1, variantId: "", comment: "", updatedAt: now });
+  const before = (await anna.client.call("GET", "list")).body;
+
+  const response = await anna.client.call("POST", "voice/interpret", { text: "dues llets senceres i treu el pa", language: "ca" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    response.body.lines.map((/** @type {any} */ line) => line.kind),
+    ["add", "remove", "new", "unclear"],
+  );
+  assert.deepEqual(response.body.lines[0].item, { quantity: 2, variantId: "whole", comment: "" });
+  assert.equal(response.body.lines[0].variantName.ca, "sencera");
+
+  const [input] = alpha.interpretCalls;
+  assert.equal(input.transcript, "dues llets senceres i treu el pa");
+  assert.equal(input.language, "ca");
+  assert.ok(input.checklistIds.has("milk-brick"));
+  assert.deepEqual(Object.keys(input.items), ["bread"]);
+
+  assert.deepEqual((await anna.client.call("GET", "list")).body, before);
+  assert.equal(await alpha.db.collection("products").countDocuments({ status: "suggested" }), 0);
+});
+
+test("products outside the checklist are found in the central catalogue", async () => {
+  const alpha = await voiceAlpha("tofu fumat", {
+    actions: [{ op: "add", productId: "tofu", newName: "", variantId: "smoked", quantity: 0, comment: "", heard: "tofu fumat" }],
+    unclear: [],
+  });
+  const anna = await createPerson(alpha, "Anna");
+  await anna.client.call("DELETE", "checklist/tofu");
+  const [line] = (await anna.client.call("POST", "voice/interpret", { text: "tofu fumat" })).body.lines;
+  assert.equal(line.kind, "add");
+  assert.equal(line.fromCatalogue, true);
+  assert.deepEqual(line.item, { quantity: 1, variantId: "smoked", comment: "" });
+});
+
+test("suggestions need text, short text, and stay within the daily allowance", async () => {
+  const alpha = await voiceAlpha();
+  const anna = await createPerson(alpha, "Anna");
+  assert.equal((await anna.client.call("POST", "voice/interpret", {})).status, 400);
+  assert.equal((await anna.client.call("POST", "voice/interpret", { text: "x".repeat(501) })).status, 413);
+  for (let index = 0; index < INTERPRET_REQUESTS_PER_DAY; index += 1) {
+    assert.equal((await anna.client.call("POST", "voice/interpret", { text: "pa" })).status, 200);
+  }
+  assert.equal((await anna.client.call("POST", "voice/interpret", { text: "pa" })).status, 429);
+  // Recording has its own allowance.
+  assert.equal((await anna.client.call("POST", "voice/transcribe", { audio: "AAAA" })).status, 200);
+});
+
+// Claude client --------------------------------------------------------------
+
+test("the Claude request caches the shared catalogue and asks for JSON", () => {
+  const products = [
+    { id: "own", categoryId: "pantry", name: { en: "Oat milk", ca: "Llet de civada", es: "Leche de avena" }, status: "suggested" },
+    { id: "milk-brick", categoryId: "dairy-eggs", name: { en: "Milk", ca: "Llet", es: "Leche" }, status: "public",
+      variants: [{ id: "whole", name: { en: "whole", ca: "sencera", es: "entera" } }] },
+  ];
+  const body = /** @type {any} */ (buildClaudeRequest(
+    { transcript: "dues llets", language: "ca", products, checklistIds: new Set(["milk-brick"]), items: {} },
+    "claude-opus-5-5",
+  ));
+  assert.equal(body.model, "claude-opus-5-5");
+  assert.equal(body.output_config.format.type, "json_schema");
+  assert.equal(body.output_config.effort, "low");
+  assert.equal(body.fallbacks, "default");
+  const catalogue = body.system[1];
+  assert.deepEqual(catalogue.cache_control, { type: "ephemeral" });
+  assert.match(catalogue.text, /milk-brick \| Milk \| Llet \| Leche \| variants: whole = whole \/ sencera \/ entera/);
+  // The household's own product and the text come after the cached part.
+  assert.doesNotMatch(catalogue.text, /Oat milk/);
+  assert.match(body.messages[0].content, /own \| Oat milk/);
+  assert.match(body.messages[0].content, /<request>\ndues llets\n<\/request>/);
+});
+
+test("interpretWithClaude sends the key in a header and reads the JSON answer", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  const fakeFetch = /** @type {typeof fetch} */ (async (url, init) => {
+    sent.push({ url, init });
+    return new Response(JSON.stringify({
+      model: "claude-opus-5-5",
+      stop_reason: "end_turn",
+      content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(PROPOSAL) }],
+      usage: { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 50 },
+    }), { status: 200 });
+  });
+  const input = { transcript: "pa", language: /** @type {const} */ ("en"), products: [], checklistIds: new Set(), items: {} };
+  const result = await interpretWithClaude({ ANTHROPIC_API_KEY: "sk-test" }, input, fakeFetch);
+  assert.deepEqual(result.proposal, PROPOSAL);
+  assert.deepEqual(result.usage, { model: "claude-opus-5-5", inputTokens: 100, cachedTokens: 900, outputTokens: 50 });
+  assert.equal(sent[0].url, "https://api.anthropic.com/v1/messages");
+  assert.equal(sent[0].init.headers["x-api-key"], "sk-test");
+  assert.equal(sent[0].init.headers["anthropic-beta"], "server-side-fallback-2026-07-01");
+});
+
+test("interpretWithClaude fails cleanly without a key, on refusals and on errors", async () => {
+  const input = { transcript: "pa", language: /** @type {const} */ ("en"), products: [], checklistIds: new Set(), items: {} };
+  await assert.rejects(interpretWithClaude({}, input), { code: "claude_not_configured" });
+
+  const refusal = /** @type {typeof fetch} */ (async () =>
+    new Response(JSON.stringify({ stop_reason: "refusal", content: [], usage: {} }), { status: 200 }));
+  await assert.rejects(interpretWithClaude({ ANTHROPIC_API_KEY: "k" }, input, refusal), { code: "voice_failed" });
+
+  let attempts = 0;
+  const busy = /** @type {typeof fetch} */ (async () => {
+    attempts += 1;
+    return new Response(JSON.stringify({ error: { type: "overloaded_error" } }), { status: 529 });
+  });
+  await assert.rejects(interpretWithClaude({ ANTHROPIC_API_KEY: "k" }, input, busy), { code: "voice_failed" });
+  assert.equal(attempts, 2);
 });
 
 // Whisper client -------------------------------------------------------------
