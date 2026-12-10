@@ -440,10 +440,17 @@ textarea {
   flex: 1;
   min-width: 0;
   min-height: var(--tap-size);
-  padding: 0 14px;
+  /* Wide side padding keeps the text clear of the pill's rounded ends. */
+  padding: 0 20px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-surface);
+}
+
+/* A softer, see-through ring: the full orange crowded the typed text. */
+.search-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-focus) 55%, transparent);
+  outline-offset: 3px;
 }
 
 /* Add-product form -------------------------------------------------------- */
@@ -1160,6 +1167,14 @@ textarea {
   width: 100%;
 }
 
+.choose-groups {
+  width: 100%;
+  margin: 12px 0 4px;
+  padding: 8px 18px;
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .choose-list {
   max-height: min(55vh, 520px);
   margin-top: 8px;
@@ -1202,6 +1217,35 @@ textarea {
   color: var(--market-paper);
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+/* Alpha: select categories and groups ------------------------------------- */
+
+.groups-dialog {
+  width: min(480px, calc(100% - 2 * var(--space)));
+}
+
+.groups-dialog h2 {
+  margin-top: 0;
+}
+
+.groups-dialog h3 {
+  margin: var(--space) 0 8px;
+  font-size: 1rem;
+}
+
+.groups-list {
+  max-height: min(45vh, 420px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.groups-count {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
 /* Alpha: admin page ------------------------------------------------------- */

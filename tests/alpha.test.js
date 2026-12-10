@@ -9,7 +9,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildHouseholdCatalogue, findProductByName, productMatches, validateProduct } from "../js/catalogue.js";
+import {
+  buildHouseholdCatalogue,
+  countChosenInCategory,
+  findProductByName,
+  leaveOutTagged,
+  productMatches,
+  setCategoryChosen,
+  validateProduct,
+} from "../js/catalogue.js";
 import { memberInitials } from "../js/household.js";
 import { enqueueChange, pendingProductIds } from "../js/sync.js";
 import { keyFromPastedLink, readHashParams } from "../js/api.js";
@@ -35,6 +43,36 @@ test("buildHouseholdCatalogue keeps only the household's products", () => {
   });
   assert.equal(catalogue.app, "llistacompra");
   assert.deepEqual(catalogue.products.map((product) => product.id), ["bread"]);
+});
+
+test("countChosenInCategory counts chosen products of one category", () => {
+  const yogurt = { id: "yogurt", categoryId: "dairy", name: { en: "Yogurt" } };
+  const products = [milk, yogurt, bread];
+  assert.deepEqual(countChosenInCategory(products, "dairy", new Set(["milk", "bread"])), { chosen: 1, total: 2 });
+  assert.deepEqual(countChosenInCategory(products, "frozen", new Set()), { chosen: 0, total: 0 });
+});
+
+test("setCategoryChosen ticks or unticks a whole category without mutating", () => {
+  const yogurt = { id: "yogurt", categoryId: "dairy", name: { en: "Yogurt" } };
+  const products = [milk, yogurt, bread];
+  const selected = new Set(["bread"]);
+  const all = setCategoryChosen(products, "dairy", selected, true);
+  assert.deepEqual([...all].sort(), ["bread", "milk", "yogurt"]);
+  assert.deepEqual([...setCategoryChosen(products, "dairy", all, false)], ["bread"]);
+  assert.deepEqual([...selected], ["bread"]);
+});
+
+test("leaveOutTagged drops products with any of the tags", () => {
+  const products = [
+    { ...milk, tags: ["dairy"] },
+    { ...bread, tags: [] },
+    { id: "ham", categoryId: "meat", name: { en: "Ham" }, tags: ["meat"] },
+    { id: "rice", categoryId: "pantry", name: { en: "Rice" } },
+  ];
+  const selected = new Set(["milk", "bread", "ham", "rice"]);
+  assert.deepEqual([...leaveOutTagged(products, selected, ["meat", "fish"])].sort(), ["bread", "milk", "rice"]);
+  assert.deepEqual([...leaveOutTagged(products, selected, ["meat", "dairy"])].sort(), ["bread", "rice"]);
+  assert.equal(selected.size, 4);
 });
 
 test("productMatches searches every language and variant names", () => {

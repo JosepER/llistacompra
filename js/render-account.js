@@ -6,7 +6,7 @@
  */
 
 import { capitalizeFirst, localizedName } from "./i18n.js";
-import { productMatches } from "./catalogue.js";
+import { countChosenInCategory, productMatches } from "./catalogue.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -176,4 +176,48 @@ export function renderProductChooser(container, { categories, products, selected
   if (sections.length === 0) {
     container.append(createElement("p", { class: "hint" }, [t("search.noResults")]));
   }
+}
+
+// Select categories and groups -----------------------------------------------
+
+/**
+ * Draw one checkbox per category with how many of its products are chosen.
+ * A category with only some products chosen shows a half-ticked box, so
+ * ticking it chooses the rest. Categories with no products are left out.
+ * @param {HTMLElement} container - The list to fill.
+ * @param {object} view - What to show.
+ * @param {Category[]} view.categories - Categories in display order.
+ * @param {OfferedProduct[]} view.products - Products.
+ * @param {Set<string>} view.selected - Ids currently chosen.
+ * @param {Language} view.language - Display language.
+ * @param {TranslateFn} view.t - Interface text lookup.
+ * @returns {void}
+ */
+export function renderCategoryChooser(container, { categories, products, selected, language, t }) {
+  const items = categories
+    .map((category) => {
+      const { chosen, total } = countChosenInCategory(products, category.id, selected);
+      if (total === 0) {
+        return null;
+      }
+      const id = `groups-${category.id}`;
+      const input = createElement("input", {
+        type: "checkbox",
+        id,
+        "data-category-id": category.id,
+        checked: chosen === total,
+      });
+      // `indeterminate` only exists as a property, not as an attribute.
+      input.indeterminate = chosen > 0 && chosen < total;
+      return createElement("li", { class: "choose-item" }, [
+        input,
+        createElement("label", { for: id }, [
+          localizedName(category.name, language),
+          " ",
+          createElement("span", { class: "groups-count" }, [t("groups.count", { chosen, total })]),
+        ]),
+      ]);
+    })
+    .filter((item) => item !== null);
+  container.replaceChildren(...items);
 }
