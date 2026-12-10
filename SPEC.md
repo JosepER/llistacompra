@@ -554,7 +554,9 @@ llistacompra/
 │   ├── sync.js          # alpha: offline queue and 30-second list refresh
 │   ├── household.js     # alpha: pure helpers (member initials)
 │   ├── render-account.js # alpha: DOM of the account card and chooser
-│   ├── voice-input.js   # alpha: "Use voice" (record, speech to text)
+│   ├── voice-input.js   # alpha: "Use voice" (record, text, suggestions)
+│   ├── voice.js         # alpha: pure checks and words of voice suggestions
+│   ├── render-voice.js  # alpha: DOM of the suggested changes
 │   ├── admin.js         # alpha: admin page (admin.html)
 │   └── render-admin.js  # alpha: DOM of the admin page
 ├── i18n/
@@ -567,7 +569,8 @@ llistacompra/
 │   └── index.html       # side-by-side preview of production and themes
 ├── tests/
 │   ├── logic.test.js    # unit tests of the pure functions (`npm test`)
-│   └── alpha.test.js    # unit tests of the alpha's pure helpers
+│   ├── alpha.test.js    # unit tests of the alpha's pure helpers
+│   └── voice.test.js    # unit tests of js/voice.js
 ├── server/              # alpha backend: Cloudflare Worker + MongoDB (own README)
 ├── docs/
 │   └── ALPHA_BACKEND_PLAN.md
@@ -734,8 +737,9 @@ person stop working. There is no email or password.
 - "Use voice" in "Choose your products" (speech to text only, first step
   of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "Stop" (it
   also stops after 30 seconds); "Listening… (25 s left)", then "Turning it
-  into text…", then "You said: …". The text is only shown: nothing is
-  ticked or chosen from it yet. The recording goes as base64 JSON to
+  into text…", then "You said: …", then "Working out what to change…" and
+  **suggested changes to the list** (below). Nothing is ticked or chosen
+  from them yet: "Suggestions only: nothing on your list has changed." The recording goes as base64 JSON to
   `POST api/v1/voice/transcribe` (`{ audio, language }`, at most 700 KB,
   WebM/Opus or MP4/AAC), which runs Whisper on Cloudflare Workers AI
   (`@cf/openai/whisper-large-v3-turbo`) with the interface language and
@@ -743,6 +747,26 @@ person stop working. There is no email or password.
   and text are not stored or logged. 30 recordings per person per day;
   `VOICE_ENABLED = "false"` on the Worker switches it off. Messages for no
   microphone, a refused microphone, nothing heard and the daily limit.
+- Suggested changes (second step of voice): the text goes to
+  `POST api/v1/voice/interpret` (`{ text, language }`, at most 500
+  characters), which asks Claude (`VOICE_MODEL`, default
+  `claude-opus-5-5`, low effort, structured JSON output, refusal
+  fallback) to match it against the household's checklist first, then the
+  central catalogue, and to name a new product only if nothing fits. Plain
+  code (`checkProposal` in `js/voice.js`) then checks every line against
+  the real products and list: unknown products become "not sure" (or "new
+  product" when Claude named one), kinds the product does not have are
+  dropped, quantities are clamped to 1–99, comments cut to 80 characters,
+  and a product said twice keeps the later request. Lines, each with a
+  symbol: `+ Add 2 × Milk (brick), whole` (plus "From the shared
+  catalogue: it would join your products too." when it is not in the
+  checklist), `✎ Change 2 × Yogurt to 3 × Yogurt`, `− Remove Bread`,
+  `✨ New product: Oat milk` ("It is not in the catalogue yet."),
+  `✓ Already on the list: …`, `? Not sure what "kale chips" means` with a
+  reason. 30 per person per day, counted apart from recordings. Without
+  the `ANTHROPIC_API_KEY` secret the text still shows, with "Suggestions
+  are not set up on the server yet." Logs hold model, tokens and timing,
+  never the text.
 - Ticks, quantities, variants and comments are saved on the device first
   and sent to the server; changes made offline are sent when the
   connection is back. Per item the newest change wins.

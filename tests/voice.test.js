@@ -1,0 +1,136 @@
+/**
+ * Unit tests of the pure voice functions (js/voice.js): checking Claude's
+ * proposal against the products and the list, and the words of each
+ * confirmation-sheet line.
+ * @module tests/voice
+ */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { checkProposal, describeVoiceLine, isActionLine } from "../js/voice.js";
+import { translate } from "../js/i18n.js";
+
+// Fixtures -------------------------------------------------------------------
+
+const PRODUCTS = [
+  { id: "milk", categoryId: "dairy", name: { en: "Milk", ca: "Llet", es: "Leche" },
+    variants: [{ id: "whole", name: { en: "whole", ca: "sencera", es: "entera" } }] },
+  { id: "bread", categoryId: "bakery", name: { en: "Bread", ca: "Pa", es: "Pan" } },
+  { id: "tofu", categoryId: "protein", name: { en: "Tofu", ca: "Tofu", es: "Tofu" } },
+];
+const CHECKLIST = ["milk", "bread"];
+
+/**
+ * A proposed action with empty defaults.
+ * @param {Record<string, unknown>} fields - Fields to set.
+ * @returns {object} Action.
+ */
+function action(fields) {
+  return { op: "add", productId: "", newName: "", variantId: "", quantity: 0, comment: "", heard: "", ...fields };
+}
+
+/**
+ * Check a list of actions against an empty or given list.
+ * @param {object[]} actions - Actions.
+ * @param {Record<string, any>} [items] - Current list.
+ * @returns {any[]} Lines.
+ */
+function check(actions, items = {}) {
+  return checkProposal({ proposal: { actions, unclear: [] }, products: PRODUCTS, checklistIds: CHECKLIST, items });
+}
+
+const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+const t = (/** @type {string} */ key, /** @type {any} */ params) => translate(en, key, params);
+
+// Checking -------------------------------------------------------------------
+
+test("adds a known product with its kind and clamps the quantity", () => {
+  const [line] = check([action({ productId: "milk", variantId: "whole", quantity: 250, heard: "llet" })]);
+  assert.equal(line.kind, "add");
+  assert.equal(line.fromCatalogue, false);
+  assert.deepEqual(line.item, { quantity: 99, variantId: "whole", comment: "" });
+  assert.deepEqual(line.variantName, { en: "whole", ca: "sencera", es: "entera" });
+});
+
+test("drops a kind the product does not have and defaults the quantity to 1", () => {
+  const [line] = check([action({ productId: "bread", variantId: "rye" })]);
+  assert.deepEqual(line.item, { quantity: 1, variantId: "", comment: "" });
+});
+
+test("marks products found outside the checklist", () => {
+  const [line] = check([action({ productId: "tofu" })]);
+  assert.equal(line.fromCatalogue, true);
+});
+
+test("a product already on the list becomes a change, or 'already' when nothing changes", () => {
+  const items = { milk: { quantity: 2, variantId: "", comment: "", updatedAt: "x" } };
+  const [change] = check([action({ op: "set", productId: "milk", quantity: 3 })], items);
+  assert.equal(change.kind, "change");
+  assert.deepEqual(change.previous, { quantity: 2, variantId: "", comment: "" });
+  assert.deepEqual(change.item, { quantity: 3, variantId: "", comment: "" });
+
+  const [same] = check([action({ productId: "milk" })], items);
+  assert.equal(same.kind, "already");
+  assert.equal(isActionLine(same), false);
+});
+
+test("removing needs the product on the list", () => {
+  const items = { bread: { quantity: 1, variantId: "", comment: "" } };
+  assert.equal(check([action({ op: "remove", productId: "bread" })], items)[0].kind, "remove");
+  const [missing] = check([action({ op: "remove", productId: "milk" })], items);
+  assert.equal(missing.kind, "unclear");
+  assert.equal(missing.reason, "notOnList");
+});
+
+test("unknown ids become 'new' with a name, 'unclear' without one", () => {
+  const [created, unknown] = check([
+    action({ productId: "", newName: "Oat milk", quantity: 2 }),
+    action({ productId: "made-up", heard: "frobs" }),
+  ]);
+  assert.equal(created.kind, "new");
+  assert.equal(created.newName, "Oat milk");
+  assert.equal(created.item.quantity, 2);
+  assert.equal(unknown.kind, "unclear");
+  assert.equal(unknown.reason, "unknownProduct");
+});
+
+test("the later action on a product wins, in the place of the first", () => {
+  const lines = check([
+    action({ productId: "milk", quantity: 1 }),
+    action({ productId: "bread" }),
+    action({ productId: "milk", quantity: 4 }),
+  ]);
+  assert.deepEqual(lines.map((line) => line.productId), ["milk", "bread"]);
+  assert.equal(lines[0].item.quantity, 4);
+});
+
+test("garbage from the model is ignored", () => {
+  assert.deepEqual(checkProposal({ proposal: null, products: PRODUCTS, checklistIds: CHECKLIST, items: {} }), []);
+  const lines = checkProposal({
+    proposal: { actions: [{ op: "delete-everything", productId: "milk" }, null], unclear: [{ heard: "" }, { heard: "hmm", reason: 5 }] },
+    products: PRODUCTS,
+    checklistIds: CHECKLIST,
+    items: {},
+  });
+  assert.deepEqual(lines, [{ kind: "unclear", heard: "hmm", reason: "" }]);
+});
+
+// Display --------------------------------------------------------------------
+
+test("lines read like the shopping list", () => {
+  const items = { milk: { quantity: 2, variantId: "", comment: "" } };
+  const [add] = check([action({ productId: "bread", quantity: 2, comment: "sliced" })]);
+  assert.equal(describeVoiceLine(add, "en", t).text, "Add 2 × Bread (sliced)");
+
+  const [change] = check([action({ op: "set", productId: "milk", variantId: "whole", quantity: 3 })], items);
+  assert.equal(describeVoiceLine(change, "ca", t).text, "Change 2 × Llet to 3 × Llet, sencera");
+
+  const [missing] = check([action({ op: "remove", productId: "bread" })]);
+  assert.equal(describeVoiceLine(missing, "en", t).note, "Bread is not on the list.");
+
+  const [created] = check([action({ newName: "Oat milk" })]);
+  const described = describeVoiceLine(created, "en", t);
+  assert.equal(described.icon, "✨");
+  assert.equal(described.text, "New product: Oat milk");
+});

@@ -188,3 +188,16 @@ whether more products need variants (eggs by size, pasta by shape...).
   needs an Anthropic Console account and an `ANTHROPIC_API_KEY` secret.
   Not tried yet against the real Whisper: check a recording from an
   iPhone (MP4) and an Android phone (WebM), in Catalan, after the deploy.
+
+- **Voice, second step: suggested changes** (owner's request,
+  2026-12-10). After "You said: …", "Use voice" sends the text to
+  `POST voice/interpret`: Claude matches it against the checklist, then
+  the central catalogue, and the app lists suggested changes to the list
+  (add, change, remove, new product, not sure). Nothing is applied yet.
+  SPEC.md section 16. Needs the `ANTHROPIC_API_KEY` repository secret
+  (server/README.md, "Claude key for voice suggestions"); the Alpha
+  workflow passes it to the Worker when set. Choices the owner can change:
+  Claude Opus 5.5 at low effort (`VOICE_MODEL`), available to every
+  account, 30 suggestions per person per day, and Claude called with
+  `fetch` rather than `@anthropic-ai/sdk` (a new dependency needs the
+  owner's approval).
