@@ -183,6 +183,12 @@ missing.
 
 ## Limits and costs
 
+- Speech to text ("Use voice"): Whisper on Workers AI, through the `ai`
+  binding in `wrangler.jsonc`. Nothing to sign up for and no key; the free
+  daily allowance covers roughly 200 minutes of audio, and each person can
+  send 30 recordings a day. It only works on Cloudflare (the local
+  `npm run dev:local` server answers "not available").
+
 - Cloudflare free plan: 100,000 API requests a day (static files do not
   count). Two people with the app open for an hour make about 240.
 - Atlas M0: 0.5 GB. A household uses a few KB.
@@ -197,7 +203,8 @@ missing.
 |---|---|
 | `src/index.js` | Worker entry: static files, or the API with a database connection per request |
 | `src/app.js` | API routing, sessions, error handling |
-| `src/routes/` | `auth`, `me`, `catalogue` (checklist, search, suggestions, import), `list`, `household`, `admin` |
+| `src/routes/` | `auth`, `me`, `catalogue` (checklist, search, suggestions, import), `list`, `household`, `admin`, `voice` (speech to text) |
+| `src/voice/` | Whisper client (Workers AI) |
 | `src/store.js` | Shared data functions (households, accounts, checklists) |
 | `src/db/` | `mongo.js` (Atlas), `memory.js` (in-memory, for tests and local), `indexes.js` |
 | `src/seed.js`, `seed/tags.json` | Loading `data/products.json` and the first tags |

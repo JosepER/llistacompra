@@ -15,6 +15,7 @@ import { catalogueRoutes } from "./routes/catalogue.js";
 import { listRoutes } from "./routes/list.js";
 import { householdRoutes } from "./routes/household.js";
 import { adminRoutes } from "./routes/admin.js";
+import { DEFAULT_VOICE_SERVICES, voiceRoutes } from "./routes/voice.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -34,6 +35,8 @@ import { adminRoutes } from "./routes/admin.js";
  * @property {Doc | null} user - Logged-in user (null on public routes).
  * @property {Doc | null} session - Current session (null on public routes).
  * @property {string[]} setCookies - Set-Cookie headers to add.
+ * @property {import("./routes/voice.js").VoiceServices} services - Speech
+ *   to text (a fake in tests).
  */
 
 /**
@@ -62,6 +65,7 @@ const ROUTES = [
   ...listRoutes,
   ...householdRoutes,
   ...adminRoutes,
+  ...voiceRoutes,
 ];
 
 // Routing --------------------------------------------------------------------
@@ -149,9 +153,11 @@ async function authenticate(ctx) {
  * @param {import("./store.js").Db} options.db - Database.
  * @param {Record<string, any>} [options.env] - Worker env.
  * @param {Date} [options.now] - Current time (tests pass a fixed one).
+ * @param {import("./routes/voice.js").VoiceServices} [options.services] -
+ *   Speech to text (tests pass a fake).
  * @returns {Promise<Response>} The response.
  */
-export async function handleApi(request, { db, env = {}, now = new Date() }) {
+export async function handleApi(request, { db, env = {}, now = new Date(), services = DEFAULT_VOICE_SERVICES }) {
   const url = new URL(request.url);
   const path = url.pathname.slice(API_PREFIX.length).replace(/\/$/, "");
   /** @type {Context} */
@@ -167,6 +173,7 @@ export async function handleApi(request, { db, env = {}, now = new Date() }) {
     user: null,
     session: null,
     setCookies: [],
+    services,
   };
 
   let response;

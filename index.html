@@ -9,7 +9,7 @@
   <title>llistacompra</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
   <!-- Bump ?v= when the CSS changes so open browsers fetch the new file. -->
-  <link rel="stylesheet" href="css/styles.css?v=2">
+  <link rel="stylesheet" href="css/styles.css?v=3">
   <script>
     // Pre-production themes: "?theme=<name>" adds css/themes/<name>.css on
     // top of the default look (SPEC.md, 15). Without the parameter
@@ -122,6 +122,8 @@
         <h2 id="tools-heading" data-i18n="catalogue.heading"></h2>
         <p class="hint" data-i18n="catalogue.help"></p>
         <div class="tool-buttons">
+          <!-- Alpha only: shown when logged in -->
+          <button type="button" id="account-choose" class="button secondary" hidden data-i18n="account.choose"></button>
           <button type="button" id="export-button" class="button secondary" data-i18n="catalogue.export"></button>
           <button type="button" id="import-button" class="button secondary" data-i18n="catalogue.import"></button>
           <input type="file" id="import-file" accept=".json,application/json" hidden>
@@ -134,7 +136,6 @@
         <p id="account-status" class="account-status"></p>
         <p id="account-offline" class="hint" hidden data-i18n="account.offline"></p>
         <div class="tool-buttons" id="account-member-tools">
-          <button type="button" id="account-choose" class="button secondary" data-i18n="account.choose"></button>
           <button type="button" id="account-share" class="button secondary" data-i18n="account.share"></button>
           <button type="button" id="account-leave" class="button text" data-i18n="account.leave"></button>
         </div>
@@ -218,6 +219,17 @@
       <div class="tool-buttons">
         <button type="button" class="button text" data-diet="vegetarian" data-i18n="choose.noMeat"></button>
         <button type="button" class="button text" data-diet="vegan" data-i18n="choose.vegan"></button>
+      </div>
+      <!-- Speech to text (Whisper): for now it only shows what was heard -->
+      <div class="voice-box">
+        <div class="voice-record-row">
+          <button type="button" id="choose-voice" class="button secondary voice-record" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+            <span id="choose-voice-label"></span>
+          </button>
+          <p id="choose-voice-status" class="voice-status" role="status" aria-live="polite"></p>
+        </div>
+        <p id="choose-voice-result" class="voice-transcript" hidden><span data-i18n="voice.heard"></span> <q id="choose-voice-text"></q></p>
       </div>
       <div id="choose-list" class="choose-list"></div>
       <div class="dialog-actions">

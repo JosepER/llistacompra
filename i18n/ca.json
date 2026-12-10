@@ -157,5 +157,17 @@
   "admin.tagsHeading": "Etiquetes",
   "admin.tagId": "Id (p. ex. gluten-free)",
   "admin.tagKind": "Tipus",
-  "admin.addTag": "Desa l'etiqueta"
+  "admin.addTag": "Desa l'etiqueta",
+  "voice.use": "Fes servir la veu",
+  "voice.stop": "Atura",
+  "voice.listening": "T'escolto… (queden {seconds} s). Toca Atura quan acabis.",
+  "voice.working": "Ho passo a text…",
+  "voice.heard": "Has dit:",
+  "voice.noMicrophone": "Aquest navegador no pot gravar àudio.",
+  "voice.micDenied": "El micròfon no té permís. Dona-li permís al navegador i torna-ho a provar.",
+  "voice.tooLong": "La gravació és massa llarga. Prova'n una de més curta.",
+  "voice.errors.voice_not_configured": "Ara mateix la veu no està disponible al servidor.",
+  "voice.errors.voice_limit": "Ja has fet servir les peticions de veu d'avui. Torna-ho a provar demà.",
+  "voice.errors.voice_nothing_heard": "No s'ha sentit res. Torna-ho a provar més a prop del micròfon.",
+  "voice.errors.voice_failed": "No ha funcionat. Torna-ho a provar."
 }

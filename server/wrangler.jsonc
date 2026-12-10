@@ -21,6 +21,9 @@
   "ratelimits": [
     { "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
+  // Workers AI, for speech to text (Whisper). No key: it runs on this
+  // Cloudflare account, inside its free daily allowance at alpha size.
+  "ai": { "binding": "AI" },
   "vars": {
     "MONGODB_DB": "llistacompra"
   },

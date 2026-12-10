@@ -554,6 +554,7 @@ llistacompra/
 │   ├── sync.js          # alpha: offline queue and 30-second list refresh
 │   ├── household.js     # alpha: pure helpers (member initials)
 │   ├── render-account.js # alpha: DOM of the account card and chooser
+│   ├── voice-input.js   # alpha: "Use voice" (record, speech to text)
 │   ├── admin.js         # alpha: admin page (admin.html)
 │   └── render-admin.js  # alpha: DOM of the admin page
 ├── i18n/
@@ -724,11 +725,24 @@ person stop working. There is no email or password.
 - "Add product" adds the shared product when one has the same name in any
   language; otherwise it creates a product only this household sees until
   the admin reviews it ("Only you see it until it is reviewed").
-- "Choose your products" (account card) lists every product the household
-  can have, by category, with a "New" badge on recently published ones and
-  "Leave out meat and fish" / "Leave out animal products" shortcuts. When
-  new products were published, a message offers "Have a look"; they are
-  never added on their own.
+- "Choose your products" (a button in the "Product list" card, shown when
+  logged in) lists every product the household can have, by category,
+  with a "New" badge on recently published ones and "Leave out meat and
+  fish" / "Leave out animal products" shortcuts. When new products were
+  published, a message offers "Have a look"; they are never added on
+  their own.
+- "Use voice" in "Choose your products" (speech to text only, first step
+  of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "Stop" (it
+  also stops after 30 seconds); "Listening… (25 s left)", then "Turning it
+  into text…", then "You said: …". The text is only shown: nothing is
+  ticked or chosen from it yet. The recording goes as base64 JSON to
+  `POST api/v1/voice/transcribe` (`{ audio, language }`, at most 700 KB,
+  WebM/Opus or MP4/AAC), which runs Whisper on Cloudflare Workers AI
+  (`@cf/openai/whisper-large-v3-turbo`) with the interface language and
+  the checklist's product names as a hint, and answers `{ text }`. Audio
+  and text are not stored or logged. 30 recordings per person per day;
+  `VOICE_ENABLED = "false"` on the Worker switches it off. Messages for no
+  microphone, a refused microphone, nothing heard and the daily limit.
 - Ticks, quantities, variants and comments are saved on the device first
   and sent to the server; changes made offline are sent when the
   connection is back. Per item the newest change wins.
@@ -742,7 +756,7 @@ person stop working. There is no email or password.
   offers to bring those products and ticks into the account.
 
 **Account card** (below "Product list"): who is logged in and with whom the
-list is shared; Choose your products; Share my list (a link that works once
+list is shared; Share my list (a link that works once
 within 48 hours; opening it while logged in asks to join); Stop sharing
 (keeps a copy of the products, with an empty list); My devices (log out
 another device); Admin page (owner only); Export my data; Log out; Delete

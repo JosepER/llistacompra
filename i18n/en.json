@@ -157,5 +157,17 @@
   "admin.tagsHeading": "Tags",
   "admin.tagId": "Id (e.g. gluten-free)",
   "admin.tagKind": "Kind",
-  "admin.addTag": "Save tag"
+  "admin.addTag": "Save tag",
+  "voice.use": "Use voice",
+  "voice.stop": "Stop",
+  "voice.listening": "Listening… ({seconds} s left). Tap Stop when you are done.",
+  "voice.working": "Turning it into text…",
+  "voice.heard": "You said:",
+  "voice.noMicrophone": "This browser cannot record audio.",
+  "voice.micDenied": "The microphone is not allowed. Allow it in the browser and try again.",
+  "voice.tooLong": "The recording is too long. Try a shorter one.",
+  "voice.errors.voice_not_configured": "Voice is not available on the server right now.",
+  "voice.errors.voice_limit": "You have used today's voice requests. Try again tomorrow.",
+  "voice.errors.voice_nothing_heard": "Nothing was heard. Try again, closer to the microphone.",
+  "voice.errors.voice_failed": "That did not work. Try again."
 }

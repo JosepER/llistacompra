@@ -157,5 +157,17 @@
   "admin.tagsHeading": "Etiquetas",
   "admin.tagId": "Id (p. ej. gluten-free)",
   "admin.tagKind": "Tipo",
-  "admin.addTag": "Guardar etiqueta"
+  "admin.addTag": "Guardar etiqueta",
+  "voice.use": "Usar la voz",
+  "voice.stop": "Parar",
+  "voice.listening": "Te escucho… (quedan {seconds} s). Toca Parar cuando acabes.",
+  "voice.working": "Lo paso a texto…",
+  "voice.heard": "Has dicho:",
+  "voice.noMicrophone": "Este navegador no puede grabar audio.",
+  "voice.micDenied": "El micrófono no tiene permiso. Dale permiso en el navegador y vuelve a probar.",
+  "voice.tooLong": "La grabación es demasiado larga. Prueba con una más corta.",
+  "voice.errors.voice_not_configured": "Ahora mismo la voz no está disponible en el servidor.",
+  "voice.errors.voice_limit": "Ya has usado las peticiones de voz de hoy. Vuelve a probar mañana.",
+  "voice.errors.voice_nothing_heard": "No se ha oído nada. Vuelve a probar más cerca del micrófono.",
+  "voice.errors.voice_failed": "No ha funcionado. Vuelve a probar."
 }

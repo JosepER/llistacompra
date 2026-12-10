@@ -1,0 +1,244 @@
+/**
+ * "Use voice" in "Choose your products" (alpha only): record what the
+ * person says, send it to `POST voice/transcribe` (Whisper on Cloudflare
+ * Workers AI) and show the text. For now that is all it does: the text is
+ * not matched to products and nothing changes (docs/NEXT_STAGES_PLAN.md,
+ * section 3, first step).
+ * @module voice-input
+ */
+
+import { ApiError, apiRequest } from "./api.js";
+
+// Types ----------------------------------------------------------------------
+
+/** @typedef {import("./i18n.js").Language} Language */
+
+/**
+ * What the voice input needs from the app.
+ * @typedef {object} VoiceHooks
+ * @property {(key: string, params?: Record<string, string | number>) => string} t
+ *   - Interface text lookup.
+ * @property {() => Language} getLanguage - Interface language, sent to
+ *   Whisper as the expected language.
+ */
+
+// Constants ------------------------------------------------------------------
+
+/** Longest recording, in seconds; it stops by itself after this. */
+export const MAX_RECORDING_SECONDS = 30;
+
+/** Largest recording sent, in bytes (the server checks it too). */
+export const MAX_AUDIO_BYTES = 700_000;
+
+/** Formats to record in, best first: WebM/Opus (Chrome, Android, Firefox),
+ * then MP4/AAC (Safari, iOS). */
+const RECORDING_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+
+/** Speech needs little: 32 kbit/s keeps 30 seconds near 120 KB. */
+const RECORDING_BITS_PER_SECOND = 32_000;
+
+/** Error codes of the API that have their own message. */
+const KNOWN_ERRORS = new Set(["voice_not_configured", "voice_limit", "voice_nothing_heard", "voice_failed"]);
+
+// Helpers --------------------------------------------------------------------
+
+/**
+ * Get an element by id.
+ * @template {HTMLElement} T
+ * @param {string} id - Element id.
+ * @returns {T} The element.
+ */
+function byId(id) {
+  const element = document.getElementById(id);
+  if (element === null) {
+    throw new Error(`Missing element #${id}`);
+  }
+  return /** @type {T} */ (element);
+}
+
+/**
+ * True when this browser can record audio.
+ * @returns {boolean} Recording is possible.
+ */
+function canRecord() {
+  return typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+}
+
+/**
+ * A blob as base64, without the `data:` prefix.
+ * @param {Blob} blob - Recording.
+ * @returns {Promise<string>} Base64 text.
+ */
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Voice input ----------------------------------------------------------------
+
+/**
+ * The "Use voice" button of the "Choose your products" dialog.
+ */
+export class VoiceInput {
+  /**
+   * @param {VoiceHooks} hooks - Links to the app.
+   */
+  constructor(hooks) {
+    this.hooks = hooks;
+    this.dialog = /** @type {HTMLDialogElement} */ (byId("choose-dialog"));
+    this.button = /** @type {HTMLButtonElement} */ (byId("choose-voice"));
+    this.label = byId("choose-voice-label");
+    this.status = byId("choose-voice-status");
+    this.result = byId("choose-voice-result");
+    this.text = byId("choose-voice-text");
+    /** @type {MediaRecorder | null} */
+    this.recorder = null;
+    /** @type {number | undefined} */
+    this.timer = undefined;
+    /** Recordings to throw away instead of sending (dialog closed). */
+    this.discarded = new WeakSet();
+    // Bumped on every request and when the dialog closes, so a late answer
+    // never shows in a dialog opened again.
+    this.requestNumber = 0;
+  }
+
+  /**
+   * Wire the button; the dialog's close resets it.
+   * @returns {void}
+   */
+  start() {
+    this.reset();
+    this.button.addEventListener("click", () => {
+      if (this.recorder) {
+        this.stopRecorder(true);
+      } else {
+        void this.record();
+      }
+    });
+    this.dialog.addEventListener("close", () => this.reset());
+  }
+
+  /**
+   * Back to the start: stop recording, hide the last text.
+   * @returns {void}
+   */
+  reset() {
+    this.requestNumber += 1;
+    this.stopRecorder(false);
+    this.button.disabled = false;
+    this.result.hidden = true;
+    this.text.textContent = "";
+    this.status.textContent = "";
+  }
+
+  /**
+   * Record until the person taps again or the time limit passes; the
+   * recorder's "stop" event then sends the audio.
+   * @returns {Promise<void>}
+   */
+  async record() {
+    const { t } = this.hooks;
+    if (!canRecord()) {
+      this.status.textContent = t("voice.noMicrophone");
+      return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      this.status.textContent = t("voice.micDenied");
+      return;
+    }
+    if (!this.dialog.open) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    const mimeType = RECORDING_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
+    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: RECORDING_BITS_PER_SECOND });
+    /** @type {Blob[]} */
+    const chunks = [];
+    recorder.addEventListener("dataavailable", (event) => chunks.push(event.data));
+    recorder.addEventListener("stop", () => {
+      stream.getTracks().forEach((track) => track.stop());
+      if (!this.discarded.has(recorder)) {
+        void this.send(new Blob(chunks, { type: recorder.mimeType }));
+      }
+    });
+    this.recorder = recorder;
+    this.result.hidden = true;
+    recorder.start();
+    this.button.setAttribute("aria-pressed", "true");
+    this.label.textContent = t("voice.stop");
+    const startedAt = Date.now();
+    const tick = () => {
+      const seconds = Math.floor((Date.now() - startedAt) / 1000);
+      if (seconds >= MAX_RECORDING_SECONDS) {
+        this.stopRecorder(true);
+        return;
+      }
+      this.status.textContent = t("voice.listening", { seconds: MAX_RECORDING_SECONDS - seconds });
+    };
+    tick();
+    this.timer = window.setInterval(tick, 500);
+  }
+
+  /**
+   * Stop recording.
+   * @param {boolean} send - Send what was recorded (false throws it away).
+   * @returns {void}
+   */
+  stopRecorder(send) {
+    window.clearInterval(this.timer);
+    this.button.setAttribute("aria-pressed", "false");
+    this.label.textContent = this.hooks.t("voice.use");
+    const recorder = this.recorder;
+    this.recorder = null;
+    if (!recorder) {
+      return;
+    }
+    if (!send) {
+      this.discarded.add(recorder);
+    }
+    if (recorder.state !== "inactive") {
+      recorder.stop();
+    }
+  }
+
+  /**
+   * Send a recording to Whisper and show the text.
+   * @param {Blob} blob - Recording.
+   * @returns {Promise<void>}
+   */
+  async send(blob) {
+    const { t, getLanguage } = this.hooks;
+    if (blob.size > MAX_AUDIO_BYTES) {
+      this.status.textContent = t("voice.tooLong");
+      return;
+    }
+    if (blob.size === 0) {
+      this.status.textContent = t("voice.errors.voice_nothing_heard");
+      return;
+    }
+    const number = ++this.requestNumber;
+    this.button.disabled = true;
+    this.status.textContent = t("voice.working");
+    try {
+      const audio = await blobToBase64(blob);
+      const { body } = await apiRequest("POST", "voice/transcribe", { audio, language: getLanguage() });
+      if (number !== this.requestNumber) return;
+      this.text.textContent = body.text;
+      this.result.hidden = false;
+      this.status.textContent = "";
+    } catch (error) {
+      if (number !== this.requestNumber) return;
+      const code = error instanceof ApiError ? error.code : "";
+      this.status.textContent = KNOWN_ERRORS.has(code) ? t(`voice.errors.${code}`) : t("errors.generic");
+    } finally {
+      if (number === this.requestNumber) this.button.disabled = false;
+    }
+  }
+}

@@ -51,7 +51,8 @@ export async function createAlpha() {
  */
 export class Client {
   /**
-   * @param {{ db: any, clock: { now: Date } }} alpha - The alpha.
+   * @param {{ db: any, clock: { now: Date }, env?: Record<string, any>, services?: any }} alpha
+   *   - The alpha; tests may set `env` and a fake voice `services` on it.
    */
   constructor(alpha) {
     this.alpha = alpha;
@@ -85,7 +86,8 @@ export class Client {
       headers,
       body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
     });
-    const response = await handleApi(request, { db: this.alpha.db, now: this.alpha.clock.now });
+    const { db, clock, env, services } = this.alpha;
+    const response = await handleApi(request, { db, now: clock.now, env, services });
     for (const cookie of response.headers.getSetCookie()) {
       const value = cookie.split(";")[0];
       this.cookie = value.endsWith("=") ? null : value;

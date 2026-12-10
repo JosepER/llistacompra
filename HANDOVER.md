@@ -176,3 +176,15 @@ whether more products need variants (eggs by size, pasta by shape...).
   | 3. Deploy | To do. No laptop needed once `.github/workflows/alpha.yml` is on `main`: add the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MONGODB_URI` (server/README.md, "From GitHub, without a laptop"); every push to `main` that touches the app or server then deploys |
   | 4c. `npm run create-admin -- "Josep"` (needs `ALPHA_URL` from the deploy) | To do |
   | Review and merge PRs #2, #4 and #3 | To do. Merging #3 alone covers #2 and #4; merging to `main` is safe because Pages ignores the alpha |
+
+- **Voice, first step: speech to text only** (owner's decision,
+  2026-12-10). "Choose your products" moved into the "Product list" card;
+  inside it, "Use voice" records, sends the audio to Whisper on Workers AI
+  (`POST voice/transcribe`) and shows the text. Nothing else happens with
+  the text: no Claude, no matching, no changes. SPEC.md section 16. The
+  fuller version (Claude matching against the checklist and the central
+  catalogue, and a confirmation sheet) was built on 2026-12-08 and is kept
+  as commit `a222a69` (PR #7's earlier history) for the next steps; it
+  needs an Anthropic Console account and an `ANTHROPIC_API_KEY` secret.
+  Not tried yet against the real Whisper: check a recording from an
+  iPhone (MP4) and an Android phone (WebM), in Catalan, after the deploy.

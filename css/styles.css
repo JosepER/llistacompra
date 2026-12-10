@@ -1382,6 +1382,48 @@ textarea {
   }
 }
 
+/* Alpha: "Use voice" in Choose your products ------------------------------ */
+
+.voice-box {
+  margin: 4px 0 8px;
+}
+
+.voice-record-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.voice-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Recording: the button turns raspberry, like a red "rec" light. */
+.button.voice-record[aria-pressed="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-bg);
+}
+
+.voice-status {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.voice-transcript {
+  margin: 8px 0 0;
+  color: var(--color-muted);
+}
+
+.voice-transcript q {
+  color: var(--color-text);
+  font-style: italic;
+}
+
 /* Reduced motion ---------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
