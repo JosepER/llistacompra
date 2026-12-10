@@ -4,8 +4,8 @@
  * "You said". The Worker runs it on Claude's answer, so the app only ever
  * sees lines about products that exist; tests run it on fake answers.
  *
- * Nothing here changes the list: applying the suggestions is a later
- * step of the plan.
+ * Nothing here changes the list: the app applies the lines the person
+ * confirms (`AccountSession.applyVoiceLines`).
  * @module voice
  */
 
@@ -28,6 +28,7 @@ import { clampQuantity, formatItemLine, MAX_COMMENT_LENGTH } from "./shopping-li
  * @property {string} productId - Product id, or "" when none fits.
  * @property {string} newName - Name of a product that is not in the
  *   catalogue, in the person's language ("" otherwise).
+ * @property {string} categoryId - Category of that new product, or "".
  * @property {string} variantId - Variant id, or "".
  * @property {number} quantity - How many, or 0 when not said.
  * @property {string} comment - Comment, or "".
@@ -68,6 +69,7 @@ import { clampQuantity, formatItemLine, MAX_COMMENT_LENGTH } from "./shopping-li
  * @property {string} [productId] - Product id.
  * @property {LocalizedName} [name] - Product name.
  * @property {string} [newName] - Name of a missing product (`new`).
+ * @property {string} [categoryId] - Category it would go in (`new`).
  * @property {boolean} [fromCatalogue] - Not in the household's checklist
  *   yet: it would be added to it too.
  * @property {ListItem} [item] - The item after the change.
@@ -87,6 +89,9 @@ export const MAX_VOICE_LINES = 30;
 
 const MAX_HEARD_LENGTH = 120;
 
+/** Category of a new product when Claude names none that exists. */
+export const FALLBACK_CATEGORY_ID = "other";
+
 /**
  * JSON schema of Claude's answer (structured outputs). Every field is
  * required, so "not said" is an empty value rather than a missing one.
@@ -101,11 +106,12 @@ export const PROPOSAL_SCHEMA = Object.freeze({
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["op", "productId", "newName", "variantId", "quantity", "comment", "heard"],
+        required: ["op", "productId", "newName", "categoryId", "variantId", "quantity", "comment", "heard"],
         properties: {
           op: { type: "string", enum: ["add", "remove", "set"] },
           productId: { type: "string" },
           newName: { type: "string" },
+          categoryId: { type: "string" },
           variantId: { type: "string" },
           quantity: { type: "integer" },
           comment: { type: "string" },
@@ -212,12 +218,15 @@ function addOrSetLine(action, product, current, inChecklist) {
  * @param {Product[]} input.products - Products the household can see.
  * @param {Iterable<string>} input.checklistIds - Ids in its checklist.
  * @param {Record<string, ListItem>} input.items - Current list items.
+ * @param {Iterable<string>} [input.categoryIds] - Category ids, to check
+ *   the category of a new product (`FALLBACK_CATEGORY_ID` otherwise).
  * @returns {VoiceLine[]} Lines, in the order they were said.
  */
-export function checkProposal({ proposal, products, checklistIds, items }) {
+export function checkProposal({ proposal, products, checklistIds, items, categoryIds = [] }) {
   const raw = /** @type {Partial<Proposal> | null} */ (proposal && typeof proposal === "object" ? proposal : null);
   const productsById = new Map(products.map((product) => [product.id, product]));
   const checklist = new Set(checklistIds);
+  const categories = new Set(categoryIds);
   /** @type {Map<string, VoiceLine>} */
   const byProduct = new Map();
   /** @type {(VoiceLine | string)[]} */
@@ -232,6 +241,7 @@ export function checkProposal({ proposal, products, checklistIds, items }) {
       op: rawAction.op,
       productId: cleanText(rawAction.productId, 80),
       newName: cleanText(rawAction.newName, 60),
+      categoryId: cleanText(rawAction.categoryId, 80),
       variantId: cleanText(rawAction.variantId, 80),
       quantity: Number.isFinite(rawAction.quantity) ? Number(rawAction.quantity) : 0,
       comment: cleanText(rawAction.comment, MAX_COMMENT_LENGTH),
@@ -241,6 +251,7 @@ export function checkProposal({ proposal, products, checklistIds, items }) {
     if (!product) {
       const line = action.newName && action.op !== "remove"
         ? { kind: /** @type {const} */ ("new"), heard: action.heard, newName: action.newName,
+            categoryId: categories.has(action.categoryId) ? action.categoryId : FALLBACK_CATEGORY_ID,
             item: { quantity: action.quantity > 0 ? clampQuantity(action.quantity) : 1, variantId: "", comment: action.comment } }
         : { kind: /** @type {const} */ ("unclear"), heard: action.heard || action.newName, reason: "unknownProduct" };
       order.push(line);

@@ -204,3 +204,13 @@ whether more products need variants (eggs by size, pasta by shape...).
   account, 30 suggestions per person per day, and Claude called with
   `fetch` rather than `@anthropic-ai/sdk` (a new dependency needs the
   owner's approval).
+
+- **Voice, third step: applying, in the current list** (owner's request,
+  2026-12-10). The current list card has its own "Use voice to add,
+  change or remove items": same suggestions, plus "Apply changes", which
+  ticks, changes and unticks; products not in the checklist are added to
+  it first, as "Edit product list" does (shared product, or a new
+  suggested one in the category Claude picks, else "Other"). "Use voice"
+  in "Edit product list" still only shows suggestions. SPEC.md section 16.
+  A new product's name is stored in the interface language, even if it
+  was said in another one.

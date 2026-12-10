@@ -10,7 +10,15 @@
 import { isSupportedLanguage, localizedName } from "../../../js/i18n.js";
 import { checkProposal, MAX_REQUEST_TEXT_LENGTH } from "../../../js/voice.js";
 import { HttpError } from "../http.js";
-import { activeItems, col, loadChecklistIds, loadCurrentList, loadVisibleProducts, toAppProduct } from "../store.js";
+import {
+  activeItems,
+  col,
+  loadCategories,
+  loadChecklistIds,
+  loadCurrentList,
+  loadVisibleProducts,
+  toAppProduct,
+} from "../store.js";
 import { interpretWithClaude } from "../voice/claude.js";
 import { transcribeWithWhisper } from "../voice/whisper.js";
 import { currentUser } from "./me.js";
@@ -150,19 +158,21 @@ async function interpret(ctx) {
   const language = isSupportedLanguage(ctx.body.language) ? ctx.body.language : user.prefs?.uiLanguage ?? "en";
   await countRequest(ctx, "interpretUsage", INTERPRET_REQUESTS_PER_DAY);
 
-  const [docs, checklistIds, list] = await Promise.all([
+  const [docs, checklistIds, list, categories] = await Promise.all([
     loadVisibleProducts(ctx.db, user.householdId),
     loadChecklistIds(ctx.db, user.householdId),
     loadCurrentList(ctx.db, user.householdId, ctx.now),
+    loadCategories(ctx.db),
   ]);
   const products = docs.map((/** @type {Doc} */ doc) => ({ ...toAppProduct(doc), status: doc.status }));
   const items = activeItems(list);
 
   const started = Date.now();
-  const { proposal, usage } = await ctx.services.interpret(ctx.env, { transcript: text, language, products, checklistIds, items });
+  const { proposal, usage } = await ctx.services.interpret(ctx.env, { transcript: text, language, products, checklistIds, items, categories });
   // Counts and timing only: what was said stays out of the logs.
   console.log(JSON.stringify({ event: "voice.interpret", user: user._id.slice(0, 8), ms: Date.now() - started, ...usage }));
-  return { lines: checkProposal({ proposal, products, checklistIds, items }) };
+  const categoryIds = categories.map((category) => category.id);
+  return { lines: checkProposal({ proposal, products, checklistIds, items, categoryIds }) };
 }
 
 /** @type {Route[]} */

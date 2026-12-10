@@ -165,6 +165,7 @@
   "admin.tagKind": "Tipo",
   "admin.addTag": "Guardar etiqueta",
   "voice.use": "Usar la voz para añadir o quitar productos de la lista",
+  "voice.useList": "Usar la voz para añadir, cambiar o quitar productos",
   "voice.stop": "Parar",
   "voice.listening": "Te escucho… (quedan {seconds} s). Toca Parar cuando acabes.",
   "voice.working": "Lo paso a texto…",
@@ -187,8 +188,12 @@
   "voice.lineAlready": "Ya está en la lista: {item}",
   "voice.lineUnclear": "No sé bien qué significa «{heard}»",
   "voice.noteFromCatalogue": "Del catálogo compartido: también se añadiría a tus productos.",
-  "voice.noteNew": "Aún no está en el catálogo.",
+  "voice.noteNew": "Aún no está en el catálogo: se añadiría a tus productos como nuevo.",
   "voice.reasonNotOnList": "{name} no está en la lista.",
   "voice.reasonUnknown": "Ningún producto encaja.",
-  "voice.errors.claude_not_configured": "Las sugerencias aún no están configuradas en el servidor."
+  "voice.errors.claude_not_configured": "Las sugerencias aún no están configuradas en el servidor.",
+  "voice.apply": "Aplicar los cambios",
+  "voice.checkThenApply": "Revisa los cambios y toca «Aplicar los cambios». Los productos que no están en tu lista de productos se añaden a ella.",
+  "voice.applied": "Hecho. Cambios hechos: {count}.",
+  "voice.applyFailed": "No se han podido hacer todos los cambios. Vuelve a intentarlo."
 }

@@ -124,6 +124,9 @@ test("text comes back as checked suggestions, and nothing changes", async () => 
   assert.equal(input.language, "ca");
   assert.ok(input.checklistIds.has("milk-brick"));
   assert.deepEqual(Object.keys(input.items), ["bread"]);
+  assert.ok(input.categories.some((/** @type {any} */ category) => category.id === "other"));
+  // Claude's new product named no category: it goes in "other".
+  assert.equal(response.body.lines[2].categoryId, "other");
 
   assert.deepEqual((await anna.client.call("GET", "list")).body, before);
   assert.equal(await alpha.db.collection("products").countDocuments({ status: "suggested" }), 0);
@@ -164,7 +167,8 @@ test("the Claude request caches the shared catalogue and asks for JSON", () => {
       variants: [{ id: "whole", name: { en: "whole", ca: "sencera", es: "entera" } }] },
   ];
   const body = /** @type {any} */ (buildClaudeRequest(
-    { transcript: "dues llets", language: "ca", products, checklistIds: new Set(["milk-brick"]), items: {} },
+    { transcript: "dues llets", language: "ca", products, checklistIds: new Set(["milk-brick"]), items: {},
+      categories: [{ id: "dairy-eggs", name: { en: "Dairy and eggs" } }] },
     "claude-opus-5-5",
   ));
   assert.equal(body.model, "claude-opus-5-5");
@@ -173,6 +177,7 @@ test("the Claude request caches the shared catalogue and asks for JSON", () => {
   assert.equal(body.fallbacks, "default");
   const catalogue = body.system[1];
   assert.deepEqual(catalogue.cache_control, { type: "ephemeral" });
+  assert.match(catalogue.text, /<categories>\ndairy-eggs \| Dairy and eggs\n<\/categories>/);
   assert.match(catalogue.text, /milk-brick \| Milk \| Llet \| Leche \| variants: whole = whole \/ sencera \/ entera/);
   // The household's own product and the text come after the cached part.
   assert.doesNotMatch(catalogue.text, /Oat milk/);
