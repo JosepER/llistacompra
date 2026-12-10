@@ -685,15 +685,47 @@ export class AccountSession {
     let selected = new Set(
       body.products.filter((/** @type {any} */ product) => product.inChecklist).map((/** @type {any} */ product) => product.id),
     );
-    const draw = () =>
+    const foldAll = /** @type {HTMLButtonElement} */ (byId("choose-fold-all"));
+    // Folded categories, only for while the dialog is open: it opens with
+    // everything unfolded.
+    let folded = new Set();
+    const draw = () => {
       renderProductChooser(list, {
         categories: body.categories,
         products: body.products,
         selected,
+        folded,
         query: search.value,
         language: this.app.getState().uiLanguage,
         t,
       });
+      const categoryIds = new Set(body.products.map((/** @type {any} */ product) => product.categoryId));
+      const allFolded = [...categoryIds].every((id) => folded.has(id));
+      foldAll.textContent = t(allFolded ? "checklist.unfoldAll" : "checklist.foldAll");
+      foldAll.dataset.mode = allFolded ? "unfold" : "fold";
+      // Searching unfolds everything, so folding then would do nothing.
+      foldAll.hidden = search.value.trim() !== "";
+    };
+    list.onclick = (event) => {
+      const toggle = /** @type {HTMLElement} */ (event.target).closest("[data-fold-category]");
+      const categoryId = toggle?.getAttribute("data-fold-category");
+      if (!categoryId) {
+        return;
+      }
+      folded = new Set(folded);
+      if (folded.has(categoryId)) {
+        folded.delete(categoryId);
+      } else {
+        folded.add(categoryId);
+      }
+      draw();
+      // Redrawing replaces the button; keep keyboard focus on it.
+      /** @type {HTMLElement | null} */ (list.querySelector(`[data-fold-category="${CSS.escape(categoryId)}"]`))?.focus();
+    };
+    foldAll.onclick = () => {
+      folded = foldAll.dataset.mode === "fold" ? new Set(body.categories.map((/** @type {any} */ category) => category.id)) : new Set();
+      draw();
+    };
 
     // A product added with the form in this dialog joins the chooser
     // ticked; otherwise "Save" would drop it from the checklist again.

@@ -120,22 +120,44 @@ export function renderDevices(list, devices, t) {
 // Choose your products -------------------------------------------------------
 
 /**
+ * Draw a small "v" that turns when a category is folded (as in the
+ * checklist). SVG needs its own namespace, so `createElement` cannot.
+ * @returns {SVGSVGElement} The icon.
+ */
+function createChevronIcon() {
+  const namespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(namespace, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "icon chevron");
+  const path = document.createElementNS(namespace, "path");
+  path.setAttribute("d", "M6 9l6 6 6-6");
+  svg.append(path);
+  return svg;
+}
+
+/**
  * Draw every product the household can have, by category, each with a
  * checkbox (ticked when it is in the checklist) and a "New" badge on
- * recently published ones.
+ * recently published ones. Each category heading is a button that folds or
+ * unfolds it and shows how many of its products are chosen ("6 of 12"), so
+ * a folded category still tells what it holds. While searching, every
+ * category is shown unfolded so no match is hidden.
  * @param {HTMLElement} container - Where to draw.
  * @param {object} view - What to show.
  * @param {Category[]} view.categories - Categories in display order.
  * @param {OfferedProduct[]} view.products - Products.
  * @param {Set<string>} view.selected - Ids currently chosen.
+ * @param {Set<string>} view.folded - Ids of the folded categories.
  * @param {string} view.query - Search text (any language).
  * @param {Language} view.language - Display language.
  * @param {TranslateFn} view.t - Interface text lookup.
  * @returns {void}
  */
-export function renderProductChooser(container, { categories, products, selected, query, language, t }) {
+export function renderProductChooser(container, { categories, products, selected, folded, query, language, t }) {
   const collator = new Intl.Collator(language, { sensitivity: "base" });
   const nameOf = (/** @type {OfferedProduct} */ product) => localizedName(product.name, language, product.createdIn);
+  const isSearching = query.trim() !== "";
   const sections = categories
     .map((category) => {
       const inCategory = products
@@ -144,11 +166,29 @@ export function renderProductChooser(container, { categories, products, selected
       if (inCategory.length === 0) {
         return null;
       }
-      return createElement("section", { class: "choose-category" }, [
-        createElement("h3", {}, [localizedName(category.name, language)]),
+      const isFolded = !isSearching && folded.has(category.id);
+      const { chosen, total } = countChosenInCategory(products, category.id, selected);
+      const listId = `choose-list-${category.id}`;
+      const toggle = createElement(
+        "button",
+        {
+          type: "button",
+          class: "choose-category-toggle",
+          "aria-expanded": String(!isFolded),
+          "aria-controls": listId,
+          "data-fold-category": category.id,
+        },
+        [
+          createElement("span", {}, [localizedName(category.name, language)]),
+          createElement("span", { class: "groups-count" }, [t("groups.count", { chosen, total })]),
+        ],
+      );
+      toggle.append(createChevronIcon());
+      return createElement("section", { class: "choose-category", "data-folded": isFolded }, [
+        createElement("h3", {}, [toggle]),
         createElement(
           "ul",
-          {},
+          { id: listId, hidden: isFolded },
           inCategory.map((product) => {
             const id = `choose-${product.id}`;
             const label = createElement("label", { for: id }, [capitalizeFirst(nameOf(product), language)]);
