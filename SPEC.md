@@ -104,7 +104,7 @@ Single page, mobile first, one column. From top to bottom:
 | llistacompra            [CA] [ES] [EN]   |  header
 +------------------------------------------+
 | [ Search products...               ]     |  filter box
-| [Edit products]                          |  toggles edit mode
+|                                  [Done]  |  only in edit mode
 +------------------------------------------+
 | FRUIT AND VEGETABLES                     |
 |  [ ] Carrots                             |
@@ -130,8 +130,9 @@ Single page, mobile first, one column. From top to bottom:
 | List language: [CA] [ES] [EN]            |
 | [ Copy text ]   [ Send via WhatsApp ]    |
 +------------------------------------------+
-| Product list: [Export JSON] [Import JSON]|
-|               [Restore defaults]         |
+| Product list: [Edit product list]        |
+|   [Export JSON] [Import JSON]            |
+|   [Restore defaults]                     |
 +------------------------------------------+
 ```
 
@@ -271,8 +272,12 @@ Rules:
 The catalogue is the list of products shown as checkboxes. It is separate from
 the ticked shopping list.
 
-- An **Edit products** toggle switches the checklist into edit mode. Edit mode
-  avoids deleting products by accident while ticking.
+- **Edit product list**, in the "Product list" card, is the only way to
+  change the products. Without an account it switches the checklist into
+  edit mode and scrolls up to the add-product form; a **Done** button next
+  to the search box leaves it. Edit mode avoids deleting products by
+  accident while ticking. (With an account it opens the chooser instead:
+  section 16.)
 - In edit mode (checkboxes are hidden; ticks are kept):
   - Each product shows a delete button (🗑). Deleting removes the product from
     the catalogue (and its tick, if any). An "Undo" message appears for a few
@@ -497,7 +502,7 @@ same keys. Starting set:
 | `greeting.named` | Hello {name} | Bon dia {name} | Hola {name} |
 | `greeting.guest` | Hello | Bon dia | Hola |
 | `search.placeholder` | Search products… | Cerca productes… | Buscar productos… |
-| `edit.toggleOn` | Edit products | Edita els productes | Editar productos |
+| `catalogue.editList` | Edit product list | Edita la llista de productes | Editar la lista de productos |
 | `edit.toggleOff` | Done | Fet | Hecho |
 | `edit.add` | Add product | Afegeix un producte | Añadir producto |
 | `edit.name` | Name | Nom | Nombre |
@@ -723,14 +728,18 @@ person stop working. There is no email or password.
 
 **Account mode** differs from guest mode in these ways:
 
-- The checklist is the household's subset of one shared catalogue. Edit
-  mode's ✕ is "Remove from my products": the product stays in the shared
-  catalogue and can be added back with "Choose your products".
-- "Add product" adds the shared product when one has the same name in any
-  language; otherwise it creates a product only this household sees until
-  the admin reviews it ("Only you see it until it is reviewed").
-- "Choose your products" (a button in the "Product list" card, shown when
-  logged in) lists every product the household can have, by category,
+- The checklist is the household's subset of one shared catalogue. There
+  is no edit mode: "Edit product list" (in the "Product list" card) opens
+  a dialog that does everything. Unticking a product there removes it
+  from the household's products on "Save"; it stays in the shared
+  catalogue and can be ticked again later.
+- At the end of that dialog, "Add a product that is not on the list"
+  opens the add-product form. It adds the shared product when one has the
+  same name in any language; otherwise it creates a product only this
+  household sees until the admin reviews it ("Only you see it until it is
+  reviewed"). The product is added at once and shows ticked in the
+  dialog, so "Save" keeps it.
+- The dialog lists every product the household can have, by category,
   with a "New" badge on recently published ones. Its "Select categories
   and groups of products" button opens a second view with "Leave out meat
   and fish" / "Leave out animal products" (by product tags) and one
@@ -739,7 +748,7 @@ person stop working. There is no email or password.
   once in the chooser and are only stored with its "Save". When new
   products were published, a message offers "Have a look"; they are never
   added on their own.
-- "Use voice" in "Choose your products" (speech to text only, first step
+- "Use voice" in "Edit product list" (speech to text only, first step
   of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "Stop" (it
   also stops after 30 seconds); "Listening… (25 s left)", then "Turning it
   into text…", then "You said: …", then "Working out what to change…" and

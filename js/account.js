@@ -242,6 +242,11 @@ export class AccountSession {
     this.lastPrefs = JSON.stringify(this.me.prefs);
     /** @type {number | undefined} */
     this.prefsTimer = undefined;
+    /**
+     * Set while "Edit product list" is open: adds a new product to it.
+     * @type {((product: import("./catalogue.js").Product) => void) | null}
+     */
+    this.chooserAdded = null;
     this.sync = new ListSync(
       {
         onRemoteList: (list) => this.receiveList(list),
@@ -451,6 +456,17 @@ export class AccountSession {
   }
 
   /**
+   * Tell "Edit product list", when it is open, that a product was added
+   * with its add-product form.
+   * @param {import("./catalogue.js").Product} product - The product added
+   *   to the checklist.
+   * @returns {void}
+   */
+  productAdded(product) {
+    this.chooserAdded?.(product);
+  }
+
+  /**
    * Import a catalogue file into the account.
    * @param {Catalogue} catalogue - Validated file.
    * @param {"replace" | "merge"} mode - Import mode.
@@ -567,7 +583,9 @@ export class AccountSession {
    */
   wireCard() {
     const { t } = this.app;
-    byId("account-choose").addEventListener("click", () => this.openChooser());
+    // With an account, adding a product belongs to "Edit product list", so
+    // the add-product form moves from the checklist into that dialog.
+    byId("choose-add").append(byId("add-form"));
     new VoiceInput({ t, getLanguage: () => this.app.getState().uiLanguage }).start();
     byId("account-share").addEventListener("click", () => this.share());
     byId("account-leave").addEventListener("click", async () => {
@@ -677,6 +695,16 @@ export class AccountSession {
         t,
       });
 
+    // A product added with the form in this dialog joins the chooser
+    // ticked; otherwise "Save" would drop it from the checklist again.
+    this.chooserAdded = (/** @type {any} */ product) => {
+      if (!body.products.some((/** @type {any} */ offered) => offered.id === product.id)) {
+        body.products = [...body.products, { ...product, tags: product.tags ?? [], inChecklist: true, isNew: false }];
+      }
+      selected = new Set(selected).add(product.id);
+      draw();
+    };
+
     search.value = "";
     draw();
     search.oninput = draw;
@@ -704,6 +732,8 @@ export class AccountSession {
     dialog.addEventListener(
       "close",
       async () => {
+        this.chooserAdded = null;
+        /** @type {HTMLDetailsElement} */ (byId("choose-add")).open = false;
         if (dialog.returnValue !== "save") {
           await apiRequest("POST", "products/new/seen").catch(() => {});
           return;
@@ -779,7 +809,6 @@ function accountCardElements() {
     guestTools: byId("account-guest-tools"),
     leaveButton: byId("account-leave"),
     adminLink: /** @type {HTMLAnchorElement} */ (byId("account-admin")),
-    chooseButton: byId("account-choose"),
   };
 }
 
