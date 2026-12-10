@@ -263,7 +263,7 @@ textarea {
   .language-button {
     position: relative;
     overflow: hidden;
-    transition: color 150ms ease;
+    transition: color 250ms ease-out;
   }
 
   .language-button::before {
@@ -277,10 +277,11 @@ textarea {
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
     background: center / cover no-repeat;
     opacity: 0;
-    transform: translate(-50%, 60%) scale(0.6);
+    /* A small rise and fade with no overshoot, so the swap feels calm. */
+    transform: translate(-50%, -35%) scale(0.92);
     transition:
-      opacity 150ms ease,
-      transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      opacity 300ms ease-out,
+      transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
     pointer-events: none;
   }
 
