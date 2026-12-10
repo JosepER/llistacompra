@@ -457,6 +457,8 @@ textarea {
 /* Add-product form -------------------------------------------------------- */
 
 .add-form {
+  /* Clear the sticky search bar when "Edit product list" scrolls up here. */
+  scroll-margin-top: 80px;
   display: grid;
   gap: 12px;
   margin: 8px 0 var(--space);
@@ -1180,6 +1182,29 @@ textarea {
   max-height: min(55vh, 520px);
   margin-top: 8px;
   overflow-y: auto;
+}
+
+/* "Add a product that is not on the list": the moved add-product form. */
+.choose-add {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.choose-add summary {
+  padding: 10px 0;
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The summary already says what the form is for. */
+.choose-add .add-form > h2 {
+  display: none;
+}
+
+.choose-add .add-form {
+  margin-bottom: 0;
 }
 
 .choose-category h3 {

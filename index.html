@@ -64,7 +64,8 @@
       <div class="toolbar">
         <input type="search" id="search" class="search-input" autocomplete="off" enterkeyhint="search"
                data-i18n-placeholder="search.placeholder" data-i18n-aria-label="search.label">
-        <button type="button" id="edit-toggle" class="button secondary" aria-pressed="false"></button>
+        <!-- Only shown in edit mode, to leave it -->
+        <button type="button" id="edit-toggle" class="button primary" hidden data-i18n="edit.toggleOff"></button>
       </div>
 
       <form id="add-form" class="add-form" hidden novalidate>
@@ -122,8 +123,8 @@
         <h2 id="tools-heading" data-i18n="catalogue.heading"></h2>
         <p class="hint" data-i18n="catalogue.help"></p>
         <div class="tool-buttons">
-          <!-- Alpha only: shown when logged in -->
-          <button type="button" id="account-choose" class="button secondary" hidden data-i18n="account.choose"></button>
+          <!-- Opens the chooser dialog with an account, edit mode without -->
+          <button type="button" id="edit-list" class="button secondary" data-i18n="catalogue.editList"></button>
           <button type="button" id="export-button" class="button secondary" data-i18n="catalogue.export"></button>
           <button type="button" id="import-button" class="button secondary" data-i18n="catalogue.import"></button>
           <input type="file" id="import-file" accept=".json,application/json" hidden>
@@ -211,9 +212,11 @@
       </div>
     </form>
   </dialog>
-  <dialog id="choose-dialog" class="dialog choose-dialog">
-    <form method="dialog">
-      <h2 data-i18n="account.choose"></h2>
+  <!-- Not a form: the add-product form moves in here with an account, and
+       forms cannot nest. Only the buttons at the end close the dialog. -->
+  <dialog id="choose-dialog" class="dialog choose-dialog" aria-labelledby="choose-title">
+    <div>
+      <h2 id="choose-title" data-i18n="catalogue.editList"></h2>
       <p class="hint" data-i18n="choose.help"></p>
       <input type="search" id="choose-search" class="search-input" autocomplete="off" data-i18n-placeholder="choose.search" data-i18n-aria-label="choose.search">
       <button type="button" id="choose-groups" class="button secondary choose-groups">
@@ -239,13 +242,16 @@
         </div>
       </div>
       <div id="choose-list" class="choose-list"></div>
-      <div class="dialog-actions">
-        <button value="cancel" class="button secondary" data-i18n="common.cancel"></button>
-        <button value="save" class="button primary" data-i18n="choose.save"></button>
-      </div>
+      <details class="choose-add" id="choose-add">
+        <summary data-i18n="choose.addMissing"></summary>
+      </details>
+    </div>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="button secondary" data-i18n="common.cancel"></button>
+      <button value="save" class="button primary" data-i18n="choose.save"></button>
     </form>
   </dialog>
-  <!-- Opened from "Choose your products": whole categories and group choices -->
+  <!-- Opened from "Edit product list": whole categories and group choices -->
   <dialog id="groups-dialog" class="dialog groups-dialog" aria-labelledby="groups-title">
     <form method="dialog">
       <h2 id="groups-title" data-i18n="choose.groups"></h2>

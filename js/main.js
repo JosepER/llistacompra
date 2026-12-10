@@ -111,6 +111,7 @@ const dom = {
   uiLanguage: byId("ui-language"),
   search: /** @type {HTMLInputElement} */ (byId("search")),
   editToggle: /** @type {HTMLButtonElement} */ (byId("edit-toggle")),
+  editList: byId("edit-list"),
   addForm: /** @type {HTMLFormElement} */ (byId("add-form")),
   addName: /** @type {HTMLInputElement} */ (byId("add-name")),
   addCategory: /** @type {HTMLSelectElement} */ (byId("add-category")),
@@ -287,13 +288,13 @@ function renderShoppingList() {
 }
 
 /**
- * Redraw the edit-mode toggle and the add-product form.
+ * Redraw the "Done" button of edit mode and the add-product form. With an
+ * account the form lives in "Edit product list" and is always shown there.
  * @returns {void}
  */
 function renderEditControls() {
-  dom.editToggle.textContent = t(state.editMode ? "edit.toggleOff" : "edit.toggleOn");
-  dom.editToggle.setAttribute("aria-pressed", String(state.editMode));
-  dom.addForm.hidden = !state.editMode;
+  dom.editToggle.hidden = !state.editMode;
+  dom.addForm.hidden = !state.editMode && account === null;
   const selectedCategory = dom.addCategory.value || FALLBACK_CATEGORY_ID;
   renderCategoryOptions(dom.addCategory, state.catalogue.categories, state.uiLanguage, selectedCategory);
 }
@@ -311,7 +312,7 @@ function renderAll() {
   dom.addError.textContent = "";
   dom.groupToggle.checked = state.settings.groupByCategory;
   dom.output.shareButton.hidden = typeof navigator.share !== "function";
-  // With an account, "Choose your products" replaces "Restore defaults".
+  // With an account, "Edit product list" replaces "Restore defaults".
   dom.restoreButton.hidden = account !== null;
   account?.renderCard();
   renderEditControls();
@@ -563,6 +564,24 @@ function clearTicks() {
 // Add-product form -----------------------------------------------------------
 
 /**
+ * Enter or leave edit mode (without an account). Entering scrolls up to the
+ * add-product form, since the button is in the "Product list" card, which
+ * on phones is below the checklist.
+ * @param {boolean} isOn - True to enter edit mode.
+ * @returns {void}
+ */
+function setEditMode(isOn) {
+  state = { ...state, editMode: isOn };
+  dom.addError.textContent = "";
+  renderEditControls();
+  renderChecklistKeepingFocus();
+  if (isOn) {
+    dom.addForm.scrollIntoView({ block: "start" });
+    dom.addName.focus({ preventScroll: true });
+  }
+}
+
+/**
  * Read the names typed in the add-product form.
  * @returns {import("./i18n.js").LocalizedName} Names per language.
  */
@@ -644,6 +663,7 @@ async function addAccountProduct(names, name, categoryId) {
   if (!state.catalogue.products.some((candidate) => candidate.id === product.id)) {
     updateState({ catalogue: addProduct(state.catalogue, product) });
   }
+  account.productAdded(product);
   const shownName = localizedName(product.name, state.uiLanguage, product.createdIn);
   finishAddProduct(categoryId, t(existing ? "edit.addedShared" : "edit.addedPrivate", { name: shownName }));
 }
@@ -842,15 +862,16 @@ function wireEvents() {
     renderChecklistKeepingFocus();
   });
 
-  dom.editToggle.addEventListener("click", () => {
-    state = { ...state, editMode: !state.editMode };
-    dom.addError.textContent = "";
-    renderEditControls();
-    renderChecklistKeepingFocus();
-    if (state.editMode) {
-      dom.addName.focus();
+  // One way in to change the products: with an account it opens "Choose
+  // your products"; without, the checklist's edit mode (delete and add).
+  dom.editList.addEventListener("click", () => {
+    if (account) {
+      account.openChooser();
+      return;
     }
+    setEditMode(true);
   });
+  dom.editToggle.addEventListener("click", () => setEditMode(false));
 
   dom.addForm.addEventListener("submit", handleAddProduct);
 
