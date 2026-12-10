@@ -243,10 +243,6 @@ async function handlePeopleClick(event) {
     if (!(await confirmDialog(t("admin.newLinkConfirm", { name }), t("admin.newLink")))) return;
     const body = await call("POST", `admin/users/${encodeURIComponent(user.id)}/new-link`);
     if (body) showPersonalLink(name, body.link);
-  } else if (button.dataset.action === "toggle-voice") {
-    if (await call("PATCH", `admin/users/${encodeURIComponent(user.id)}/features`, { voice: !user.voice })) {
-      await loadPeople();
-    }
   } else if (button.dataset.action === "delete-user") {
     if (!(await confirmDialog(t("admin.deleteUserConfirm", { name }), t("admin.deleteUser")))) return;
     if (await call("DELETE", `admin/users/${encodeURIComponent(user.id)}`)) await loadPeople();

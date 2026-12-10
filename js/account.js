@@ -26,6 +26,7 @@ import {
   wasBringOffered,
 } from "./state.js";
 import { ListSync } from "./sync.js";
+import { VoiceInput } from "./voice-input.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -567,6 +568,7 @@ export class AccountSession {
   wireCard() {
     const { t } = this.app;
     byId("account-choose").addEventListener("click", () => this.openChooser());
+    new VoiceInput({ t, getLanguage: () => this.app.getState().uiLanguage }).start();
     byId("account-share").addEventListener("click", () => this.share());
     byId("account-leave").addEventListener("click", async () => {
       if (!(await confirmDialog(t("account.leaveConfirm"), t("account.leave")))) {
@@ -736,6 +738,7 @@ function accountCardElements() {
     guestTools: byId("account-guest-tools"),
     leaveButton: byId("account-leave"),
     adminLink: /** @type {HTMLAnchorElement} */ (byId("account-admin")),
+    chooseButton: byId("account-choose"),
   };
 }
 

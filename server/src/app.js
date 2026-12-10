@@ -36,7 +36,7 @@ import { DEFAULT_VOICE_SERVICES, voiceRoutes } from "./routes/voice.js";
  * @property {Doc | null} session - Current session (null on public routes).
  * @property {string[]} setCookies - Set-Cookie headers to add.
  * @property {import("./routes/voice.js").VoiceServices} services - Speech
- *   to text and Claude (fakes in tests).
+ *   to text (a fake in tests).
  */
 
 /**
@@ -154,7 +154,7 @@ async function authenticate(ctx) {
  * @param {Record<string, any>} [options.env] - Worker env.
  * @param {Date} [options.now] - Current time (tests pass a fixed one).
  * @param {import("./routes/voice.js").VoiceServices} [options.services] -
- *   Speech to text and Claude (tests pass fakes).
+ *   Speech to text (tests pass a fake).
  * @returns {Promise<Response>} The response.
  */
 export async function handleApi(request, { db, env = {}, now = new Date(), services = DEFAULT_VOICE_SERVICES }) {

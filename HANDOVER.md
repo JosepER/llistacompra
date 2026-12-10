@@ -171,47 +171,20 @@ whether more products need variants (eggs by size, pasta by shape...).
   |---|---|
   | 1. Atlas cluster, user, network access, connection string | Done (2026-12-07; the owner's existing `Cluster0`) |
   | 4a. `npm run setup-indexes` (creates the `llistacompra` database) | Done (2026-12-07) |
-  | 4b. `npm run seed` (products, categories, tags) | Not confirmed; safe to run again |
+  | 4b. `npm run seed` (products, categories, tags) | Not confirmed; safe to run again. Can run from GitHub: Actions → Alpha → Run workflow → `seed` |
   | 2. Cloudflare account and `workers.dev` subdomain | Done (2026-12-07): subdomain `jespasareig.workers.dev`, so the alpha will be at `https://llistacompra-alpha.jespasareig.workers.dev` (worker name from `server/wrangler.jsonc`). No app created in the dashboard: `npm run deploy` creates the Worker |
-  | 3. `wrangler login`, `wrangler secret put MONGODB_URI`, `npm run deploy` | To do |
+  | 3. Deploy | To do. No laptop needed once `.github/workflows/alpha.yml` is on `main`: add the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MONGODB_URI` (server/README.md, "From GitHub, without a laptop"); every push to `main` that touches the app or server then deploys |
   | 4c. `npm run create-admin -- "Josep"` (needs `ALPHA_URL` from the deploy) | To do |
   | Review and merge PRs #2, #4 and #3 | To do. Merging #3 alone covers #2 and #4; merging to `main` is safe because Pages ignores the alpha |
 
-- **Voice, stage 2 of the post-alpha plan** (started 2026-12-08, owner's
-  decision). The plan is `docs/NEXT_STAGES_PLAN.md`, section 3 (in PR #5,
-  not merged yet). **This step stops at, and includes, the confirmation
-  sheet**: the app listens, transcribes, matches what was said against
-  the household's checklist and then the central catalogue, and shows a
-  summary of the suggested changes for the person to confirm. It does
-  **not** apply the changes and does **not** create products yet; those
-  are the next step. Transcription: Workers AI Whisper. Interpretation:
-  Claude through the Claude API (needs an Anthropic Console account and
-  an `ANTHROPIC_API_KEY` Worker secret; a Claude.ai subscription does not
-  include API credits).
-
-  Built on branch `claude/project-thread-x7kyg4` (2026-12-08): microphone
-  button and "Say or type what to change" dialog, `POST voice/interpret`,
-  the checking code (`js/voice.js`) and the sheet with a disabled
-  "Apply". Behaviour: SPEC.md section 17; setup: server/README.md step 6.
-  Choices made for the plan's open questions (the owner can change them):
-  - **Agents**: the plan's recommended split. Speech to text is Whisper
-    (not an LLM), then one Claude call matches against the checklist and
-    the catalogue. The drafting call for missing products is not needed
-    until products are created.
-  - **Model**: Claude Opus 5.5 at low effort (`VOICE_MODEL` in
-    `wrangler.jsonc`), with Anthropic's refusal fallback. Haiku 5.5 is
-    about 40 times cheaper; compare them with the phrase test before
-    switching.
-  - **Who gets it**: per-account switch on the admin page, off by
-    default; the admin always has it. 30 requests per person per day.
-  - **No new dependency**: Claude is called with `fetch`, not
-    `@anthropic-ai/sdk`, because AGENTS.md needs the owner's approval
-    for a dependency. Moving to the SDK only touches `callClaude` in
-    `server/src/voice/claude.js`.
-
-  Not tried yet against the real Whisper and Claude (no key in the
-  sandbox): recordings in WebM and MP4, Catalan accuracy, and timing are
-  the first things to check after deploying with the key. Not built from
-  the plan's stage 2 yet: applying (`voice/apply`), creating products
-  (Claude drafting call), the 60-phrase test file and `eval:voice`, and
-  `voiceLogs`.
+- **Voice, first step: speech to text only** (owner's decision,
+  2026-12-10). "Choose your products" moved into the "Product list" card;
+  inside it, "Use voice" records, sends the audio to Whisper on Workers AI
+  (`POST voice/transcribe`) and shows the text. Nothing else happens with
+  the text: no Claude, no matching, no changes. SPEC.md section 16. The
+  fuller version (Claude matching against the checklist and the central
+  catalogue, and a confirmation sheet) was built on 2026-12-08 and is kept
+  as commit `a222a69` (PR #7's earlier history) for the next steps; it
+  needs an Anthropic Console account and an `ANTHROPIC_API_KEY` secret.
+  Not tried yet against the real Whisper: check a recording from an
+  iPhone (MP4) and an Android phone (WebM), in Catalan, after the deploy.

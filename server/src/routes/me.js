@@ -5,7 +5,6 @@
  */
 
 import { HttpError, sessionCookie } from "../http.js";
-import { canUseVoice } from "./voice.js";
 import { activeItems, col, deleteAccount, loadCurrentList, loadHouseholdCatalogue, loadMembers, mergePrefs } from "../store.js";
 
 // Types ----------------------------------------------------------------------
@@ -63,7 +62,6 @@ async function getMe(ctx) {
     displayName: user.displayName,
     role: user.role,
     prefs: user.prefs,
-    features: { voice: canUseVoice(user, ctx.env) },
     household: {
       id: user.householdId,
       name: household?.name ?? "",

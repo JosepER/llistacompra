@@ -74,7 +74,6 @@ async function listUsers(ctx) {
       createdAt: user.createdAt,
       lastSeenAt: user.lastSeenAt,
       deviceCount: sessions.filter((/** @type {Doc} */ session) => session.userId === user._id).length,
-      voice: user.role === "admin" || user.features?.voice === true,
     })),
   };
 }
@@ -87,27 +86,6 @@ async function listUsers(ctx) {
  */
 async function newLink(ctx) {
   return { link: await renewAccessKey(ctx.db, ctx.params.id, ctx.origin, ctx.now) };
-}
-
-/**
- * `PATCH admin/users/:id/features`: switch features on or off for one
- * person. Only voice for now, off by default (next stages plan, 3.8);
- * the admin always has it.
- * @param {Context} ctx - Request context; body `{ voice: boolean }`.
- * @returns {Promise<{ voice: boolean }>} The new setting.
- */
-async function setFeatures(ctx) {
-  if (typeof ctx.body.voice !== "boolean") {
-    throw new HttpError(400, "bad_request", "Send { voice: true | false }");
-  }
-  const result = await col(ctx.db, "users").updateOne(
-    { _id: ctx.params.id },
-    { $set: { "features.voice": ctx.body.voice } },
-  );
-  if (result.matchedCount === 0) {
-    throw new HttpError(404, "not_found", "User not found");
-  }
-  return { voice: ctx.body.voice };
 }
 
 /**
@@ -314,7 +292,6 @@ export const adminRoutes = [
   { method: "POST", path: "admin/users", access: "admin", handler: createUser },
   { method: "GET", path: "admin/users", access: "admin", handler: listUsers },
   { method: "POST", path: "admin/users/:id/new-link", access: "admin", handler: newLink },
-  { method: "PATCH", path: "admin/users/:id/features", access: "admin", handler: setFeatures },
   { method: "DELETE", path: "admin/users/:id", access: "admin", handler: deleteUser },
   { method: "GET", path: "admin/products", access: "admin", handler: listAdminProducts },
   { method: "PATCH", path: "admin/products/:id", access: "admin", handler: editProduct },

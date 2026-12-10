@@ -32,6 +32,8 @@ import { productMatches } from "./catalogue.js";
  * @property {HTMLElement} guestTools - "Log in with my link".
  * @property {HTMLElement} leaveButton - "Stop sharing".
  * @property {HTMLAnchorElement} adminLink - Link to the admin page.
+ * @property {HTMLElement} chooseButton - "Choose your products", in the
+ *   Product list card.
  */
 
 // Element builder ------------------------------------------------------------
@@ -73,6 +75,7 @@ export function renderAccountCard(elements, { me, t }) {
   elements.card.hidden = false;
   const isGuest = me === null;
   elements.memberTools.hidden = isGuest;
+  elements.chooseButton.hidden = isGuest;
   elements.moreTools.hidden = isGuest;
   elements.devices.hidden = isGuest;
   elements.guestTools.hidden = !isGuest;

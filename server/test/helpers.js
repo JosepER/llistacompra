@@ -52,7 +52,7 @@ export async function createAlpha() {
 export class Client {
   /**
    * @param {{ db: any, clock: { now: Date }, env?: Record<string, any>, services?: any }} alpha
-   *   - The alpha; tests may set `env` and fake voice `services` on it.
+   *   - The alpha; tests may set `env` and a fake voice `services` on it.
    */
   constructor(alpha) {
     this.alpha = alpha;
