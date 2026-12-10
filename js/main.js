@@ -48,7 +48,7 @@ import {
   pruneTicked,
   setTickedItem,
 } from "./shopping-list.js";
-import { fetchDefaultCatalogue, loadStoredState, prefersGuest, saveState } from "./state.js";
+import { fetchDefaultCatalogue, loadStoredState, saveState } from "./state.js";
 import { readHashParams } from "./api.js";
 import {
   AccountSession,
@@ -56,7 +56,6 @@ import {
   COMMENT_SEND_DELAY_MS,
   loadAccountData,
   prepareAlpha,
-  showGuestAccountCard,
   showWelcome,
 } from "./account.js";
 
@@ -152,9 +151,9 @@ let state;
 let translations;
 
 /**
- * The logged-in alpha account, or null in guest mode (always null on
- * GitHub Pages). With an account, changes are saved to the account
- * instead of the guest data in localStorage.
+ * The logged-in alpha account, or null on the static pre-alpha deployment
+ * (GitHub Pages). With an account, changes are saved to the account
+ * instead of the browser's localStorage.
  * @type {AccountSession | null}
  */
 let account = null;
@@ -955,35 +954,35 @@ async function start() {
     }
   });
 
-  // On the alpha address: log in from a personal link, or show the welcome
-  // screen. On GitHub Pages this answers "guest" without any request.
+  // On the static pre-alpha deployment (GitHub Pages) this answers "static"
+  // without any request. On the alpha address there is no guest mode: log
+  // in from a personal link, or show the welcome screen.
   const alpha = await prepareAlpha();
-  const { mode } = alpha.status;
-  if (mode === "welcome" && (!prefersGuest() || alpha.loginError)) {
-    renderWelcome(fallbackLanguage, alpha.loginError);
+  const { status } = alpha;
+  if (status.mode === "static") {
+    await startStatic(stored, fallbackLanguage);
     return;
   }
-  if (mode === "account" || mode === "offline") {
-    const data = await loadAccount(alpha.status);
+  if (status.mode === "account" || status.mode === "offline") {
+    const data = await loadAccount(status);
     if (data) {
       await startWithAccount(data, fallbackLanguage);
       return;
     }
   }
-  await startAsGuest(stored, fallbackLanguage);
-  if (mode === "welcome") {
-    showGuestAccountCard(t);
-  }
+  const welcomeError = status.mode === "welcome" ? status.error ?? null : "welcome.unreachable";
+  renderWelcome(fallbackLanguage, alpha.loginError ?? welcomeError);
 }
 
 /**
- * Start without an account: everything is saved in this browser (the only
- * mode on GitHub Pages).
- * @param {import("./state.js").StoredState} stored - Saved guest data.
+ * Start the static pre-alpha deployment (GitHub Pages): no account, and
+ * everything is saved in this browser.
+ * @param {import("./state.js").StoredState} stored - Data saved in this
+ *   browser.
  * @param {Language} fallbackLanguage - Language when none was saved.
  * @returns {Promise<void>}
  */
-async function startAsGuest(stored, fallbackLanguage) {
+async function startStatic(stored, fallbackLanguage) {
   // The default file is only fetched on the first visit (or after a reset);
   // afterwards the saved catalogue is the source of truth (SPEC.md, 7.2).
   const catalogue = stored.catalogue
@@ -1088,15 +1087,7 @@ function renderWelcome(language, error) {
       renderWelcome(chosen, error);
     }
   };
-  showWelcome({
-    error,
-    t: lookup,
-    onGuest: async () => {
-      dom.uiLanguage.onclick = null;
-      await startAsGuest(loadStoredState(), language);
-      showGuestAccountCard(t);
-    },
-  });
+  showWelcome({ error, t: lookup });
 }
 
 /**

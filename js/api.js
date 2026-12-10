@@ -2,7 +2,7 @@
  * Client of the alpha backend's JSON API (docs/ALPHA_BACKEND_PLAN.md,
  * section 5). URLs are relative, so the same code works on the alpha
  * address and does nothing harmful on GitHub Pages, where every call fails
- * and the app stays in guest mode.
+ * and the app runs as the static pre-alpha deployment.
  * @module api
  */
 
@@ -16,10 +16,13 @@
  */
 
 /**
- * How the app should run, found out at start-up.
+ * How the app should run, found out at start-up. `static` is the static
+ * pre-alpha deployment (GitHub Pages, no backend). On the alpha address
+ * there is no guest mode: without a session the app shows the welcome
+ * screen, with `error` when the server could not be reached.
  * @typedef {{ mode: "account", me: any }
- *   | { mode: "welcome" }
- *   | { mode: "guest" }
+ *   | { mode: "welcome", error?: string }
+ *   | { mode: "static" }
  *   | { mode: "offline" }} BackendStatus
  */
 
@@ -110,7 +113,7 @@ export async function detectBackend(hasAccountCache) {
   // The production app on GitHub Pages has no backend: do not even ask, so
   // it behaves exactly as before the alpha existed.
   if (location.hostname.endsWith("github.io")) {
-    return { mode: "guest" };
+    return { mode: "static" };
   }
   try {
     const { body } = await apiRequest("GET", "me");
@@ -122,7 +125,14 @@ export async function detectBackend(hasAccountCache) {
     if (error instanceof NetworkError && hasAccountCache) {
       return { mode: "offline" };
     }
-    return { mode: "guest" };
+    // What answered is not the API (e.g. `python3 -m http.server` while
+    // developing): run like the static pre-alpha deployment.
+    if (error instanceof NoBackendError) {
+      return { mode: "static" };
+    }
+    // The alpha needs an account (no guest mode for now), so a server that
+    // cannot be reached leaves the person on the welcome screen.
+    return { mode: "welcome", error: "welcome.unreachable" };
   }
 }
 

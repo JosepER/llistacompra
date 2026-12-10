@@ -730,6 +730,11 @@ Differences from the plan above:
 - **Database connection**: one per API request, closed after the response
   (Cloudflare's recommended pattern; about 0.3 s on the first request).
 
+Changed on 2026-12-08 at the owner's request: the alpha has **no guest
+mode** for now. The welcome screen no longer offers "Continue without
+account"; the GitHub Pages app is called the static pre-alpha deployment
+(AGENTS.md, Terminology).
+
 Not built yet: the weekly backup to R2, the GitHub Action that deploys the
 `alpha` branch (deploy is `npm run deploy` by hand), live updates, and
 editing variants from the app (the admin page can).

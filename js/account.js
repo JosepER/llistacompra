@@ -5,8 +5,9 @@
  * card. main.js owns the app state; this module talks to the API and tells
  * main.js what changed through the `AppHooks` it is given.
  *
- * On GitHub Pages none of this runs: `prepareAlpha` answers "guest" and the
- * app behaves exactly as without the alpha.
+ * On the static pre-alpha deployment (GitHub Pages) none of this runs:
+ * `prepareAlpha` answers "static" and the app behaves exactly as without
+ * the alpha.
  * @module account
  */
 
@@ -17,12 +18,11 @@ import { renderAccountCard, renderDevices, renderProductChooser } from "./render
 import { sanitizeTicked } from "./shopping-list.js";
 import {
   clearAccountCache,
-  hasGuestData,
+  hasDeviceData,
   loadAccountCache,
   loadStoredState,
   markBringOffered,
   saveAccountCache,
-  setPrefersGuest,
   wasBringOffered,
 } from "./state.js";
 import { ListSync } from "./sync.js";
@@ -151,7 +151,6 @@ export async function prepareAlpha() {
 async function logInWithKey(key) {
   try {
     await apiRequest("POST", "auth/key", { key });
-    setPrefersGuest(false);
     return null;
   } catch (error) {
     return error instanceof ApiError && error.code === "bad_key" ? "welcome.badLink" : "errors.generic";
@@ -163,10 +162,9 @@ async function logInWithKey(key) {
  * @param {object} options - Options.
  * @param {string | null} options.error - Message id to show, if any.
  * @param {(key: string) => string} options.t - Interface text lookup.
- * @param {() => void} options.onGuest - "Continue without account".
  * @returns {void}
  */
-export function showWelcome({ error, t, onGuest }) {
+export function showWelcome({ error, t }) {
   const welcome = byId("welcome");
   const form = /** @type {HTMLFormElement} */ (byId("welcome-form"));
   const input = /** @type {HTMLInputElement} */ (byId("welcome-link"));
@@ -184,11 +182,6 @@ export function showWelcome({ error, t, onGuest }) {
       return;
     }
     location.reload();
-  };
-  byId("welcome-guest").onclick = () => {
-    setPrefersGuest(true);
-    welcome.hidden = true;
-    onGuest();
   };
 }
 
@@ -482,12 +475,12 @@ export class AccountSession {
   // Bringing data and joining ------------------------------------------------
 
   /**
-   * The first time someone logs in on a device that has guest data, offer
-   * to bring it into the account (plan, 7.3).
+   * The first time someone logs in on a device that has data saved
+   * without an account, offer to bring it into the account (plan, 7.3).
    * @returns {Promise<boolean>} True when the data was brought.
    */
   async offerToBringDeviceData() {
-    if (wasBringOffered(this.me.id) || !hasGuestData()) {
+    if (wasBringOffered(this.me.id) || !hasDeviceData()) {
       return false;
     }
     markBringOffered(this.me.id);
@@ -602,7 +595,7 @@ export class AccountSession {
 
   /**
    * Forget the account on this device and go back to the welcome screen.
-   * Guest data saved before logging in is still there.
+   * Data saved on the device without an account is still there.
    * @returns {void}
    */
   forgetDevice() {
@@ -733,22 +726,7 @@ function accountCardElements() {
     memberTools: byId("account-member-tools"),
     moreTools: byId("account-more-tools"),
     devices: byId("account-devices"),
-    guestTools: byId("account-guest-tools"),
     leaveButton: byId("account-leave"),
     adminLink: /** @type {HTMLAnchorElement} */ (byId("account-admin")),
-  };
-}
-
-/**
- * Show the guest version of the account card on the alpha address, with a
- * button back to the welcome screen.
- * @param {(key: string) => string} t - Interface text lookup.
- * @returns {void}
- */
-export function showGuestAccountCard(t) {
-  renderAccountCard(accountCardElements(), { me: null, t });
-  byId("account-login").onclick = () => {
-    setPrefersGuest(false);
-    location.reload();
   };
 }

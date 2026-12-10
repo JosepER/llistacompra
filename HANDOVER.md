@@ -176,3 +176,17 @@ whether more products need variants (eggs by size, pasta by shape...).
   | 3. Deploy | To do. No laptop needed once `.github/workflows/alpha.yml` is on `main`: add the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `MONGODB_URI` (server/README.md, "From GitHub, without a laptop"); every push to `main` that touches the app or server then deploys |
   | 4c. `npm run create-admin -- "Josep"` (needs `ALPHA_URL` from the deploy) | To do |
   | Review and merge PRs #2, #4 and #3 | To do. Merging #3 alone covers #2 and #4; merging to `main` is safe because Pages ignores the alpha |
+
+- **After the alpha** (draft, not built): running the alpha without a
+  laptop (admin recovery code, deploy/seed from GitHub Actions), voice
+  requests to change the list (Workers AI Whisper + Claude), saved
+  lists such as "Weekly basics", the gaps in the household-shared list
+  (faster refresh, "sent by" state, recently sent lists), and list codes
+  (a whole list as a short text, like a card game's deck code, to share
+  or keep), and logging (errors, activity log, voice costs) on the admin
+  page. Plan and three open questions:
+  [docs/NEXT_STAGES_PLAN.md](docs/NEXT_STAGES_PLAN.md).
+- **No guest mode on the alpha** (2026-12-08, owner's decision): the
+  welcome screen only takes a personal link; "Continue without account"
+  is gone. GitHub Pages is now called the static pre-alpha deployment
+  (AGENTS.md, Terminology).
