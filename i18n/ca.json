@@ -164,7 +164,7 @@
   "admin.tagId": "Id (p. ex. gluten-free)",
   "admin.tagKind": "Tipus",
   "admin.addTag": "Desa l'etiqueta",
-  "voice.use": "Fes servir la veu",
+  "voice.use": "Fes servir la veu per afegir o treure productes de la llista",
   "voice.stop": "Atura",
   "voice.listening": "T'escolto… (queden {seconds} s). Toca Atura quan acabis.",
   "voice.working": "Ho passo a text…",
