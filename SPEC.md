@@ -740,7 +740,10 @@ person stop working. There is no email or password.
   reviewed"). The product is added at once and shows ticked in the
   dialog, so "Save" keeps it.
 - The dialog lists every product the household can have, by category,
-  with a "New" badge on recently published ones. Its "Select categories
+  with a "New" badge on recently published ones. Each category heading
+  folds or unfolds it and shows how many of its products are chosen ("6
+  of 12"); "Fold all" / "Show all" does every category at once. It opens
+  with everything unfolded, and a search shows every match unfolded. Its "Select categories
   and groups of products" button opens a second view with "Leave out meat
   and fish" / "Leave out animal products" (by product tags) and one
   checkbox per category ("6 of 12"; half-ticked when only some are

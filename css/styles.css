@@ -1207,9 +1207,40 @@ textarea {
   margin-bottom: 0;
 }
 
+.choose-list-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .choose-category h3 {
-  margin: 12px 0 4px;
+  margin: 4px 0 0;
   font-size: 1rem;
+}
+
+/* The whole heading folds or unfolds the category, like in the checklist. */
+.choose-category-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--tap-size);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.choose-category-toggle .groups-count {
+  font-weight: 400;
+}
+
+.choose-category[data-folded] .chevron {
+  transform: rotate(-90deg);
 }
 
 .choose-category ul {
