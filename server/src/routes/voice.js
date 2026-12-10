@@ -1,14 +1,17 @@
 /**
- * Speech to text for the alpha (docs/NEXT_STAGES_PLAN.md, section 3, first
- * step): `POST voice/transcribe` turns a short recording into text with
- * Whisper on Cloudflare Workers AI and returns it. Nothing else happens
- * with the text yet.
+ * Voice for the alpha (docs/NEXT_STAGES_PLAN.md, section 3), in two steps:
+ * `POST voice/transcribe` turns a short recording into text with Whisper
+ * on Cloudflare Workers AI, and `POST voice/interpret` asks Claude what
+ * that text wants changed on the list and returns checked suggestions.
+ * Neither changes anything: applying the suggestions comes later.
  * @module server/routes/voice
  */
 
 import { isSupportedLanguage, localizedName } from "../../../js/i18n.js";
+import { checkProposal, MAX_REQUEST_TEXT_LENGTH } from "../../../js/voice.js";
 import { HttpError } from "../http.js";
-import { col, loadChecklistIds, loadVisibleProducts, toAppProduct } from "../store.js";
+import { activeItems, col, loadChecklistIds, loadCurrentList, loadVisibleProducts, toAppProduct } from "../store.js";
+import { interpretWithClaude } from "../voice/claude.js";
 import { transcribeWithWhisper } from "../voice/whisper.js";
 import { currentUser } from "./me.js";
 
@@ -19,10 +22,14 @@ import { currentUser } from "./me.js";
 /** @typedef {Record<string, any>} Doc */
 
 /**
- * The outside services voice uses. The Worker uses the real one; tests
- * pass a fake through `handleApi`, so they need no network.
+ * The outside services voice uses. The Worker uses the real ones; tests
+ * pass fakes through `handleApi`, so they need no network and cost
+ * nothing.
  * @typedef {object} VoiceServices
  * @property {typeof transcribeWithWhisper} transcribe - Speech to text.
+ * @property {(env: Record<string, any>, input: import("../voice/claude.js").InterpretInput) =>
+ *   Promise<{ proposal: unknown, usage: import("../voice/claude.js").ClaudeUsage }>} interpret
+ *   - Claude's proposal.
  */
 
 // Constants ------------------------------------------------------------------
@@ -31,6 +38,9 @@ import { currentUser } from "./me.js";
  * daily allowance (plan, 3.8). */
 export const VOICE_REQUESTS_PER_DAY = 30;
 
+/** Claude requests per person per day: each costs a few cents. */
+export const INTERPRET_REQUESTS_PER_DAY = 30;
+
 /** Largest recording accepted, in bytes before base64 (about 30 s). */
 export const MAX_AUDIO_BYTES = 700_000;
 
@@ -38,24 +48,41 @@ export const MAX_AUDIO_BYTES = 700_000;
 const MAX_AUDIO_BASE64_LENGTH = Math.ceil((MAX_AUDIO_BYTES * 4) / 3);
 
 /** @type {VoiceServices} */
-export const DEFAULT_VOICE_SERVICES = Object.freeze({ transcribe: transcribeWithWhisper });
+export const DEFAULT_VOICE_SERVICES = Object.freeze({
+  transcribe: transcribeWithWhisper,
+  interpret: (env, input) => interpretWithClaude(env, input),
+});
 
 // Handler --------------------------------------------------------------------
 
 /**
  * Count one request against today's allowance.
  * @param {Context} ctx - Request context.
+ * @param {"voiceUsage" | "interpretUsage"} field - Counter on the user.
+ * @param {number} perDay - Allowance.
  * @returns {Promise<void>}
  * @throws {HttpError} 429 when today's requests are used up.
  */
-async function countRequest(ctx) {
+async function countRequest(ctx, field, perDay) {
   const user = currentUser(ctx);
   const day = ctx.now.toISOString().slice(0, 10);
-  const used = user.voiceUsage?.day === day ? user.voiceUsage.count : 0;
-  if (used >= VOICE_REQUESTS_PER_DAY) {
+  const used = user[field]?.day === day ? user[field].count : 0;
+  if (used >= perDay) {
     throw new HttpError(429, "voice_limit", "No voice requests left today");
   }
-  await col(ctx.db, "users").updateOne({ _id: user._id }, { $set: { voiceUsage: { day, count: used + 1 } } });
+  await col(ctx.db, "users").updateOne({ _id: user._id }, { $set: { [field]: { day, count: used + 1 } } });
+}
+
+/**
+ * Refuse voice when the Worker switched it off.
+ * @param {Context} ctx - Request context.
+ * @returns {void}
+ * @throws {HttpError} 503 when `VOICE_ENABLED` is "false".
+ */
+function checkEnabled(ctx) {
+  if (ctx.env.VOICE_ENABLED === "false") {
+    throw new HttpError(503, "voice_not_configured", "Voice is switched off");
+  }
 }
 
 /**
@@ -66,9 +93,7 @@ async function countRequest(ctx) {
  * @returns {Promise<{ text: string }>} The text.
  */
 async function transcribe(ctx) {
-  if (ctx.env.VOICE_ENABLED === "false") {
-    throw new HttpError(503, "voice_not_configured", "Voice is switched off");
-  }
+  checkEnabled(ctx);
   const user = currentUser(ctx);
   const audio = typeof ctx.body.audio === "string" ? ctx.body.audio : "";
   if (!audio) {
@@ -78,7 +103,7 @@ async function transcribe(ctx) {
     throw new HttpError(413, "too_large", "Recording is too long");
   }
   const language = isSupportedLanguage(ctx.body.language) ? ctx.body.language : user.prefs?.uiLanguage ?? "en";
-  await countRequest(ctx);
+  await countRequest(ctx, "voiceUsage", VOICE_REQUESTS_PER_DAY);
 
   // The household's product names help Whisper spell "skyr" or "pa de
   // pagès" right.
@@ -103,5 +128,45 @@ async function transcribe(ctx) {
   return { text };
 }
 
+/**
+ * `POST voice/interpret`: what the text wants changed on the list, as
+ * suggested actions. Claude matches it against the household's checklist
+ * first and the central catalogue second; `checkProposal` then checks
+ * every line against the real products and list. Changes nothing.
+ * @param {Context} ctx - Request context; body `{ text, language }`.
+ * @returns {Promise<{ lines: import("../../../js/voice.js").VoiceLine[] }>}
+ *   Suggested actions.
+ */
+async function interpret(ctx) {
+  checkEnabled(ctx);
+  const user = currentUser(ctx);
+  const text = typeof ctx.body.text === "string" ? ctx.body.text.trim() : "";
+  if (!text) {
+    throw new HttpError(400, "bad_request", "Send { text }");
+  }
+  if (text.length > MAX_REQUEST_TEXT_LENGTH) {
+    throw new HttpError(413, "too_large", "Text is too long");
+  }
+  const language = isSupportedLanguage(ctx.body.language) ? ctx.body.language : user.prefs?.uiLanguage ?? "en";
+  await countRequest(ctx, "interpretUsage", INTERPRET_REQUESTS_PER_DAY);
+
+  const [docs, checklistIds, list] = await Promise.all([
+    loadVisibleProducts(ctx.db, user.householdId),
+    loadChecklistIds(ctx.db, user.householdId),
+    loadCurrentList(ctx.db, user.householdId, ctx.now),
+  ]);
+  const products = docs.map((/** @type {Doc} */ doc) => ({ ...toAppProduct(doc), status: doc.status }));
+  const items = activeItems(list);
+
+  const started = Date.now();
+  const { proposal, usage } = await ctx.services.interpret(ctx.env, { transcript: text, language, products, checklistIds, items });
+  // Counts and timing only: what was said stays out of the logs.
+  console.log(JSON.stringify({ event: "voice.interpret", user: user._id.slice(0, 8), ms: Date.now() - started, ...usage }));
+  return { lines: checkProposal({ proposal, products, checklistIds, items }) };
+}
+
 /** @type {Route[]} */
-export const voiceRoutes = [{ method: "POST", path: "voice/transcribe", access: "user", handler: transcribe }];
+export const voiceRoutes = [
+  { method: "POST", path: "voice/transcribe", access: "user", handler: transcribe },
+  { method: "POST", path: "voice/interpret", access: "user", handler: interpret },
+];

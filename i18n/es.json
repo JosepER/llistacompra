@@ -175,5 +175,20 @@
   "voice.errors.voice_not_configured": "Ahora mismo la voz no está disponible en el servidor.",
   "voice.errors.voice_limit": "Ya has usado las peticiones de voz de hoy. Vuelve a probar mañana.",
   "voice.errors.voice_nothing_heard": "No se ha oído nada. Vuelve a probar más cerca del micrófono.",
-  "voice.errors.voice_failed": "No ha funcionado. Vuelve a probar."
+  "voice.errors.voice_failed": "No ha funcionado. Vuelve a probar.",
+  "voice.suggesting": "Pensando qué hay que cambiar…",
+  "voice.suggestions": "Cambios sugeridos en tu lista:",
+  "voice.notApplied": "Solo son sugerencias: tu lista no ha cambiado.",
+  "voice.nothing": "No he encontrado nada que cambiar.",
+  "voice.lineAdd": "Añadir {item}",
+  "voice.lineChange": "Cambiar {before} por {after}",
+  "voice.lineRemove": "Quitar {name}",
+  "voice.lineNew": "Producto nuevo: {item}",
+  "voice.lineAlready": "Ya está en la lista: {item}",
+  "voice.lineUnclear": "No sé bien qué significa «{heard}»",
+  "voice.noteFromCatalogue": "Del catálogo compartido: también se añadiría a tus productos.",
+  "voice.noteNew": "Aún no está en el catálogo.",
+  "voice.reasonNotOnList": "{name} no está en la lista.",
+  "voice.reasonUnknown": "Ningún producto encaja.",
+  "voice.errors.claude_not_configured": "Las sugerencias aún no están configuradas en el servidor."
 }

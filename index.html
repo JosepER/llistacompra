@@ -229,7 +229,14 @@
           </button>
           <p id="choose-voice-status" class="voice-status" role="status" aria-live="polite"></p>
         </div>
-        <p id="choose-voice-result" class="voice-transcript" hidden><span data-i18n="voice.heard"></span> <q id="choose-voice-text"></q></p>
+        <div id="choose-voice-result" hidden>
+          <p class="voice-transcript"><span data-i18n="voice.heard"></span> <q id="choose-voice-text"></q></p>
+          <div id="choose-voice-suggestions" hidden>
+            <p class="voice-suggestions-heading" data-i18n="voice.suggestions"></p>
+            <ul id="choose-voice-lines" class="voice-lines"></ul>
+          </div>
+          <p id="choose-voice-suggest-status" class="voice-status voice-suggest-status" role="status" aria-live="polite"></p>
+        </div>
       </div>
       <div id="choose-list" class="choose-list"></div>
       <div class="dialog-actions">
