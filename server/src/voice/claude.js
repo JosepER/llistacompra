@@ -29,6 +29,8 @@ import { HttpError } from "../http.js";
  *   household can see: public ones and its own suggested ones.
  * @property {Set<string>} checklistIds - Ids in the household's checklist.
  * @property {Record<string, ListItem>} items - Current list.
+ * @property {{ id: string, name: Record<string, string> }[]} [categories] -
+ *   Categories, for the category of a new product.
  */
 
 /**
@@ -67,12 +69,13 @@ Products are given one per line as: id | English name | Catalan name | Spanish n
 How to match what was said:
 1. Prefer a product in the household's checklist (listed in the request).
 2. Otherwise use another product from the central catalogue below or from the household's own products.
-3. Only when nothing fits, leave productId empty and give newName: a short product name in the language the person spoke, written like a catalogue entry ("Oat milk", "Llet de civada").
+3. Only when nothing fits, leave productId empty and give newName: a short product name in the language the person spoke, written like a catalogue entry ("Oat milk", "Llet de civada"), and categoryId: the category it belongs in, from the categories listed.
 Match by meaning, not by spelling: "llet sencera" is Milk with the whole variant; "yogur griego" is Yogurt with the Greek variant. Speech-to-text may misspell words.
 
 Fields of each action:
 - op: "add" to put a product on the list, "remove" to take it off, "set" to change the quantity, kind or comment of a product already on the list.
 - productId: exactly an id from the lists, or "".
+- categoryId: only with newName, exactly a category id from the list; otherwise "".
 - variantId: exactly one of that product's variant ids when the person named a kind it has; otherwise "". A kind the product does not have goes in comment instead.
 - quantity: the number said ("dues llets" is 2, "a dozen eggs" is 12 unless the product is sold by the dozen); 0 when no number was said.
 - comment: a short note the person asked for (brand, size, "the big ones"), in their words; otherwise "".
@@ -111,6 +114,8 @@ export function buildClaudeRequest(input, model) {
   const publicProducts = input.products
     .filter((product) => product.status !== "suggested")
     .sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Categories change rarely and are the same for everyone: cached too.
+  const categoryLines = (input.categories ?? []).map((category) => `${category.id} | ${category.name.en ?? ""}`);
   const ownProducts = input.products.filter((product) => product.status === "suggested");
   const listLines = Object.entries(input.items).map(
     ([id, item]) =>
@@ -131,7 +136,7 @@ export function buildClaudeRequest(input, model) {
       { type: "text", text: INSTRUCTIONS },
       {
         type: "text",
-        text: `<central_catalogue>\n${publicProducts.map(productLine).join("\n")}\n</central_catalogue>`,
+        text: `<categories>\n${categoryLines.join("\n")}\n</categories>\n\n<central_catalogue>\n${publicProducts.map(productLine).join("\n")}\n</central_catalogue>`,
         cache_control: { type: "ephemeral" },
       },
     ],

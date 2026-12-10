@@ -1,14 +1,16 @@
 /**
- * "Use voice" in "Choose your products" (alpha only): record what the
- * person says, send it to `POST voice/transcribe` (Whisper on Cloudflare
- * Workers AI) and show the text, then send the text to
- * `POST voice/interpret` (Claude) and show the suggested actions. Nothing
- * is applied yet (docs/NEXT_STAGES_PLAN.md, section 3).
+ * "Use voice" (alpha only): record what the person says, send it to
+ * `POST voice/transcribe` (Whisper on Cloudflare Workers AI) and show the
+ * text, then send the text to `POST voice/interpret` (Claude) and show the
+ * suggested actions. It is used twice: in "Edit product list", where the
+ * suggestions are only shown, and in the current list card, where an
+ * "Apply" button makes them (docs/NEXT_STAGES_PLAN.md, section 3).
  * @module voice-input
  */
 
 import { ApiError, apiRequest } from "./api.js";
 import { renderVoiceLines } from "./render-voice.js";
+import { isActionLine } from "./voice.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -21,7 +23,17 @@ import { renderVoiceLines } from "./render-voice.js";
  *   - Interface text lookup.
  * @property {() => Language} getLanguage - Interface language, sent to
  *   Whisper as the expected language.
+ * @property {string} prefix - Id of the record button; the other elements
+ *   use it as a prefix (`<prefix>-label`, `<prefix>-status`...).
+ * @property {string} labelKey - Interface text of the record button.
+ * @property {string} [dialogId] - Dialog the box sits in: closing it
+ *   resets the box and drops a late answer.
+ * @property {(lines: VoiceLine[]) => Promise<number>} [onApply] - Make the
+ *   suggested changes; returns how many were made. Without it the
+ *   suggestions are only shown.
  */
+
+/** @typedef {import("./voice.js").VoiceLine} VoiceLine */
 
 // Constants ------------------------------------------------------------------
 
@@ -88,7 +100,8 @@ function blobToBase64(blob) {
 // Voice input ----------------------------------------------------------------
 
 /**
- * The "Use voice" button of the "Choose your products" dialog.
+ * One "Use voice" box: a record button, what was heard and the suggested
+ * changes.
  */
 export class VoiceInput {
   /**
@@ -96,15 +109,21 @@ export class VoiceInput {
    */
   constructor(hooks) {
     this.hooks = hooks;
-    this.dialog = /** @type {HTMLDialogElement} */ (byId("choose-dialog"));
-    this.button = /** @type {HTMLButtonElement} */ (byId("choose-voice"));
-    this.label = byId("choose-voice-label");
-    this.status = byId("choose-voice-status");
-    this.result = byId("choose-voice-result");
-    this.text = byId("choose-voice-text");
-    this.suggestions = byId("choose-voice-suggestions");
-    this.lines = byId("choose-voice-lines");
-    this.suggestStatus = byId("choose-voice-suggest-status");
+    const { prefix } = hooks;
+    /** @type {HTMLDialogElement | null} */
+    this.dialog = hooks.dialogId ? byId(hooks.dialogId) : null;
+    this.button = /** @type {HTMLButtonElement} */ (byId(prefix));
+    this.label = byId(`${prefix}-label`);
+    this.status = byId(`${prefix}-status`);
+    this.result = byId(`${prefix}-result`);
+    this.text = byId(`${prefix}-text`);
+    this.suggestions = byId(`${prefix}-suggestions`);
+    this.lines = byId(`${prefix}-lines`);
+    this.suggestStatus = byId(`${prefix}-suggest-status`);
+    /** @type {HTMLButtonElement | null} */
+    this.applyButton = hooks.onApply ? byId(`${prefix}-apply`) : null;
+    /** The changes the "Apply" button would make. @type {VoiceLine[]} */
+    this.pending = [];
     /** @type {MediaRecorder | null} */
     this.recorder = null;
     /** @type {number | undefined} */
@@ -117,7 +136,7 @@ export class VoiceInput {
   }
 
   /**
-   * Wire the button; the dialog's close resets it.
+   * Wire the buttons; the dialog's close, if any, resets the box.
    * @returns {void}
    */
   start() {
@@ -129,7 +148,8 @@ export class VoiceInput {
         void this.record();
       }
     });
-    this.dialog.addEventListener("close", () => this.reset());
+    this.applyButton?.addEventListener("click", () => void this.apply());
+    this.dialog?.addEventListener("close", () => this.reset());
   }
 
   /**
@@ -146,6 +166,12 @@ export class VoiceInput {
     this.suggestions.hidden = true;
     this.lines.replaceChildren();
     this.suggestStatus.textContent = "";
+    this.pending = [];
+    if (this.applyButton) {
+      this.applyButton.hidden = true;
+      this.applyButton.disabled = false;
+    }
+    this.label.textContent = this.hooks.t(this.hooks.labelKey);
   }
 
   /**
@@ -166,7 +192,7 @@ export class VoiceInput {
       this.status.textContent = t("voice.micDenied");
       return;
     }
-    if (!this.dialog.open) {
+    if (this.dialog && !this.dialog.open) {
       stream.getTracks().forEach((track) => track.stop());
       return;
     }
@@ -185,6 +211,8 @@ export class VoiceInput {
     this.result.hidden = true;
     this.suggestions.hidden = true;
     this.suggestStatus.textContent = "";
+    this.pending = [];
+    if (this.applyButton) this.applyButton.hidden = true;
     recorder.start();
     this.button.setAttribute("aria-pressed", "true");
     this.label.textContent = t("voice.stop");
@@ -209,7 +237,7 @@ export class VoiceInput {
   stopRecorder(send) {
     window.clearInterval(this.timer);
     this.button.setAttribute("aria-pressed", "false");
-    this.label.textContent = this.hooks.t("voice.use");
+    this.label.textContent = this.hooks.t(this.hooks.labelKey);
     const recorder = this.recorder;
     this.recorder = null;
     if (!recorder) {
@@ -274,11 +302,43 @@ export class VoiceInput {
       if (number !== this.requestNumber) return;
       renderVoiceLines(this.lines, body.lines, language, t);
       this.suggestions.hidden = false;
-      this.suggestStatus.textContent = t("voice.notApplied");
+      if (!this.applyButton) {
+        this.suggestStatus.textContent = t("voice.notApplied");
+        return;
+      }
+      this.pending = body.lines.filter(isActionLine);
+      this.applyButton.hidden = this.pending.length === 0;
+      this.suggestStatus.textContent = this.pending.length > 0 ? t("voice.checkThenApply") : "";
     } catch (error) {
       if (number !== this.requestNumber) return;
       const code = error instanceof ApiError ? error.code : "";
       this.suggestStatus.textContent = KNOWN_ERRORS.has(code) ? t(`voice.errors.${code}`) : t("errors.generic");
+    }
+  }
+
+  /**
+   * Make the suggested changes (the "Apply" button), then clear the box
+   * and say how many were made.
+   * @returns {Promise<void>}
+   */
+  async apply() {
+    const { t, onApply } = this.hooks;
+    if (!onApply || !this.applyButton || this.pending.length === 0) {
+      return;
+    }
+    const number = this.requestNumber;
+    this.applyButton.disabled = true;
+    this.button.disabled = true;
+    try {
+      const count = await onApply(this.pending);
+      if (number !== this.requestNumber) return;
+      this.reset();
+      this.status.textContent = t("voice.applied", { count });
+    } catch {
+      if (number !== this.requestNumber) return;
+      this.applyButton.disabled = false;
+      this.button.disabled = false;
+      this.suggestStatus.textContent = t("voice.applyFailed");
     }
   }
 }

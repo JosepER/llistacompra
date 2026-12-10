@@ -560,7 +560,7 @@ llistacompra/
 │   ├── sync.js          # alpha: offline queue and 30-second list refresh
 │   ├── household.js     # alpha: pure helpers (member initials)
 │   ├── render-account.js # alpha: DOM of the account card and chooser
-│   ├── voice-input.js   # alpha: "Use voice" (record, text, suggestions)
+│   ├── voice-input.js   # alpha: "Use voice" (record, text, suggestions, apply)
 │   ├── voice.js         # alpha: pure checks and words of voice suggestions
 │   ├── render-voice.js  # alpha: DOM of the suggested changes
 │   ├── admin.js         # alpha: admin page (admin.html)
@@ -769,7 +769,8 @@ person stop working. There is no email or password.
   characters), which asks Claude (`VOICE_MODEL`, default
   `claude-opus-5-5`, low effort, structured JSON output, refusal
   fallback) to match it against the household's checklist first, then the
-  central catalogue, and to name a new product only if nothing fits. Plain
+  central catalogue, and to name a new product (with a category) only if
+  nothing fits. Plain
   code (`checkProposal` in `js/voice.js`) then checks every line against
   the real products and list: unknown products become "not sure" (or "new
   product" when Claude named one), kinds the product does not have are
@@ -784,6 +785,19 @@ person stop working. There is no email or password.
   the `ANTHROPIC_API_KEY` secret the text still shows, with "Suggestions
   are not set up on the server yet." Logs hold model, tokens and timing,
   never the text.
+- "Use voice to add, change or remove items" in the current list card
+  (third step of voice): the same recording, "You said: …" and suggested
+  changes, then **"Apply changes"** ("Check the changes, then tap “Apply
+  changes”…"). Applying ticks added products with the quantity, kind and
+  comment said, changes the ones already ticked and unticks removed ones.
+  A product that is not in the household's checklist joins it first, the
+  same way "Edit product list" adds it: one from the central catalogue
+  with `POST checklist/:productId`, a new one with `POST products` (a
+  suggestion only this household sees until the admin reviews it, in the
+  category Claude proposed, or "Other"). Afterwards: "Done. Changes made:
+  2." Lines that only inform ("Already on the list", "Not sure") change
+  nothing. "Use voice" in "Edit product list" still only shows its
+  suggestions.
 - Ticks, quantities, variants and comments are saved on the device first
   and sent to the server; changes made offline are sent when the
   connection is back. Per item the newest change wins.

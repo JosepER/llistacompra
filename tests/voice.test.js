@@ -27,7 +27,7 @@ const CHECKLIST = ["milk", "bread"];
  * @returns {object} Action.
  */
 function action(fields) {
-  return { op: "add", productId: "", newName: "", variantId: "", quantity: 0, comment: "", heard: "", ...fields };
+  return { op: "add", productId: "", newName: "", categoryId: "", variantId: "", quantity: 0, comment: "", heard: "", ...fields };
 }
 
 /**
@@ -93,6 +93,18 @@ test("unknown ids become 'new' with a name, 'unclear' without one", () => {
   assert.equal(created.item.quantity, 2);
   assert.equal(unknown.kind, "unclear");
   assert.equal(unknown.reason, "unknownProduct");
+});
+
+test("a new product keeps a known category, or goes in 'other'", () => {
+  const actions = [
+    action({ newName: "Oat milk", categoryId: "dairy" }),
+    action({ newName: "Kale chips", categoryId: "snacks" }),
+  ];
+  const [known, unknown] = checkProposal({
+    proposal: { actions, unclear: [] }, products: PRODUCTS, checklistIds: CHECKLIST, items: {}, categoryIds: ["dairy", "other"],
+  });
+  assert.equal(known.categoryId, "dairy");
+  assert.equal(unknown.categoryId, "other");
 });
 
 test("the later action on a product wins, in the place of the first", () => {

@@ -9,7 +9,7 @@
   <title>llistacompra</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
   <!-- Bump ?v= when the CSS changes so open browsers fetch the new file. -->
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
   <script>
     // Pre-production themes: "?theme=<name>" adds css/themes/<name>.css on
     // top of the default look (SPEC.md, 15). Without the parameter
@@ -99,6 +99,25 @@
         <div class="output-header">
           <h2 id="output-heading"><span data-i18n="list.heading"></span> <span class="count" id="ticked-count"></span></h2>
           <button type="button" id="clear-ticks" class="button text" data-i18n="list.clear"></button>
+        </div>
+        <!-- Alpha only: say what to add, change or remove; "Apply" makes it -->
+        <div class="voice-box list-voice-box" id="list-voice-box" hidden>
+          <div class="voice-record-row">
+            <button type="button" id="list-voice" class="button secondary voice-record" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+              <span id="list-voice-label" data-i18n="voice.useList"></span>
+            </button>
+            <p id="list-voice-status" class="voice-status" role="status" aria-live="polite"></p>
+          </div>
+          <div id="list-voice-result" hidden>
+            <p class="voice-transcript"><span data-i18n="voice.heard"></span> <q id="list-voice-text"></q></p>
+            <div id="list-voice-suggestions" hidden>
+              <p class="voice-suggestions-heading" data-i18n="voice.suggestions"></p>
+              <ul id="list-voice-lines" class="voice-lines"></ul>
+              <button type="button" id="list-voice-apply" class="button primary voice-apply" hidden data-i18n="voice.apply"></button>
+            </div>
+            <p id="list-voice-suggest-status" class="voice-status voice-suggest-status" role="status" aria-live="polite"></p>
+          </div>
         </div>
         <p id="output-empty" class="hint" data-i18n="list.empty"></p>
         <textarea id="output-text" class="output-text" readonly data-i18n-aria-label="list.heading"></textarea>

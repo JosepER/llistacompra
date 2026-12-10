@@ -165,6 +165,7 @@
   "admin.tagKind": "Tipus",
   "admin.addTag": "Desa l'etiqueta",
   "voice.use": "Fes servir la veu per afegir o treure productes de la llista",
+  "voice.useList": "Fes servir la veu per afegir, canviar o treure productes",
   "voice.stop": "Atura",
   "voice.listening": "T'escolto… (queden {seconds} s). Toca Atura quan acabis.",
   "voice.working": "Ho passo a text…",
@@ -187,8 +188,12 @@
   "voice.lineAlready": "Ja és a la llista: {item}",
   "voice.lineUnclear": "No sé ben bé què vol dir «{heard}»",
   "voice.noteFromCatalogue": "Del catàleg compartit: també s'afegiria als teus productes.",
-  "voice.noteNew": "Encara no és al catàleg.",
+  "voice.noteNew": "Encara no és al catàleg: s’afegiria als teus productes com a nou.",
   "voice.reasonNotOnList": "{name} no és a la llista.",
   "voice.reasonUnknown": "Cap producte hi encaixa.",
-  "voice.errors.claude_not_configured": "Els suggeriments encara no estan configurats al servidor."
+  "voice.errors.claude_not_configured": "Els suggeriments encara no estan configurats al servidor.",
+  "voice.apply": "Aplica els canvis",
+  "voice.checkThenApply": "Revisa els canvis i toca «Aplica els canvis». Els productes que no són a la teva llista de productes s’hi afegeixen.",
+  "voice.applied": "Fet. Canvis fets: {count}.",
+  "voice.applyFailed": "No s’han pogut fer tots els canvis. Torna-ho a provar."
 }

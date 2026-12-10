@@ -11,10 +11,10 @@
  */
 
 import { ApiError, apiRequest, detectBackend, keyFromPastedLink, NetworkError, readHashParams } from "./api.js";
-import { leaveOutTagged, setCategoryChosen, toExportFile } from "./catalogue.js";
+import { addProduct, findProductByName, leaveOutTagged, setCategoryChosen, toExportFile } from "./catalogue.js";
 import { memberInitials } from "./household.js";
 import { renderAccountCard, renderCategoryChooser, renderDevices, renderProductChooser } from "./render-account.js";
-import { sanitizeTicked } from "./shopping-list.js";
+import { sanitizeTicked, setTickedItem } from "./shopping-list.js";
 import {
   clearAccountCache,
   hasGuestData,
@@ -456,6 +456,71 @@ export class AccountSession {
   }
 
   /**
+   * Make the voice suggestions the person confirmed: tick, change or untick
+   * products. A product that is not in the checklist joins it first, the
+   * same way "Edit product list" adds it: one from the central catalogue
+   * is added to the checklist, a new one is created as a suggestion only
+   * this household sees until it is reviewed.
+   * @param {import("./voice.js").VoiceLine[]} lines - Lines to apply
+   *   (`add`, `change`, `remove`, `new`; others are skipped).
+   * @returns {Promise<number>} How many list items changed.
+   */
+  async applyVoiceLines(lines) {
+    const language = this.app.getState().uiLanguage;
+    let { catalogue } = this.app.getState();
+    const known = new Set(catalogue.products.map((product) => product.id));
+    /** @type {[string, import("./shopping-list.js").TickedItem | null][]} */
+    const changes = [];
+    // One at a time, in the order said: few lines, and a failure stops
+    // before the list changes.
+    for (const line of lines) {
+      if (line.kind === "remove" && line.productId) {
+        changes.push([line.productId, null]);
+        continue;
+      }
+      if (!line.item) {
+        continue;
+      }
+      let productId = line.productId ?? "";
+      if (line.kind === "new") {
+        const categoryId = line.categoryId || "other";
+        const name = line.newName ?? "";
+        const result = await this.createProduct({ [language]: name }, categoryId, language);
+        // null: a product with that name is already in the checklist.
+        const product = result?.product ?? findProductByName(catalogue.products, name);
+        if (!product) {
+          continue;
+        }
+        productId = product.id;
+        if (!known.has(productId)) {
+          catalogue = addProduct(catalogue, product);
+          known.add(productId);
+        }
+      } else if (line.kind === "add" || line.kind === "change") {
+        if (!known.has(productId)) {
+          const { body } = await this.call("POST", `checklist/${encodeURIComponent(productId)}`);
+          catalogue = addProduct(catalogue, body.product);
+          known.add(productId);
+        }
+      } else {
+        continue;
+      }
+      const { quantity, variantId, comment } = line.item;
+      changes.push([productId, { quantity, variantId, comment }]);
+    }
+    // Read the list again: it may have changed while products were added.
+    let { ticked } = this.app.getState();
+    for (const [productId, item] of changes) {
+      ticked = setTickedItem(ticked, productId, item);
+    }
+    this.app.applyRemote({ catalogue, ticked });
+    for (const [productId, item] of changes) {
+      this.itemChanged(productId, item);
+    }
+    return changes.length;
+  }
+
+  /**
    * Tell "Edit product list", when it is open, that a product was added
    * with its add-product form.
    * @param {import("./catalogue.js").Product} product - The product added
@@ -586,9 +651,21 @@ export class AccountSession {
     // With an account, adding a product belongs to "Edit product list", so
     // the add-product form moves from the checklist into that dialog.
     byId("choose-add").append(byId("add-form"));
-    /** "Use voice" in Edit product list, reset each time it opens. */
-    this.voice = new VoiceInput({ t, getLanguage: () => this.app.getState().uiLanguage });
+    const getLanguage = () => this.app.getState().uiLanguage;
+    /** "Use voice" in Edit product list (suggestions only), reset each
+     * time it opens. */
+    this.voice = new VoiceInput({ t, getLanguage, prefix: "choose-voice", labelKey: "voice.use", dialogId: "choose-dialog" });
     this.voice.start();
+    /** "Use voice" in the current list card: its "Apply" changes the list. */
+    this.listVoice = new VoiceInput({
+      t,
+      getLanguage,
+      prefix: "list-voice",
+      labelKey: "voice.useList",
+      onApply: (lines) => this.applyVoiceLines(lines),
+    });
+    byId("list-voice-box").hidden = false;
+    this.listVoice.start();
     byId("account-share").addEventListener("click", () => this.share());
     byId("account-leave").addEventListener("click", async () => {
       if (!(await confirmDialog(t("account.leaveConfirm"), t("account.leave")))) {

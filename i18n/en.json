@@ -165,6 +165,7 @@
   "admin.tagKind": "Kind",
   "admin.addTag": "Save tag",
   "voice.use": "Use voice to add or delete products from the list",
+  "voice.useList": "Use voice to add, change or remove items",
   "voice.stop": "Stop",
   "voice.listening": "Listening… ({seconds} s left). Tap Stop when you are done.",
   "voice.working": "Turning it into text…",
@@ -187,8 +188,12 @@
   "voice.lineAlready": "Already on the list: {item}",
   "voice.lineUnclear": "Not sure what “{heard}” means",
   "voice.noteFromCatalogue": "From the shared catalogue: it would join your products too.",
-  "voice.noteNew": "It is not in the catalogue yet.",
+  "voice.noteNew": "It is not in the catalogue yet: it would be added to your products as a new one.",
   "voice.reasonNotOnList": "{name} is not on the list.",
   "voice.reasonUnknown": "No product matches.",
-  "voice.errors.claude_not_configured": "Suggestions are not set up on the server yet."
+  "voice.errors.claude_not_configured": "Suggestions are not set up on the server yet.",
+  "voice.apply": "Apply changes",
+  "voice.checkThenApply": "Check the changes, then tap “Apply changes”. Products that are not in your product list are added to it.",
+  "voice.applied": "Done. Changes made: {count}.",
+  "voice.applyFailed": "Not all the changes could be made. Try again."
 }

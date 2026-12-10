@@ -1483,10 +1483,26 @@ textarea {
   }
 }
 
-/* Alpha: "Use voice" in Choose your products ------------------------------ */
+/* Alpha: "Use voice" (Edit product list and the current list) ------------- */
 
 .voice-box {
   margin: 4px 0 8px;
+}
+
+/* In the current list card: a line under it separates it from the list. */
+.list-voice-box {
+  margin: 0 0 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.voice-apply {
+  margin-top: 10px;
+}
+
+/* On the green card the page's text colour would be too dark. */
+.list-voice-box .voice-transcript q {
+  color: var(--market-paper);
 }
 
 .voice-record-row {
