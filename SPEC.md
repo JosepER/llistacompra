@@ -695,6 +695,12 @@ A separate deployment for the owner, family and friends, planned in
 [server/README.md](server/README.md). It runs the same app from a
 Cloudflare Worker, with MongoDB Atlas behind a JSON API (`api/v1/`).
 
+Deployment: every push to `main` that changes the app or `server/` runs
+the tests and deploys the Worker (`.github/workflows/alpha.yml`). The same
+workflow has a manual "Run workflow" button for `deploy`, `setup-indexes`
+and `seed`. It never creates admin accounts or links, because the
+repository's workflow logs are public.
+
 How the app decides what to do at start-up:
 
 | Where | What happens |
