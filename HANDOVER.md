@@ -168,7 +168,9 @@ whether more products need variants (eggs by size, pasta by shape...).
   13) are unanswered: everything needs approval, buttons only (no cron
   yet), Claude Opus 5.5 at medium effort (`CURATION_MODEL`), 10 runs a
   day (`CURATION_MAX_RUNS_PER_DAY`), `CURATION_ENABLED` to switch off.
-  Not built yet: daily/weekly cron, review agent, merge as a variant,
+  Owner's decision (2026-12-11): the review agent runs only when the
+  admin starts it, never on a schedule for now.
+  Not built yet: daily promote cron, review agent, merge as a variant,
   Undo (phases B to D).
 - **TODO: find which model is good enough for the catalogue agents**
   (owner's request, 2026-12-11). Build the eval of plan section 10

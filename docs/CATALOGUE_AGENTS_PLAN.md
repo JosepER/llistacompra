@@ -136,7 +136,7 @@ product" on its card).
 |---|---|---|
 | Promote | **Daily cron** (Cloudflare Cron Trigger, 03:00 Europe/Madrid) | Every suggested product with no pending proposal and created at least 1 hour ago (so the household can fix a typo first) |
 | Promote | **On demand** from admin.html: "Draft with Claude" on a suggested product, and "Draft all waiting" | Immediately; the admin sees the proposal within seconds |
-| Review | **Weekly cron** (Monday 04:00) | Full review, skipped if the catalogue has not changed since the last run |
+| Review | **No schedule** (owner's decision, 2026-12-11) | Runs only when the admin starts it; a weekly run can be added later |
 | Review | **On demand**: "Review catalogue", "Review this category", "Review this product" | Immediately |
 
 Not recommended now: running the promote agent at the moment a product is
@@ -144,7 +144,7 @@ created (with `waitUntil`). It costs the same, but most suggested
 products are fine to wait a day, and the daily run batches them into
 fewer requests. Voice products can still arrive pre-drafted (section 2).
 
-Cron needs `"triggers": { "crons": ["0 2 * * *", "0 3 * * 1"] }` in
+Cron needs `"triggers": { "crons": ["0 2 * * *"] }` (the daily promote run only) in
 `server/wrangler.jsonc` (UTC) and a `scheduled(event, env, ctx)` handler
 next to `fetch` in `server/src/index.js`. A switch `CURATION_ENABLED`
 (variable) turns both agents off; `ctx.waitUntil` keeps the run alive
@@ -348,12 +348,11 @@ input $0.20). Estimates; the runs record the real figures.
 |---|---|---|---|
 | Promote, 1 product | 6,000 in (most cached after the first), 1,500 out incl. thinking | 3 to 5 cents | 20 suggested products: about $1 |
 | Promote, 10 products in one request | 8,000 in, 6,000 out | about 15 cents | |
-| Review, full catalogue of 200 | 15,000 in, 10,000 out incl. thinking | 25 to 30 cents | weekly: about $1.20 |
-| Review, 500 products by category | | about $1 | weekly: about $4 |
+| Review, full catalogue of 200 | 15,000 in, 10,000 out incl. thinking | 25 to 30 cents | per run, only when the admin starts it |
+| Review, 500 products by category | | about $1 | per run |
 
 **Caps**: a monthly spend limit in the Anthropic console (shared with
-voice), `CURATION_MAX_RUNS_PER_DAY` (default 10 on-demand runs), and the
-weekly review skipped when nothing changed.
+voice), and `CURATION_MAX_RUNS_PER_DAY` (default 10 on-demand runs).
 
 ## 9. Safety and privacy
 
@@ -411,7 +410,7 @@ All admin only.
 |---|---|---|
 | A | `catalogueProposals`, `curationRuns`, minimal `auditLog`; `apply.js` shared with the manual admin routes; Proposals section with approve, edit, reject; promote agent **on demand** only (publish, merge, unclear); fake-Claude tests | The admin taps "Draft with Claude" on a suggested product and publishes it with three names in two taps |
 | B | `npm run eval:curation`, model decision; daily cron for promote; spend and runs on the admin page; voice call 3 uses the same drafting module | A product suggested in the evening has a proposal waiting the next morning |
-| C | Review agent on demand and weekly; rejected fingerprints; `mergeAsVariant` (merge that adds a variant and keeps list items' kind) | A planted duplicate and a wrong Spanish name show up as proposals after "Review catalogue" |
+| C | Review agent on demand only (no schedule, owner's decision); rejected fingerprints; `mergeAsVariant` (merge that adds a variant and keeps list items' kind) | A planted duplicate and a wrong Spanish name show up as proposals after "Review catalogue" |
 | D (optional) | Auto-apply per kind with Undo, if the owner wants it | Decided by question 13.1 |
 
 Each phase updates SPEC.md (admin page behaviour) and HANDOVER.md, as
@@ -421,8 +420,9 @@ AGENTS.md asks.
 
 1. **Auto-apply.** Keep approval for everything (recommended for now), or
    later let high-confidence name fixes apply on their own, with Undo?
-2. **Triggers.** Daily promote and weekly review at night, plus buttons:
-   good? Or only buttons at first (cheapest, nothing runs unattended)?
+2. **Triggers.** Decided 2026-12-11 for the review agent: only when the
+   admin starts it, no schedule for now. Still open for the promote
+   agent: a daily run at night, or buttons only?
 3. **Model.** Opus 5.5 (recommended, about $2 to $3 a month at alpha
    size) or Haiku 5.5 if the eval shows it is good enough (cents)?
 4. **Merge into a variant.** When a suggested product is a kind of an
