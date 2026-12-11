@@ -1407,6 +1407,11 @@ textarea {
   flex: 1 1 220px;
 }
 
+.admin-changes {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
 /* Start-up error ---------------------------------------------------------- */
 
 .load-error {

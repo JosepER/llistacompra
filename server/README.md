@@ -208,6 +208,13 @@ logs are public. Without the key, "Use voice" still shows the text, with
 `wrangler.jsonc` chooses the model; `VOICE_ENABLED = "false"` (a Worker
 variable) switches voice off.
 
+The same key runs the **catalogue agents** ("Proposals from Claude" on
+the admin page). `CURATION_MODEL` chooses their model,
+`CURATION_MAX_RUNS_PER_DAY` caps the runs a day (10 by default) and
+`CURATION_ENABLED = "false"` switches them off. They store proposals,
+runs and an activity log in three new collections: after deploying, run
+Actions → Alpha → **Run workflow** → `setup-indexes` once.
+
 Locally, `ANTHROPIC_API_KEY=... npm run dev:local` lets
 `POST voice/interpret` call Claude for real (real cost); recordings still
 need Workers AI, so the app's "Use voice" only works fully on Cloudflare.

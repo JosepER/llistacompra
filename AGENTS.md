@@ -22,6 +22,7 @@ mean the same thing.
 | Alpha | The app with accounts, served by the Cloudflare Worker with the database behind it |
 | Guest mode | Using the alpha without an account. Not allowed at the moment: the alpha needs a personal link |
 | Saved list | A named set of items, such as "Weekly basics", loaded into the current list in one tap |
+| Proposal | A change to the catalogue that a catalogue agent (Claude) suggests, such as publishing a suggested product, merging duplicates or fixing a name; nothing changes until the admin approves it |
 | List code | A short text such as `lc:AQAOAQEABQ…` that carries a whole list, to share or keep; like a card game's deck code |
 
 ## Project shape

@@ -5,17 +5,10 @@
  */
 
 import { validateProduct } from "../../../js/catalogue.js";
-import { SUPPORTED_LANGUAGES } from "../../../js/i18n.js";
+import { TAG_KINDS } from "../../../js/curation.js";
+import { mergeProducts, updateProduct } from "../curation/apply.js";
 import { HttpError, json } from "../http.js";
-import {
-  col,
-  createAccount,
-  deleteAccount,
-  isSafeProductId,
-  loadCategories,
-  renewAccessKey,
-  toAppProduct,
-} from "../store.js";
+import { col, createAccount, deleteAccount, loadCategories, renewAccessKey, toAppProduct } from "../store.js";
 import { currentUser } from "./me.js";
 
 // Types ----------------------------------------------------------------------
@@ -26,8 +19,8 @@ import { currentUser } from "./me.js";
 
 // Constants ------------------------------------------------------------------
 
-/** Tag kinds (plan, 4.3). */
-export const TAG_KINDS = Object.freeze(["label", "diet", "contains", "health"]);
+/** Tag kinds (plan, 4.3), shared with the catalogue agents. */
+export { TAG_KINDS };
 
 // Accounts -------------------------------------------------------------------
 
@@ -166,46 +159,7 @@ async function editProduct(ctx) {
   if (!doc) {
     throw new HttpError(404, "not_found", "Product not found");
   }
-  const categories = await loadCategories(ctx.db);
-  const { body } = ctx;
-  const validated = validateProduct(
-    {
-      id: doc._id,
-      categoryId: body.categoryId ?? doc.categoryId,
-      name: body.name ?? doc.name,
-      variants: body.variants ?? doc.variants,
-      createdIn: doc.createdIn,
-    },
-    new Set(categories.map((category) => category.id)),
-  );
-  if (typeof validated === "string") {
-    throw new HttpError(400, "bad_product", validated);
-  }
-  const tagIds = new Set((await col(ctx.db, "tags").find({}).toArray()).map((/** @type {Doc} */ tag) => tag._id));
-  const tags = body.tags ?? doc.tags ?? [];
-  if (!Array.isArray(tags) || !tags.every((tag) => tagIds.has(tag))) {
-    throw new HttpError(400, "bad_tags", "Unknown tag");
-  }
-
-  /** @type {Doc} */
-  const changes = {
-    categoryId: validated.categoryId,
-    name: validated.name,
-    variants: validated.variants ?? [],
-    tags,
-    starter: typeof body.starter === "boolean" ? body.starter : Boolean(doc.starter),
-    updatedAt: ctx.now,
-  };
-  if (body.status === "public" && doc.status === "suggested") {
-    const missing = SUPPORTED_LANGUAGES.filter((language) => !validated.name[language]);
-    if (missing.length > 0) {
-      throw new HttpError(400, "translations_missing", `Add the names in: ${missing.join(", ")}`);
-    }
-    changes.status = "public";
-    changes.publishedAt = ctx.now;
-  }
-  await col(ctx.db, "products").updateOne({ _id: doc._id }, { $set: changes });
-  return { product: { ...toAppProduct({ ...doc, ...changes }), tags, status: changes.status ?? doc.status } };
+  return { product: await updateProduct(ctx.db, ctx.now, doc, ctx.body, { user: currentUser(ctx)._id }) };
 }
 
 /**
@@ -216,47 +170,7 @@ async function editProduct(ctx) {
  * @returns {Promise<object>} `{ ok, movedHouseholds }`.
  */
 async function mergeProduct(ctx) {
-  const duplicateId = ctx.params.id;
-  const intoId = ctx.body.intoId;
-  if (typeof intoId !== "string" || intoId === duplicateId || !isSafeProductId(duplicateId)) {
-    throw new HttpError(400, "bad_request", "intoId must be another product");
-  }
-  const [duplicate, into] = await Promise.all([
-    col(ctx.db, "products").findOne({ _id: duplicateId, status: { $ne: "merged" } }),
-    col(ctx.db, "products").findOne({ _id: intoId, status: "public" }),
-  ]);
-  if (!duplicate || !into) {
-    throw new HttpError(404, "not_found", "Both products must exist; the target must be public");
-  }
-
-  const refs = await col(ctx.db, "householdProducts").find({ productId: duplicateId }).toArray();
-  for (const ref of refs) {
-    const hasTarget = await col(ctx.db, "householdProducts").findOne({ householdId: ref.householdId, productId: intoId });
-    if (hasTarget) {
-      await col(ctx.db, "householdProducts").deleteOne({ _id: ref._id });
-    } else {
-      await col(ctx.db, "householdProducts").updateOne({ _id: ref._id }, { $set: { productId: intoId } });
-    }
-  }
-
-  const lists = await col(ctx.db, "lists").find({ [`items.${duplicateId}`]: { $exists: true } }).toArray();
-  for (const list of lists) {
-    const item = list.items[duplicateId];
-    const keepTarget = list.items[intoId] && !list.items[intoId].removed;
-    /** @type {Doc} */
-    const update = { $unset: { [`items.${duplicateId}`]: "" }, $inc: { version: 1 }, $set: { updatedAt: ctx.now } };
-    if (!keepTarget && !item.removed) {
-      // Variants are per product: the duplicate's variant may not exist.
-      update.$set[`items.${intoId}`] = { ...item, variantId: "" };
-    }
-    await col(ctx.db, "lists").updateOne({ _id: list._id }, update);
-  }
-
-  await col(ctx.db, "products").updateOne(
-    { _id: duplicateId },
-    { $set: { status: "merged", mergedInto: intoId, updatedAt: ctx.now } },
-  );
-  return { ok: true, movedHouseholds: refs.length };
+  return mergeProducts(ctx.db, ctx.now, ctx.params.id, ctx.body.intoId, { user: currentUser(ctx)._id });
 }
 
 // Tags -----------------------------------------------------------------------

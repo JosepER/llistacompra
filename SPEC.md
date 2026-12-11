@@ -823,3 +823,37 @@ WhatsApp"; new link or delete per person; review suggested products (add
 translations, category, tags, starter flag, variants; "Publish for
 everyone" needs all three names; or merge into an existing product); search
 and edit shared products; add tags.
+
+**Proposals from Claude** (on the admin page; docs/CATALOGUE_AGENTS_PLAN.md).
+Two catalogue agents, both started only by the admin (never on a
+schedule), using Claude Opus 5.5:
+
+- *Promote*: "Ask Claude" on a suggested product, or "Ask Claude about all
+  waiting products" (up to 10 at a time, those without a pending
+  proposal). For each product Claude proposes one of: publish it (names in
+  English, Catalan and Spanish, category, kinds, tags; shown as filled-in
+  fields that can be changed before "Approve and publish"), merge it into
+  a shared product, merge it into a shared product **as a kind** (the
+  product gets that variant if it lacks it, and list items keep it), or
+  "not sure" (only "Dismiss").
+- *Review*: "Review with Claude" on the whole shared catalogue or one
+  category. Claude proposes merges of duplicates (also as a kind), fixes
+  ("Fix …": names, category, kinds, tags, shown as before → after lines
+  and editable fields), and things to look at (only "Dismiss"). A
+  proposal the admin rejected is not offered again, and Claude is told
+  about it (with the admin's note).
+
+Either agent may also suggest a **new category** (created just before
+"Other") or a **new tag**, with the products that belong in it; the names
+can be changed before "Approve and create". Only the admin approves:
+nothing changes until then, and every proposal can be rejected. Plain
+code checks Claude's answers first: unknown products, categories or merge
+targets drop a proposal, unknown tags are left out, a missing language
+drops it, a fix that changes nothing is dropped, and a publish with a
+name that a shared product already has becomes a low-confidence merge.
+Approving is refused when a product changed after Claude looked at it
+("ask Claude again"); approving a new category or tag keeps the product's
+other proposals valid. The admin page shows the last run and this month's
+estimated cost. At most 10 runs a day. Approvals, and the admin's own
+edits and merges, are written to an activity log with the values before
+and after.

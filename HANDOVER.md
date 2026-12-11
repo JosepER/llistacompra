@@ -135,7 +135,8 @@ Android still need a check.
 
 ## Open questions for the owner
 
-None right now. Settled on 2026-12-06: Market is the production theme;
+Catalogue curation agents: see section 13 of
+[docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md). Otherwise none. Settled on 2026-12-06: Market is the production theme;
 "Yogur de los dos" means plain yogurt, with Skyr as a separate product and
 kinds picked as variants; coconut milk is 200 ml.
 
@@ -152,6 +153,29 @@ whether more products need variants (eggs by size, pasta by shape...).
   real iPhone.
 
 ## Plans in progress
+
+- **Catalogue curation agents** (owner's request, 2026-12-11): plan in
+  [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md), built.
+  On admin.html, "Proposals from Claude": the promote agent ("Ask
+  Claude") drafts suggested products (publish with names in en/ca/es,
+  category, kinds, tags; merge; merge as a kind) and the review agent
+  ("Review with Claude", whole catalogue or one category) proposes merges,
+  fixes and things to look at. Both may suggest new categories and tags.
+  Owner's decisions: both run only when the admin starts them (no
+  schedule), only the admin approves, Claude Opus 5.5 (`CURATION_MODEL`).
+  10 runs a day (`CURATION_MAX_RUNS_PER_DAY`), `CURATION_ENABLED` to
+  switch off. Approvals and the admin's own edits and merges go to
+  `auditLog` (before/after, and which proposal). New collections need
+  `setup-indexes`. Not built: schedule, Undo, auto-apply.
+- **TODO: find which model is good enough for the catalogue agents**
+  (owner's request, 2026-12-11). Build the eval of plan section 10
+  (`server/test/curation-cases.json`, `npm run eval:curation`): about 40
+  suggested names in ca/es/en with expected decisions, plus a catalogue
+  with planted mistakes for the review agent. Run it on Opus 5.5, Sonnet
+  5.5 and Haiku 5.5 at a couple of effort levels; compare right
+  decisions, wrong merges, natural Catalan and Spanish (the owner reads
+  them) and cost per product. Pick the cheapest that meets the targets in
+  section 10, and do the same check for voice (`VOICE_MODEL`).
 
 - **Alpha with accounts**: built in PR #3 (branch
   `claude/project-thread-w47xl3`, which also holds the plan from PR #2 and,

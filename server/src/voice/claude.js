@@ -4,15 +4,12 @@
  * against the household's checklist first and the central catalogue
  * second. One Messages API request with structured outputs, so the answer
  * always parses; plain code checks it afterwards (js/voice.js).
- *
- * It uses `fetch` instead of the `@anthropic-ai/sdk` package because
- * AGENTS.md asks for the owner's approval before adding a dependency;
- * swapping in the SDK later only touches `callClaude`.
+ * The request itself is sent by server/src/claude.js.
  * @module server/voice/claude
  */
 
 import { PROPOSAL_SCHEMA } from "../../../js/voice.js";
-import { HttpError } from "../http.js";
+import { askClaudeForJson, DEFAULT_CLAUDE_MODEL } from "../claude.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -33,24 +30,12 @@ import { HttpError } from "../http.js";
  *   Categories, for the category of a new product.
  */
 
-/**
- * Token counts of one request, for the cost log.
- * @typedef {object} ClaudeUsage
- * @property {string} model - Model that answered.
- * @property {number} inputTokens - Uncached input tokens.
- * @property {number} cachedTokens - Input tokens read from the cache.
- * @property {number} outputTokens - Output tokens (thinking included).
- */
+/** @typedef {import("../claude.js").ClaudeUsage} ClaudeUsage */
 
 // Constants ------------------------------------------------------------------
 
-const API_URL = "https://api.anthropic.com/v1/messages";
-const API_VERSION = "2026-10-21";
-/** Retries a refused answer on another model instead of failing (3.4). */
-const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-
 /** Default model; `VOICE_MODEL` in wrangler.jsonc overrides it. */
-export const DEFAULT_VOICE_MODEL = "claude-opus-5-5";
+export const DEFAULT_VOICE_MODEL = DEFAULT_CLAUDE_MODEL;
 /** Matching words to a short product list is simple work: keep it fast. */
 const EFFORT = "low";
 const MAX_TOKENS = 8000;
@@ -149,41 +134,6 @@ export function buildClaudeRequest(input, model) {
 // Request --------------------------------------------------------------------
 
 /**
- * Send one Messages API request, retrying once when the API is busy.
- * @param {string} apiKey - The `ANTHROPIC_API_KEY` secret.
- * @param {object} body - Request body.
- * @param {typeof fetch} fetchImpl - `fetch` (tests pass a fake).
- * @returns {Promise<any>} The parsed response.
- * @throws {HttpError} 502 when the API fails.
- */
-async function callClaude(apiKey, body, fetchImpl) {
-  for (let attempt = 1; ; attempt += 1) {
-    const response = await fetchImpl(API_URL, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": API_VERSION,
-        "anthropic-beta": FALLBACK_BETA,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (response.ok) {
-      return response.json();
-    }
-    const retryable = response.status === 429 || response.status >= 500;
-    if (!retryable || attempt === 2) {
-      // Only the status and Anthropic's error type are logged: never the
-      // request, which holds the transcript, nor any header.
-      const error = await response.json().catch(() => null);
-      console.error(JSON.stringify({ event: "voice.claude_error", status: response.status, type: error?.error?.type }));
-      throw new HttpError(502, "voice_failed", "Claude did not answer");
-    }
-  }
-}
-
-/**
  * Ask Claude what the person wants to change.
  * @param {Record<string, any>} env - Worker env (`ANTHROPIC_API_KEY`,
  *   `VOICE_MODEL`).
@@ -191,33 +141,15 @@ async function callClaude(apiKey, body, fetchImpl) {
  * @param {typeof fetch} [fetchImpl] - `fetch` (tests pass a fake).
  * @returns {Promise<{ proposal: unknown, usage: ClaudeUsage }>} Claude's
  *   answer (still to be checked) and its token counts.
- * @throws {HttpError} 503 without a key, 502 when the answer is unusable.
+ * @throws {import("../http.js").HttpError} 503 without a key, 502 when
+ *   the answer is unusable.
  */
 export async function interpretWithClaude(env, input, fetchImpl = fetch) {
-  if (!env.ANTHROPIC_API_KEY) {
-    throw new HttpError(503, "claude_not_configured", "ANTHROPIC_API_KEY is not set");
-  }
-  const message = await callClaude(
-    env.ANTHROPIC_API_KEY,
-    buildClaudeRequest(input, env.VOICE_MODEL || DEFAULT_VOICE_MODEL),
+  const { data, usage } = await askClaudeForJson(env, buildClaudeRequest(input, env.VOICE_MODEL || DEFAULT_VOICE_MODEL), {
+    errorCode: "voice_failed",
+    logPrefix: "voice",
+    timeoutMs: TIMEOUT_MS,
     fetchImpl,
-  );
-  const usage = {
-    model: String(message.model ?? ""),
-    inputTokens: message.usage?.input_tokens ?? 0,
-    cachedTokens: message.usage?.cache_read_input_tokens ?? 0,
-    outputTokens: message.usage?.output_tokens ?? 0,
-  };
-  // Check why it stopped before reading the answer: a refusal or a cut-off
-  // answer has no usable JSON.
-  if (message.stop_reason !== "end_turn") {
-    console.error(JSON.stringify({ event: "voice.claude_stopped", stopReason: message.stop_reason, ...usage }));
-    throw new HttpError(502, "voice_failed", `Claude stopped: ${message.stop_reason}`);
-  }
-  const text = (message.content ?? []).find((/** @type {any} */ block) => block.type === "text")?.text ?? "";
-  try {
-    return { proposal: JSON.parse(text), usage };
-  } catch {
-    throw new HttpError(502, "voice_failed", "Claude's answer is not JSON");
-  }
+  });
+  return { proposal: data, usage };
 }
