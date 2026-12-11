@@ -135,7 +135,8 @@ Android still need a check.
 
 ## Open questions for the owner
 
-None right now. Settled on 2026-12-06: Market is the production theme;
+Catalogue curation agents: see section 13 of
+[docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md). Otherwise none. Settled on 2026-12-06: Market is the production theme;
 "Yogur de los dos" means plain yogurt, with Skyr as a separate product and
 kinds picked as variants; coconut milk is 200 ml.
 
@@ -152,6 +153,13 @@ whether more products need variants (eggs by size, pasta by shape...).
   real iPhone.
 
 ## Plans in progress
+
+- **Catalogue curation agents** (plan only, 2026-12-11):
+  [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md). A
+  promote agent drafts names, category, variants and tags for suggested
+  products (or proposes a merge); a review agent looks for duplicates and
+  wrong information in the catalogue. Both only write proposals that the
+  admin approves on admin.html. Open questions in its section 13.
 
 - **Alpha with accounts**: built in PR #3 (branch
   `claude/project-thread-w47xl3`, which also holds the plan from PR #2 and,
