@@ -5,6 +5,7 @@
  */
 
 import { validateProduct } from "../../../js/catalogue.js";
+import { TAG_KINDS } from "../../../js/curation.js";
 import { mergeProducts, updateProduct } from "../curation/apply.js";
 import { HttpError, json } from "../http.js";
 import { col, createAccount, deleteAccount, loadCategories, renewAccessKey, toAppProduct } from "../store.js";
@@ -18,8 +19,8 @@ import { currentUser } from "./me.js";
 
 // Constants ------------------------------------------------------------------
 
-/** Tag kinds (plan, 4.3). */
-export const TAG_KINDS = Object.freeze(["label", "diet", "contains", "health"]);
+/** Tag kinds (plan, 4.3), shared with the catalogue agents. */
+export { TAG_KINDS };
 
 // Accounts -------------------------------------------------------------------
 

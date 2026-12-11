@@ -123,13 +123,15 @@ export async function updateProduct(db, now, doc, fields, { user, via = null }) 
  * @param {Date} now - Current time.
  * @param {unknown} duplicateId - Product to fold (untrusted).
  * @param {unknown} intoId - Public product to keep (untrusted).
- * @param {Actor} actor - Who merges.
+ * @param {Actor & { variantId?: string }} actor - Who merges; with
+ *   `variantId`, list items move as that kind of the target (merge as a
+ *   variant), otherwise as "any type".
  * @returns {Promise<{ ok: true, movedHouseholds: number }>} How many
  *   households had the duplicate.
  * @throws {HttpError} 400 for bad ids, 404 when a product is missing or
  *   the target is not public.
  */
-export async function mergeProducts(db, now, duplicateId, intoId, { user, via = null }) {
+export async function mergeProducts(db, now, duplicateId, intoId, { user, via = null, variantId = "" }) {
   if (typeof duplicateId !== "string" || typeof intoId !== "string" || intoId === duplicateId || !isSafeProductId(duplicateId)) {
     throw new HttpError(400, "bad_request", "intoId must be another product");
   }
@@ -159,7 +161,7 @@ export async function mergeProducts(db, now, duplicateId, intoId, { user, via = 
     const update = { $unset: { [`items.${duplicateId}`]: "" }, $inc: { version: 1 }, $set: { updatedAt: now } };
     if (!keepTarget && !item.removed) {
       // Variants are per product: the duplicate's variant may not exist.
-      update.$set[`items.${intoId}`] = { ...item, variantId: "" };
+      update.$set[`items.${intoId}`] = { ...item, variantId };
     }
     await col(db, "lists").updateOne({ _id: list._id }, update);
   }
@@ -181,8 +183,75 @@ export async function mergeProducts(db, now, duplicateId, intoId, { user, via = 
     productId: duplicateId,
     via,
     before: { status: duplicate.status, name: duplicate.name },
-    after: { status: "merged", mergedInto: intoId },
+    after: { status: "merged", mergedInto: intoId, ...(variantId ? { asVariant: variantId } : {}) },
     movedHouseholds: refs.length,
   });
   return { ok: true, movedHouseholds: refs.length };
+}
+
+// Variants, categories and tags ----------------------------------------------
+
+/**
+ * Give a product a new variant, unless it already has one with that id.
+ * @param {Db} db - Database.
+ * @param {Date} now - Current time.
+ * @param {string} productId - Public product.
+ * @param {import("../../../js/catalogue.js").Variant} variant - The kind.
+ * @param {Actor} actor - Who adds it.
+ * @returns {Promise<void>}
+ * @throws {HttpError} 404 when the product is not public.
+ */
+export async function addVariant(db, now, productId, variant, actor) {
+  const doc = await col(db, "products").findOne({ _id: productId, status: "public" });
+  if (!doc) {
+    throw new HttpError(404, "not_found", "The product to merge into is not a shared product");
+  }
+  if ((doc.variants ?? []).some((/** @type {Doc} */ existing) => existing.id === variant.id)) {
+    return;
+  }
+  await updateProduct(db, now, doc, { variants: [...(doc.variants ?? []), variant] }, actor);
+}
+
+/**
+ * Add a category, just before "Other" so that stays last.
+ * @param {Db} db - Database.
+ * @param {Date} now - Current time.
+ * @param {{ id: string, name: Record<string, string> }} category - New
+ *   category, already checked.
+ * @param {Actor} actor - Who adds it.
+ * @returns {Promise<void>}
+ * @throws {HttpError} 409 when the id is taken.
+ */
+export async function createCategory(db, now, category, { user, via = null }) {
+  const categories = col(db, "categories");
+  if (await categories.findOne({ _id: category.id })) {
+    throw new HttpError(409, "category_exists", `There is already a category ${category.id}`);
+  }
+  const all = await categories.find({}, { sort: { position: 1 } }).toArray();
+  const other = all.find((/** @type {Doc} */ doc) => doc._id === "other");
+  const last = all.length > 0 ? all[all.length - 1].position + 1 : 0;
+  const position = other ? other.position : last;
+  if (other) {
+    await categories.updateOne({ _id: "other" }, { $set: { position: last } });
+  }
+  await categories.insertOne({ _id: category.id, name: category.name, position });
+  await audit(db, now, "category.create", { user, via, categoryId: category.id, after: { name: category.name } });
+}
+
+/**
+ * Add a tag to the vocabulary.
+ * @param {Db} db - Database.
+ * @param {Date} now - Current time.
+ * @param {{ id: string, kind: string, name: Record<string, string> }} tag
+ *   - New tag, already checked.
+ * @param {Actor} actor - Who adds it.
+ * @returns {Promise<void>}
+ * @throws {HttpError} 409 when the id is taken.
+ */
+export async function createTag(db, now, tag, { user, via = null }) {
+  if (await col(db, "tags").findOne({ _id: tag.id })) {
+    throw new HttpError(409, "tag_exists", `There is already a tag ${tag.id}`);
+  }
+  await col(db, "tags").insertOne({ _id: tag.id, kind: tag.kind, name: tag.name });
+  await audit(db, now, "tag.create", { user, via, tagId: tag.id, after: { kind: tag.kind, name: tag.name } });
 }

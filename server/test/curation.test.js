@@ -48,21 +48,22 @@ async function curationAlpha(decide) {
  * @returns {Record<string, unknown>} Decision.
  */
 function decision(fields) {
+  const { name = { en: "", ca: "", es: "" }, categoryId = "", variants = [], tags = [], ...rest } = fields;
   return {
     decision: "publish",
-    name: { en: "", ca: "", es: "" },
-    categoryId: "",
-    variants: [],
-    tags: [],
+    product: { name, categoryId, variants, tags },
     intoId: "",
+    variant: { id: "", name: { en: "", ca: "", es: "" } },
     reason: "",
     confidence: "high",
-    ...fields,
+    ...rest,
   };
 }
 
 /** Publish oat milk, merge spuds into potatoes. */
 const USUAL = (/** @type {any} */ input) => ({
+  newCategories: [],
+  newTags: [],
   decisions: input.suggested.map((/** @type {any} */ product) =>
     product.name.ca === "llet de civada"
       ? decision({
@@ -275,4 +276,170 @@ test("the promote request caches the catalogue and asks for the schema", async (
 test("cost estimate uses the model's prices", () => {
   assert.equal(estimateCostUsd({ model: "claude-opus-5-5", inputTokens: 1_000_000, cachedTokens: 0, outputTokens: 0 }), 4);
   assert.equal(estimateCostUsd({ model: "claude-haiku-5-5", inputTokens: 0, cachedTokens: 0, outputTokens: 1_000_000 }), 0.5);
+});
+
+// Variants, categories and tags ----------------------------------------------
+
+test("merging as a variant adds the kind and keeps it on the list", async () => {
+  const { alpha, admin, anna } = await curationAlpha(() => ({ decisions: [], newCategories: [], newTags: [] }));
+  const lactose = (await anna.client.call("POST", "products", { categoryId: "dairy-eggs", name: { ca: "llet sense lactosa" }, createdIn: "ca" }))
+    .body.product.id;
+  await anna.client.call("PUT", `list/items/${lactose}`, { quantity: 2, variantId: "", comment: "", updatedAt: alpha.clock.now.toISOString() });
+  alpha.services.promote = async () => ({
+    answer: {
+      decisions: [
+        decision({
+          productId: lactose,
+          decision: "mergeAsVariant",
+          intoId: "milk-brick",
+          variant: { id: "lactose-free", name: { en: "lactose-free", ca: "sense lactosa", es: "sin lactosa" } },
+        }),
+      ],
+      newCategories: [],
+      newTags: [],
+    },
+    usage: { model: "claude-opus-5-5", inputTokens: 1, cachedTokens: 0, outputTokens: 1 },
+  });
+  const run = await admin.client.call("POST", "admin/curation/promote", { productIds: [lactose] });
+  const proposal = run.body.proposals[0];
+  assert.equal(proposal.kind, "mergeAsVariant");
+  assert.equal(proposal.variant.id, "lactose-free");
+
+  const approved = await admin.client.call("POST", `admin/proposals/${proposal.id}/approve`, {});
+  assert.equal(approved.status, 200);
+  const milk = await alpha.db.collection("products").findOne({ _id: "milk-brick" });
+  assert.ok(milk.variants.some((/** @type {any} */ v) => v.id === "lactose-free" && v.name.es === "sin lactosa"));
+  const list = await anna.client.call("GET", "list");
+  assert.equal(list.body.items["milk-brick"].variantId, "lactose-free");
+  assert.equal(list.body.items["milk-brick"].quantity, 2);
+  const log = await alpha.db.collection("auditLog").findOne({ productId: lactose });
+  assert.equal(log.after.asVariant, "lactose-free");
+});
+
+test("new categories and tags are proposed, created on approval and applied", async () => {
+  const { alpha, admin, oat } = await curationAlpha((input) => ({
+    decisions: [],
+    newCategories: [
+      { id: "plant-drinks", name: { en: "Plant drinks", ca: "Begudes vegetals", es: "Bebidas vegetales" }, productIds: [input.suggested[0].id], reason: "Several plant milks." },
+      { id: "drinks", name: { en: "Drinks", ca: "Begudes", es: "Bebidas" }, productIds: [], reason: "Exists already." },
+    ],
+    newTags: [
+      { id: "gluten-free", kind: "diet", name: { en: "gluten-free", ca: "sense gluten", es: "sin gluten" }, productIds: [input.suggested[0].id, "not-sent"], reason: "Coeliac households." },
+    ],
+  }));
+  const run = await admin.client.call("POST", "admin/curation/promote", { productIds: [oat] });
+  const kinds = run.body.proposals.map((/** @type {any} */ p) => p.kind).sort();
+  assert.deepEqual(kinds, ["newCategory", "newTag"]);
+  assert.ok(run.body.notes.some((/** @type {string} */ note) => note.includes("new category drinks")));
+  const category = run.body.proposals.find((/** @type {any} */ p) => p.kind === "newCategory");
+  const tag = run.body.proposals.find((/** @type {any} */ p) => p.kind === "newTag");
+  assert.deepEqual(tag.productIds, [oat]);
+
+  const approved = await admin.client.call("POST", `admin/proposals/${category.id}/approve`, {
+    changes: { name: { en: "Plant-based drinks", ca: "Begudes vegetals", es: "Bebidas vegetales" } },
+  });
+  assert.equal(approved.status, 200);
+  const categories = await alpha.db.collection("categories").find({}, { sort: { position: 1 } }).toArray();
+  assert.equal(categories.at(-1)._id, "other", "Other stays last");
+  assert.equal(categories.at(-2).name.en, "Plant-based drinks");
+  assert.equal((await alpha.db.collection("products").findOne({ _id: oat })).categoryId, "plant-drinks");
+
+  assert.equal((await admin.client.call("POST", `admin/proposals/${tag.id}/approve`, {})).status, 200);
+  assert.ok((await alpha.db.collection("tags").findOne({ _id: "gluten-free" })).name.ca === "sense gluten");
+  assert.ok((await alpha.db.collection("products").findOne({ _id: oat })).tags.includes("gluten-free"));
+  assert.ok(await alpha.db.collection("auditLog").findOne({ event: "category.create", categoryId: "plant-drinks" }));
+});
+
+test("approving a new tag first keeps the product's publish proposal valid", async () => {
+  const { alpha, admin, oat } = await curationAlpha((input) => ({
+    ...USUAL(input),
+    newTags: [
+      { id: "plant-based", kind: "diet", name: { en: "plant-based", ca: "vegetal", es: "vegetal" }, productIds: [oat], reason: "" },
+    ],
+  }));
+  const run = await admin.client.call("POST", "admin/curation/promote", { productIds: [oat] });
+  const tag = run.body.proposals.find((/** @type {any} */ p) => p.kind === "newTag");
+  const publish = run.body.proposals.find((/** @type {any} */ p) => p.kind === "publish");
+  assert.equal((await admin.client.call("POST", `admin/proposals/${tag.id}/approve`, {})).status, 200);
+  const approved = await admin.client.call("POST", `admin/proposals/${publish.id}/approve`, {});
+  assert.equal(approved.status, 200);
+  const product = await alpha.db.collection("products").findOne({ _id: oat });
+  assert.deepEqual(product.tags.sort(), ["organic", "plant-based"]);
+  assert.equal(product.status, "public");
+});
+
+// Review agent ---------------------------------------------------------------
+
+/**
+ * A fake review answer.
+ * @param {any[]} findings - Findings.
+ * @returns {any} Answer.
+ */
+function reviewAnswer(findings) {
+  return {
+    findings: findings.map((finding) => ({
+      intoId: "",
+      variant: { id: "", name: { en: "", ca: "", es: "" } },
+      product: { name: { en: "", ca: "", es: "" }, categoryId: "", variants: [], tags: [] },
+      reason: "",
+      confidence: "high",
+      ...finding,
+    })),
+    newCategories: [],
+    newTags: [],
+  };
+}
+
+test("the review agent proposes fixes to the shared catalogue", async () => {
+  const { alpha, admin } = await curationAlpha(USUAL);
+  alpha.reviewCalls = [];
+  alpha.services.review = async (/** @type {any} */ env, /** @type {any} */ input) => {
+    alpha.reviewCalls.push(input);
+    return {
+      answer: reviewAnswer([
+        { kind: "edit", productId: "potatoes", product: { name: { en: "Potatoes", ca: "Patates", es: "Papas" }, categoryId: "fruit-veg", variants: [], tags: [] }, reason: "Spanish word." },
+        { kind: "edit", productId: "carrots", product: { name: { en: "Carrots", ca: "Pastanagues", es: "Zanahorias" }, categoryId: "fruit-veg", variants: [], tags: [] } },
+        { kind: "merge", productId: "chickpeas", intoId: "chickpeas", reason: "Same." },
+        { kind: "flag", productId: "onions", reason: "Check the plural." },
+        { kind: "edit", productId: "milk-brick", product: { name: { en: "Milk", ca: "Llet", es: "Leche" }, categoryId: "drinks", variants: [], tags: [] } },
+      ]),
+      usage: { model: "claude-opus-5-5", inputTokens: 1, cachedTokens: 0, outputTokens: 1 },
+    };
+  };
+
+  const run = await admin.client.call("POST", "admin/curation/review", { categoryId: "fruit-veg" });
+  assert.equal(run.status, 200);
+  assert.deepEqual(alpha.reviewCalls[0].reviewIds.includes("potatoes"), true);
+  assert.equal(alpha.reviewCalls[0].reviewIds.includes("milk-brick"), false);
+  const kinds = run.body.proposals.map((/** @type {any} */ p) => p.kind).sort();
+  assert.deepEqual(kinds, ["edit", "flag"], "no-op edit, self-merge and products outside the category are dropped");
+  const edit = run.body.proposals.find((/** @type {any} */ p) => p.kind === "edit");
+  assert.deepEqual(Object.keys(edit.changes), ["name"]);
+
+  // Rejected advice is not offered again, and Claude is told about it.
+  await admin.client.call("POST", `admin/proposals/${edit.id}/reject`, { note: "Patatas is right in Spain" });
+  const again = await admin.client.call("POST", "admin/curation/review", { categoryId: "fruit-veg" });
+  assert.ok(!again.body.proposals.some((/** @type {any} */ p) => p.kind === "edit"));
+  assert.match(alpha.reviewCalls[1].rejected[0], /edit:potatoes:name \(admin: Patatas is right in Spain\)/);
+
+  const flag = again.body.proposals.find((/** @type {any} */ p) => p.kind === "flag");
+  assert.equal((await admin.client.call("POST", `admin/proposals/${flag.id}/approve`, {})).status, 400);
+  assert.equal((await admin.client.call("POST", "admin/curation/review", { categoryId: "nope" })).status, 400);
+});
+
+test("approving a review edit changes the shared product for everyone", async () => {
+  const { alpha, admin, anna } = await curationAlpha(USUAL);
+  alpha.services.review = async () => ({
+    answer: reviewAnswer([
+      { kind: "edit", productId: "potatoes", product: { name: { en: "Potatoes", ca: "Patates", es: "Patatas" }, categoryId: "fruit-veg", variants: [], tags: ["organic"] } },
+    ]),
+    usage: { model: "claude-opus-5-5", inputTokens: 1, cachedTokens: 0, outputTokens: 1 },
+  });
+  const run = await admin.client.call("POST", "admin/curation/review", {});
+  const approved = await admin.client.call("POST", `admin/proposals/${run.body.proposals[0].id}/approve`, {});
+  assert.equal(approved.status, 200);
+  const potatoes = (await anna.client.call("GET", "catalogue")).body.catalogue.products.find((/** @type {any} */ p) => p.id === "potatoes");
+  assert.equal(potatoes.status ?? "public", "public");
+  const stored = await alpha.db.collection("products").findOne({ _id: "potatoes" });
+  assert.deepEqual(stored.tags, ["organic"]);
 });

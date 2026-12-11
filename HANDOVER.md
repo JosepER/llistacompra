@@ -155,23 +155,18 @@ whether more products need variants (eggs by size, pasta by shape...).
 ## Plans in progress
 
 - **Catalogue curation agents** (owner's request, 2026-12-11): plan in
-  [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md); phase A
-  built. On admin.html, "Proposals from Claude": "Ask Claude" on a
-  suggested product (or "Ask Claude about all waiting products") makes the
-  promote agent propose either publishing it (names in en/ca/es, category,
-  variants, tags) or merging it into a shared product. Nothing changes
-  until the admin approves; the fields can be edited before approving.
-  Approvals and the admin's own edits and merges go to the new `auditLog`
-  collection (before/after, and which proposal). Needs the same
-  `ANTHROPIC_API_KEY` as voice; run `setup-indexes` once for the new
-  collections. Defaults assumed while the open questions (plan, section
-  13) are unanswered: everything needs approval, buttons only (no cron
-  yet), Claude Opus 5.5 at medium effort (`CURATION_MODEL`), 10 runs a
-  day (`CURATION_MAX_RUNS_PER_DAY`), `CURATION_ENABLED` to switch off.
-  Owner's decision (2026-12-11): the review agent runs only when the
-  admin starts it, never on a schedule for now.
-  Not built yet: daily promote cron, review agent, merge as a variant,
-  Undo (phases B to D).
+  [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md), built.
+  On admin.html, "Proposals from Claude": the promote agent ("Ask
+  Claude") drafts suggested products (publish with names in en/ca/es,
+  category, kinds, tags; merge; merge as a kind) and the review agent
+  ("Review with Claude", whole catalogue or one category) proposes merges,
+  fixes and things to look at. Both may suggest new categories and tags.
+  Owner's decisions: both run only when the admin starts them (no
+  schedule), only the admin approves, Claude Opus 5.5 (`CURATION_MODEL`).
+  10 runs a day (`CURATION_MAX_RUNS_PER_DAY`), `CURATION_ENABLED` to
+  switch off. Approvals and the admin's own edits and merges go to
+  `auditLog` (before/after, and which proposal). New collections need
+  `setup-indexes`. Not built: schedule, Undo, auto-apply.
 - **TODO: find which model is good enough for the catalogue agents**
   (owner's request, 2026-12-11). Build the eval of plan section 10
   (`server/test/curation-cases.json`, `npm run eval:curation`): about 40

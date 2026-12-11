@@ -1,8 +1,10 @@
 # Plan: catalogue curation agents
 
-Status: written 2026-12-11 at the owner's request. **Phase A is built**
-(section 12), on the recommended defaults while the questions of section
-13 are open: approval for everything, buttons only, Claude Opus 5.5. Uses the words of [AGENTS.md](../AGENTS.md#terminology) and fits
+Status: written 2026-12-11 at the owner's request. **Built** the same
+day, with the owner's answers to section 13: both agents run only when the
+admin starts them, only the admin approves, Claude Opus 5.5, merge into a
+variant, and the agents may suggest new categories and tags. Not built:
+any schedule (cron), auto-apply, Undo, and the model eval (section 10). Uses the words of [AGENTS.md](../AGENTS.md#terminology) and fits
 the post-alpha plan in `docs/NEXT_STAGES_PLAN.md` (PR #5): "agent" means a
 step with its own instructions and a fixed pipeline around it, not an
 autonomous loop (section 3.5 there), and every change to shared data is
@@ -416,22 +418,15 @@ All admin only.
 Each phase updates SPEC.md (admin page behaviour) and HANDOVER.md, as
 AGENTS.md asks.
 
-## 13. Open questions for the owner
+## 13. Owner's answers (2026-12-11)
 
-1. **Auto-apply.** Keep approval for everything (recommended for now), or
-   later let high-confidence name fixes apply on their own, with Undo?
-2. **Triggers.** Decided 2026-12-11 for the review agent: only when the
-   admin starts it, no schedule for now. Still open for the promote
-   agent: a daily run at night, or buttons only?
-3. **Model.** Opus 5.5 (recommended, about $2 to $3 a month at alpha
-   size) or Haiku 5.5 if the eval shows it is good enough (cents)?
-4. **Merge into a variant.** When a suggested product is a kind of an
-   existing one ("lactose-free milk"), should the agent propose adding a
-   variant to the shared product (phase C), or always a separate product?
-5. **New categories and tags.** Should the review agent only flag that one
-   is missing (recommended), or also propose adding it?
-6. **Who approves.** Only you, as admin today, or should another person
-   (for example Gema) be able to approve proposals?
-7. **Names for these in the interface.** "Proposals" and "Catalogue
-   fixes" are placeholders; if you like them, "Proposal" can join the
-   Terminology table in AGENTS.md when phase A is built.
+1. **Auto-apply**: no. Only the admin approves.
+2. **Triggers**: both agents run only when the admin starts them, for now.
+   No cron.
+3. **Model**: Claude Opus 5.5 for now. Which model is good enough is a
+   to-do in HANDOVER.md (the eval of section 10).
+4. **Merge into a variant**: yes (`mergeAsVariant`).
+5. **New categories and tags**: the agents may suggest them; the admin
+   approves (`newCategory`, `newTag`).
+6. **Who approves**: only the admin.
+7. **Names**: "Proposal" is in the Terminology table of AGENTS.md.

@@ -20,6 +20,7 @@ import {
   renderPeople,
   renderProductEditors,
   renderProposals,
+  renderReviewScope,
   renderTags,
   variantsFromText,
 } from "./render-admin.js";
@@ -57,6 +58,8 @@ const dom = {
   proposals: byId("proposals"),
   draftAll: /** @type {HTMLButtonElement} */ (byId("draft-all")),
   curationStatus: byId("curation-status"),
+  reviewScope: /** @type {HTMLSelectElement} */ (byId("review-scope")),
+  reviewRun: /** @type {HTMLButtonElement} */ (byId("review-run")),
   review: byId("review"),
   products: byId("products"),
   productSearch: /** @type {HTMLInputElement} */ (byId("product-search")),
@@ -209,6 +212,7 @@ function drawProducts() {
  */
 function drawProposals() {
   if (!page.review) return;
+  renderReviewScope(dom.reviewScope, page.review.categories, page.language, t);
   renderProposals(dom.proposals, {
     proposals: page.proposals,
     categories: page.review.categories,
@@ -350,23 +354,40 @@ async function handleProductClick(event) {
 // Proposals ------------------------------------------------------------------
 
 /**
- * Ask Claude to draft proposals for some suggested products, or for every
- * one that has none yet. It takes a few seconds: the button says so.
+ * Run a catalogue agent. It takes a few seconds (the review agent up to a
+ * minute or two): the button says so meanwhile.
+ * @param {HTMLButtonElement} button - The button pressed.
+ * @param {string} path - `admin/curation/promote` or `.../review`.
+ * @param {Record<string, unknown>} body - What to look at.
+ * @param {string} busyKey - Message id shown on the button meanwhile.
+ * @returns {Promise<void>}
+ */
+async function runAgent(button, path, body, busyKey) {
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = t(busyKey);
+  const result = await call("POST", path, body);
+  button.disabled = false;
+  button.textContent = label;
+  if (!result) {
+    // A run that failed or timed out may still have stored something.
+    await loadProposals();
+    return;
+  }
+  showToast(result.runId ? t("admin.drafted", { count: result.proposals.length }) : t("admin.nothingToDraft"));
+  await loadProposals();
+  dom.proposals.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/**
+ * Ask Claude about some suggested products, or every one without a
+ * proposal yet.
  * @param {HTMLButtonElement} button - The button pressed.
  * @param {string[]} [productIds] - Products; all waiting when left out.
  * @returns {Promise<void>}
  */
-async function draft(button, productIds) {
-  const label = button.textContent;
-  button.disabled = true;
-  button.textContent = t("admin.drafting");
-  const body = await call("POST", "admin/curation/promote", productIds ? { productIds } : {});
-  button.disabled = false;
-  button.textContent = label;
-  if (!body) return;
-  showToast(body.runId ? t("admin.drafted", { count: body.proposals.length }) : t("admin.nothingToDraft"));
-  await loadProposals();
-  dom.proposals.scrollIntoView({ behavior: "smooth", block: "start" });
+function draft(button, productIds) {
+  return runAgent(button, "admin/curation/promote", productIds ? { productIds } : {}, "admin.drafting");
 }
 
 /**
@@ -385,9 +406,11 @@ async function handleProposalClick(event) {
   if (button.dataset.action === "approve-proposal") {
     /** @type {Record<string, unknown>} */
     const body = {};
-    if (form.dataset.kind === "publish") {
+    if (form.dataset.kind === "publish" || form.dataset.kind === "edit") {
       const { name, categoryId, tags, variants } = readProductForm(form);
       body.changes = { name, categoryId, tags, variants };
+    } else if (form.dataset.kind === "newCategory" || form.dataset.kind === "newTag") {
+      body.changes = { name: readProductForm(form).name };
     }
     if (await call("POST", `${path}/approve`, body)) showToast(t("admin.approved"));
   } else if (button.dataset.action === "reject-proposal") {
@@ -460,6 +483,9 @@ async function start() {
   dom.review.addEventListener("click", handleProductClick);
   dom.proposals.addEventListener("click", handleProposalClick);
   dom.draftAll.addEventListener("click", () => draft(dom.draftAll));
+  dom.reviewRun.addEventListener("click", () =>
+    runAgent(dom.reviewRun, "admin/curation/review", { categoryId: dom.reviewScope.value }, "admin.reviewing"),
+  );
   dom.products.addEventListener("click", handleProductClick);
   dom.tagForm.addEventListener("submit", saveTag);
   byId("person-link-copy").addEventListener("click", async () => {
