@@ -15,6 +15,7 @@ import { catalogueRoutes } from "./routes/catalogue.js";
 import { listRoutes } from "./routes/list.js";
 import { householdRoutes } from "./routes/household.js";
 import { adminRoutes } from "./routes/admin.js";
+import { curationRoutes, DEFAULT_CURATION_SERVICES } from "./routes/curation.js";
 import { DEFAULT_VOICE_SERVICES, voiceRoutes } from "./routes/voice.js";
 
 // Types ----------------------------------------------------------------------
@@ -35,8 +36,9 @@ import { DEFAULT_VOICE_SERVICES, voiceRoutes } from "./routes/voice.js";
  * @property {Doc | null} user - Logged-in user (null on public routes).
  * @property {Doc | null} session - Current session (null on public routes).
  * @property {string[]} setCookies - Set-Cookie headers to add.
- * @property {import("./routes/voice.js").VoiceServices} services - Speech
- *   to text and Claude (fakes in tests).
+ * @property {import("./routes/voice.js").VoiceServices &
+ *   Partial<import("./routes/curation.js").CurationServices>} services -
+ *   Speech to text and Claude (fakes in tests).
  */
 
 /**
@@ -66,7 +68,11 @@ const ROUTES = [
   ...householdRoutes,
   ...adminRoutes,
   ...voiceRoutes,
+  ...curationRoutes,
 ];
+
+/** The real outside services; tests pass fakes. */
+const DEFAULT_SERVICES = Object.freeze({ ...DEFAULT_VOICE_SERVICES, ...DEFAULT_CURATION_SERVICES });
 
 // Routing --------------------------------------------------------------------
 
@@ -153,11 +159,11 @@ async function authenticate(ctx) {
  * @param {import("./store.js").Db} options.db - Database.
  * @param {Record<string, any>} [options.env] - Worker env.
  * @param {Date} [options.now] - Current time (tests pass a fixed one).
- * @param {import("./routes/voice.js").VoiceServices} [options.services] -
- *   Speech to text and Claude (tests pass fakes).
+ * @param {Record<string, Function>} [options.services] - Speech to text
+ *   and Claude (tests pass fakes).
  * @returns {Promise<Response>} The response.
  */
-export async function handleApi(request, { db, env = {}, now = new Date(), services = DEFAULT_VOICE_SERVICES }) {
+export async function handleApi(request, { db, env = {}, now = new Date(), services = DEFAULT_SERVICES }) {
   const url = new URL(request.url);
   const path = url.pathname.slice(API_PREFIX.length).replace(/\/$/, "");
   /** @type {Context} */

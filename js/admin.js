@@ -14,10 +14,12 @@ import { confirmDialog } from "./account.js";
 import { detectLanguage, isSupportedLanguage, loadTranslations, SUPPORTED_LANGUAGES, translate } from "./i18n.js";
 import { applyStaticTranslations, renderLanguageSwitcher } from "./render.js";
 import {
+  renderCurationStatus,
   renderHouseholdOptions,
   renderMergeOptions,
   renderPeople,
   renderProductEditors,
+  renderProposals,
   renderTags,
   variantsFromText,
 } from "./render-admin.js";
@@ -52,6 +54,9 @@ const dom = {
   personHousehold: /** @type {HTMLSelectElement} */ (byId("person-household")),
   personLink: byId("person-link"),
   people: byId("people"),
+  proposals: byId("proposals"),
+  draftAll: /** @type {HTMLButtonElement} */ (byId("draft-all")),
+  curationStatus: byId("curation-status"),
   review: byId("review"),
   products: byId("products"),
   productSearch: /** @type {HTMLInputElement} */ (byId("product-search")),
@@ -67,8 +72,11 @@ const dom = {
 /** @type {Record<Language, Record<string, string>>} */
 let translations;
 
-/** @type {{ me: any, language: Language, users: any[], review: any, shared: any }} */
-const page = { me: null, language: "en", users: [], review: null, shared: null };
+/**
+ * @type {{ me: any, language: Language, users: any[], review: any, shared: any,
+ *   proposals: any[], runs: any }}
+ */
+const page = { me: null, language: "en", users: [], review: null, shared: null, proposals: [], runs: null };
 
 /**
  * Look up an interface string.
@@ -143,6 +151,18 @@ async function loadProducts() {
 }
 
 /**
+ * Load and draw the catalogue agents' pending proposals and last run.
+ * @returns {Promise<void>}
+ */
+async function loadProposals() {
+  const [proposals, runs] = await Promise.all([call("GET", "admin/proposals"), call("GET", "admin/curation/runs")]);
+  if (!proposals || !runs) return;
+  page.proposals = proposals.proposals;
+  page.runs = runs;
+  drawProposals();
+}
+
+/**
  * Load and draw the tags.
  * @returns {Promise<void>}
  */
@@ -183,6 +203,25 @@ function drawProducts() {
 }
 
 /**
+ * Draw the proposals. They need the categories and tags, which come with
+ * the review queue.
+ * @returns {void}
+ */
+function drawProposals() {
+  if (!page.review) return;
+  renderProposals(dom.proposals, {
+    proposals: page.proposals,
+    categories: page.review.categories,
+    tags: page.review.tags,
+    language: page.language,
+    t,
+  });
+  if (page.runs) {
+    renderCurationStatus(dom.curationStatus, page.runs.runs[0], page.runs.monthCostUsd, page.language, t);
+  }
+}
+
+/**
  * Draw the whole page in the current language.
  * @returns {void}
  */
@@ -192,6 +231,7 @@ function drawAll() {
   renderLanguageSwitcher(dom.uiLanguage, page.language);
   drawPeople();
   drawProducts();
+  drawProposals();
   loadTags();
 }
 
@@ -286,6 +326,10 @@ async function handleProductClick(event) {
   const path = `admin/products/${encodeURIComponent(productId)}`;
   const changes = readProductForm(form);
 
+  if (button.dataset.action === "draft-product") {
+    await draft(/** @type {HTMLButtonElement} */ (button), [productId]);
+    return;
+  }
   if (button.dataset.action === "save-product") {
     if (await call("PATCH", path, changes)) showToast(t("admin.saved"));
   } else if (button.dataset.action === "publish-product") {
@@ -301,6 +345,57 @@ async function handleProductClick(event) {
     return;
   }
   await loadProducts();
+}
+
+// Proposals ------------------------------------------------------------------
+
+/**
+ * Ask Claude to draft proposals for some suggested products, or for every
+ * one that has none yet. It takes a few seconds: the button says so.
+ * @param {HTMLButtonElement} button - The button pressed.
+ * @param {string[]} [productIds] - Products; all waiting when left out.
+ * @returns {Promise<void>}
+ */
+async function draft(button, productIds) {
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = t("admin.drafting");
+  const body = await call("POST", "admin/curation/promote", productIds ? { productIds } : {});
+  button.disabled = false;
+  button.textContent = label;
+  if (!body) return;
+  showToast(body.runId ? t("admin.drafted", { count: body.proposals.length }) : t("admin.nothingToDraft"));
+  await loadProposals();
+  dom.proposals.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/**
+ * Handle Approve and Reject on a proposal. A publish is approved with
+ * whatever the fields say, so the admin can fix Claude's draft first.
+ * @param {MouseEvent} event - Click event.
+ * @returns {Promise<void>}
+ */
+async function handleProposalClick(event) {
+  const button = /** @type {HTMLElement} */ (event.target).closest("[data-action]");
+  const form = button?.closest("form[data-proposal-id]");
+  if (!(button instanceof HTMLButtonElement) || !(form instanceof HTMLFormElement)) return;
+  const path = `admin/proposals/${encodeURIComponent(form.dataset.proposalId ?? "")}`;
+
+  button.disabled = true;
+  if (button.dataset.action === "approve-proposal") {
+    /** @type {Record<string, unknown>} */
+    const body = {};
+    if (form.dataset.kind === "publish") {
+      const { name, categoryId, tags, variants } = readProductForm(form);
+      body.changes = { name, categoryId, tags, variants };
+    }
+    if (await call("POST", `${path}/approve`, body)) showToast(t("admin.approved"));
+  } else if (button.dataset.action === "reject-proposal") {
+    if (await call("POST", `${path}/reject`, {})) showToast(t("admin.rejected"));
+  }
+  button.disabled = false;
+  // Stale or refused proposals change too, so reload in every case.
+  await Promise.all([loadProposals(), loadProducts()]);
 }
 
 // Tags -----------------------------------------------------------------------
@@ -363,6 +458,8 @@ async function start() {
   dom.personForm.addEventListener("submit", addPerson);
   dom.people.addEventListener("click", handlePeopleClick);
   dom.review.addEventListener("click", handleProductClick);
+  dom.proposals.addEventListener("click", handleProposalClick);
+  dom.draftAll.addEventListener("click", () => draft(dom.draftAll));
   dom.products.addEventListener("click", handleProductClick);
   dom.tagForm.addEventListener("submit", saveTag);
   byId("person-link-copy").addEventListener("click", async () => {
@@ -381,7 +478,7 @@ async function start() {
     searchTimer = window.setTimeout(loadProducts, 300);
   });
 
-  await Promise.all([loadPeople(), loadProducts()]);
+  await Promise.all([loadPeople(), loadProducts(), loadProposals()]);
   dom.admin.hidden = false;
   drawAll();
 }

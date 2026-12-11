@@ -77,10 +77,14 @@ const admin = await createAccount(db, { displayName: "Josep", role: "admin", hou
 const anna = await createAccount(db, { displayName: "Anna", role: "member", householdId: null, origin: ORIGIN, now });
 const marc = await createAccount(db, { displayName: "Marc", role: "member", householdId: anna.householdId, origin: ORIGIN, now });
 
-// Voice suggestions work locally when ANTHROPIC_API_KEY is set in the
-// shell (real Claude calls, real cost). Recordings need Workers AI, which
-// only exists on Cloudflare.
-const VOICE_ENV = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, VOICE_MODEL: process.env.VOICE_MODEL };
+// Voice suggestions and the catalogue agents work locally when
+// ANTHROPIC_API_KEY is set in the shell (real Claude calls, real cost).
+// Recordings need Workers AI, which only exists on Cloudflare.
+const CLAUDE_ENV = {
+  ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+  VOICE_MODEL: process.env.VOICE_MODEL,
+  CURATION_MODEL: process.env.CURATION_MODEL,
+};
 
 const server = createServer(async (incoming, outgoing) => {
   const url = new URL(incoming.url ?? "/", ORIGIN);
@@ -96,7 +100,7 @@ const server = createServer(async (incoming, outgoing) => {
     body: hasBody ? Buffer.concat(chunks) : undefined,
   });
   const response = url.pathname.startsWith(API_PREFIX)
-    ? await handleApi(request, { db, env: VOICE_ENV })
+    ? await handleApi(request, { db, env: CLAUDE_ENV })
     : await serveStatic(url.pathname);
   /** @type {Record<string, string | string[]>} */
   const headers = Object.fromEntries(

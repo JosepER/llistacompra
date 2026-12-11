@@ -174,19 +174,21 @@ export function renderProductEditors(container, { products, categories, tags, em
 }
 
 /**
- * One product editor.
- * @param {AdminProduct} product - Product.
+ * The editable fields of a product: names in each language, category,
+ * tags, starter flag (optional) and variants. Shared by the product
+ * editors and the proposals, so `readProductForm` in admin.js reads both.
+ * @param {{ name: Record<string, string>, categoryId: string,
+ *   tags: string[], variants?: import("./catalogue.js").Variant[],
+ *   starter?: boolean }} product - Values to show.
  * @param {import("./catalogue.js").Category[]} categories - Categories.
  * @param {Tag[]} tags - Tags.
  * @param {Language} language - Interface language.
  * @param {TranslateFn} t - Interface text lookup.
- * @returns {HTMLElement} The editor.
+ * @param {boolean} withStarter - Show the "new households start with it"
+ *   box.
+ * @returns {HTMLElement[]} The fields.
  */
-function productEditor(product, categories, tags, language, t) {
-  const meta = [t("admin.usedBy", { count: product.householdCount })];
-  if (product.suggestedBy.length > 0) {
-    meta.unshift(t("admin.suggestedBy", { names: product.suggestedBy.join(", ") }));
-  }
+function productFields(product, categories, tags, language, t, withStarter) {
   const nameFields = SUPPORTED_LANGUAGES.map((lang) =>
     createElement("label", { class: "field" }, [
       createElement("span", {}, [LANGUAGE_LABELS[lang]]),
@@ -208,6 +210,42 @@ function productEditor(product, categories, tags, language, t) {
       createElement("span", {}, [localizedName(tag.name, language)]),
     ]),
   );
+  const fields = [
+    createElement("div", { class: "admin-names" }, nameFields),
+    createElement("label", { class: "field" }, [createElement("span", {}, [t("edit.category")]), categorySelect]),
+    createElement("fieldset", { class: "admin-tags" }, [createElement("legend", {}, [t("admin.tags")]), ...tagBoxes]),
+  ];
+  if (withStarter) {
+    fields.push(
+      createElement("label", { class: "checkbox-option" }, [
+        createElement("input", { type: "checkbox", name: "starter", checked: Boolean(product.starter) }),
+        createElement("span", {}, [t("admin.starter")]),
+      ]),
+    );
+  }
+  fields.push(
+    createElement("label", { class: "field" }, [
+      createElement("span", {}, [t("admin.variants")]),
+      createElement("textarea", { name: "variants", rows: "3" }, [variantsToText(product.variants ?? [])]),
+    ]),
+  );
+  return fields;
+}
+
+/**
+ * One product editor.
+ * @param {AdminProduct} product - Product.
+ * @param {import("./catalogue.js").Category[]} categories - Categories.
+ * @param {Tag[]} tags - Tags.
+ * @param {Language} language - Interface language.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {HTMLElement} The editor.
+ */
+function productEditor(product, categories, tags, language, t) {
+  const meta = [t("admin.usedBy", { count: product.householdCount })];
+  if (product.suggestedBy.length > 0) {
+    meta.unshift(t("admin.suggestedBy", { names: product.suggestedBy.join(", ") }));
+  }
   const buttons = createElement("div", { class: "tool-buttons" }, [
     createElement("button", { type: "button", class: "button secondary", "data-action": "save-product" }, [t("admin.save")]),
   ]);
@@ -215,6 +253,9 @@ function productEditor(product, categories, tags, language, t) {
     buttons.append(
       createElement("button", { type: "button", class: "button primary", "data-action": "publish-product" }, [
         t("admin.publish"),
+      ]),
+      createElement("button", { type: "button", class: "button secondary", "data-action": "draft-product" }, [
+        t("admin.draftOne"),
       ]),
     );
   }
@@ -229,20 +270,123 @@ function productEditor(product, categories, tags, language, t) {
   return createElement("form", { class: "admin-product", "data-product-id": product.id }, [
     createElement("h3", {}, [localizedName(product.name, language, product.createdIn)]),
     createElement("p", { class: "hint" }, [`${product.id} · ${meta.join(" · ")}`]),
-    createElement("div", { class: "admin-names" }, nameFields),
-    createElement("label", { class: "field" }, [createElement("span", {}, [t("edit.category")]), categorySelect]),
-    createElement("fieldset", { class: "admin-tags" }, [createElement("legend", {}, [t("admin.tags")]), ...tagBoxes]),
-    createElement("label", { class: "checkbox-option" }, [
-      createElement("input", { type: "checkbox", name: "starter", checked: product.starter }),
-      createElement("span", {}, [t("admin.starter")]),
-    ]),
-    createElement("label", { class: "field" }, [
-      createElement("span", {}, [t("admin.variants")]),
-      createElement("textarea", { name: "variants", rows: "3" }, [variantsToText(product.variants ?? [])]),
-    ]),
+    ...productFields(product, categories, tags, language, t, true),
     buttons,
     product.status === "merged" ? "" : merge,
   ]);
+}
+
+// Proposals ------------------------------------------------------------------
+
+/**
+ * A proposal of a catalogue agent, as `GET admin/proposals` lists it.
+ * @typedef {object} Proposal
+ * @property {string} id - Proposal id.
+ * @property {"publish" | "merge" | "unclear"} kind - What approving does.
+ * @property {string} productId - The suggested product.
+ * @property {{ name: Record<string, string>, categoryId: string,
+ *   createdIn: string | null } | null} before - The product when Claude
+ *   looked at it.
+ * @property {{ name: Record<string, string>, categoryId: string,
+ *   variants: import("./catalogue.js").Variant[], tags: string[] } | null}
+ *   changes - What publishing writes.
+ * @property {{ id: string, name: Record<string, string> } | null} into -
+ *   Merge target.
+ * @property {string} reason - Claude's reason.
+ * @property {"high" | "medium" | "low"} confidence - How sure Claude is.
+ */
+
+/**
+ * Draw the pending proposals: a publish shows the product's fields filled
+ * with Claude's draft, which the admin can change before approving.
+ * @param {HTMLElement} container - Where to draw.
+ * @param {object} view - What to show.
+ * @param {Proposal[]} view.proposals - Pending proposals.
+ * @param {import("./catalogue.js").Category[]} view.categories - Categories.
+ * @param {Tag[]} view.tags - Tag vocabulary.
+ * @param {Language} view.language - Interface language.
+ * @param {TranslateFn} view.t - Interface text lookup.
+ * @returns {void}
+ */
+export function renderProposals(container, { proposals, categories, tags, language, t }) {
+  if (proposals.length === 0) {
+    container.replaceChildren(createElement("p", { class: "hint" }, [t("admin.proposalsEmpty")]));
+    return;
+  }
+  container.replaceChildren(...proposals.map((proposal) => proposalCard(proposal, categories, tags, language, t)));
+}
+
+/**
+ * One proposal.
+ * @param {Proposal} proposal - Proposal.
+ * @param {import("./catalogue.js").Category[]} categories - Categories.
+ * @param {Tag[]} tags - Tags.
+ * @param {Language} language - Interface language.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {HTMLElement} The card.
+ */
+function proposalCard(proposal, categories, tags, language, t) {
+  const typed = proposal.before
+    ? localizedName(proposal.before.name, language, proposal.before.createdIn ?? undefined)
+    : proposal.productId;
+  const into = proposal.into ? localizedName(proposal.into.name, language) : "";
+  const titles = {
+    publish: t("admin.proposalPublish", { name: typed }),
+    merge: t("admin.proposalMerge", { name: typed, into }),
+    unclear: t("admin.proposalUnclear", { name: typed }),
+  };
+  const children = [
+    createElement("h3", {}, [titles[proposal.kind] ?? typed]),
+    createElement("p", { class: "hint" }, [
+      [t(`admin.confidence.${proposal.confidence}`), proposal.reason].filter(Boolean).join(" · "),
+    ]),
+  ];
+  if (proposal.kind === "publish" && proposal.changes) {
+    children.push(...productFields(proposal.changes, categories, tags, language, t, false));
+  }
+  const approveLabels = { publish: t("admin.approvePublish"), merge: t("admin.approveMerge") };
+  const buttons = createElement("div", { class: "tool-buttons" });
+  if (proposal.kind !== "unclear") {
+    buttons.append(
+      createElement("button", { type: "button", class: "button primary", "data-action": "approve-proposal" }, [
+        approveLabels[proposal.kind],
+      ]),
+    );
+  }
+  buttons.append(
+    createElement("button", { type: "button", class: "button secondary", "data-action": "reject-proposal" }, [
+      proposal.kind === "unclear" ? t("admin.dismiss") : t("admin.reject"),
+    ]),
+  );
+  children.push(buttons);
+  return createElement(
+    "form",
+    { class: "admin-product", "data-proposal-id": proposal.id, "data-kind": proposal.kind },
+    children,
+  );
+}
+
+/**
+ * Say when Claude last ran and what this month cost.
+ * @param {HTMLElement} element - The status line.
+ * @param {{ startedAt: string, examined: number, costUsd: number } | undefined} lastRun
+ *   - The newest run.
+ * @param {number} monthCostUsd - Cost this month.
+ * @param {Language} language - Interface language.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {void}
+ */
+export function renderCurationStatus(element, lastRun, monthCostUsd, language, t) {
+  if (!lastRun) {
+    element.textContent = "";
+    return;
+  }
+  const date = new Date(lastRun.startedAt).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
+  element.textContent = t("admin.lastRun", {
+    date,
+    count: lastRun.examined,
+    cost: `$${monthCostUsd.toFixed(2)}`,
+  });
 }
 
 /**

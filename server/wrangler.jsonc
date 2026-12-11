@@ -29,7 +29,8 @@
     // Claude model that turns what was said into suggested actions
     // (docs/NEXT_STAGES_PLAN.md, 3.4). Its key is the ANTHROPIC_API_KEY
     // secret, never here: the repository is public.
-    "VOICE_MODEL": "claude-opus-5-5"
+    "VOICE_MODEL": "claude-opus-5-5",
+    "CURATION_MODEL": "claude-opus-5-5"
   },
   "observability": { "enabled": true }
 }

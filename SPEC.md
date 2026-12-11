@@ -823,3 +823,21 @@ WhatsApp"; new link or delete per person; review suggested products (add
 translations, category, tags, starter flag, variants; "Publish for
 everyone" needs all three names; or merge into an existing product); search
 and edit shared products; add tags.
+
+**Proposals from Claude** (on the admin page; docs/CATALOGUE_AGENTS_PLAN.md):
+"Ask Claude" on a suggested product, or "Ask Claude about all waiting
+products" (up to 10 at a time, those without a pending proposal), sends
+their names, the categories, the tags and the shared catalogue to Claude
+(never who suggested them). For each product Claude proposes one of:
+publish (names in English, Catalan and Spanish, category, variants, tags;
+the fields are shown filled in and can be changed before "Approve and
+publish"), merge into a shared product ("Approve the merge"), or "not
+sure" (only "Dismiss"). Every proposal can be rejected. Nothing changes
+until the admin approves. Plain code checks Claude's answer first: unknown
+categories or merge targets drop the proposal, unknown tags are left out,
+a missing language drops it, and a name that a shared product already has
+becomes a low-confidence merge. Approving is refused when the household
+changed the product after Claude looked at it ("ask Claude again"). The
+line under the button shows the last run and this month's estimated cost.
+At most 10 runs a day. Approvals, and the admin's own edits and merges,
+are written to an activity log with the values before and after.

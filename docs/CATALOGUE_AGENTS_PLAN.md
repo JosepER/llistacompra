@@ -1,7 +1,8 @@
 # Plan: catalogue curation agents
 
-Status: **plan only**, nothing built. Written 2026-12-11 at the owner's
-request. Uses the words of [AGENTS.md](../AGENTS.md#terminology) and fits
+Status: written 2026-12-11 at the owner's request. **Phase A is built**
+(section 12), on the recommended defaults while the questions of section
+13 are open: approval for everything, buttons only, Claude Opus 5.5. Uses the words of [AGENTS.md](../AGENTS.md#terminology) and fits
 the post-alpha plan in `docs/NEXT_STAGES_PLAN.md` (PR #5): "agent" means a
 step with its own instructions and a fixed pipeline around it, not an
 autonomous loop (section 3.5 there), and every change to shared data is

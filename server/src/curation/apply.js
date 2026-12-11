@@ -1,0 +1,188 @@
+/**
+ * The two writes that change the shared catalogue: edit (and publish) a
+ * product, and merge one product into another. The admin's own buttons
+ * and approved proposals of the catalogue agents both go through here, so
+ * there is one set of checks and every change lands in the activity log
+ * (docs/CATALOGUE_AGENTS_PLAN.md, sections 5 and 6.3).
+ * @module server/curation/apply
+ */
+
+import { validateProduct } from "../../../js/catalogue.js";
+import { SUPPORTED_LANGUAGES } from "../../../js/i18n.js";
+import { HttpError } from "../http.js";
+import { audit } from "../log.js";
+import { col, isSafeProductId, loadCategories, toAppProduct } from "../store.js";
+
+// Types ----------------------------------------------------------------------
+
+/** @typedef {Record<string, any>} Doc */
+/** @typedef {{ collection: (name: string) => any }} Db */
+/** @typedef {import("../log.js").Via} Via */
+
+/**
+ * Who makes a change.
+ * @typedef {object} Actor
+ * @property {string} user - Admin's user id.
+ * @property {Via} [via] - The approved proposal, or null for a manual edit.
+ */
+
+/** Fields the activity log compares before and after an edit. */
+const EDITABLE_FIELDS = Object.freeze(["categoryId", "name", "variants", "tags", "starter", "status"]);
+
+// Edit -----------------------------------------------------------------------
+
+/**
+ * Only the fields that differ, as `{ before, after }`.
+ * @param {Doc} before - Product before.
+ * @param {Doc} after - Product after.
+ * @returns {{ before: Doc, after: Doc }} The changed fields.
+ */
+function changedFields(before, after) {
+  /** @type {{ before: Doc, after: Doc }} */
+  const diff = { before: {}, after: {} };
+  for (const field of EDITABLE_FIELDS) {
+    if (JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null)) {
+      diff.before[field] = before[field] ?? null;
+      diff.after[field] = after[field] ?? null;
+    }
+  }
+  return diff;
+}
+
+/**
+ * Edit a product, and publish it when `fields.status` is "public". Every
+ * household that has it sees the change, since they all point to the same
+ * document.
+ * @param {Db} db - Database.
+ * @param {Date} now - Current time.
+ * @param {Doc} doc - The stored product (not merged).
+ * @param {Doc} fields - Untrusted fields to change: `name`, `categoryId`,
+ *   `variants`, `tags`, `starter`, `status`.
+ * @param {Actor} actor - Who changes it.
+ * @returns {Promise<Doc>} The product as the admin API shows it.
+ * @throws {HttpError} 400 when a field is invalid, or a language is
+ *   missing for publishing.
+ */
+export async function updateProduct(db, now, doc, fields, { user, via = null }) {
+  const categories = await loadCategories(db);
+  const validated = validateProduct(
+    {
+      id: doc._id,
+      categoryId: fields.categoryId ?? doc.categoryId,
+      name: fields.name ?? doc.name,
+      variants: fields.variants ?? doc.variants,
+      createdIn: doc.createdIn,
+    },
+    new Set(categories.map((category) => category.id)),
+  );
+  if (typeof validated === "string") {
+    throw new HttpError(400, "bad_product", validated);
+  }
+  const tagIds = new Set((await col(db, "tags").find({}).toArray()).map((/** @type {Doc} */ tag) => tag._id));
+  const tags = fields.tags ?? doc.tags ?? [];
+  if (!Array.isArray(tags) || !tags.every((tag) => tagIds.has(tag))) {
+    throw new HttpError(400, "bad_tags", "Unknown tag");
+  }
+
+  /** @type {Doc} */
+  const changes = {
+    categoryId: validated.categoryId,
+    name: validated.name,
+    variants: validated.variants ?? [],
+    tags,
+    starter: typeof fields.starter === "boolean" ? fields.starter : Boolean(doc.starter),
+    updatedAt: now,
+    updatedBy: user,
+    updatedVia: via ? "proposal" : "admin",
+  };
+  const publishing = fields.status === "public" && doc.status === "suggested";
+  if (publishing) {
+    const missing = SUPPORTED_LANGUAGES.filter((language) => !validated.name[language]);
+    if (missing.length > 0) {
+      throw new HttpError(400, "translations_missing", `Add the names in: ${missing.join(", ")}`);
+    }
+    changes.status = "public";
+    changes.publishedAt = now;
+  }
+  await col(db, "products").updateOne({ _id: doc._id }, { $set: changes });
+
+  const after = { ...doc, ...changes };
+  const diff = changedFields(doc, after);
+  if (Object.keys(diff.after).length > 0) {
+    await audit(db, now, publishing ? "product.publish" : "product.edit", { user, productId: doc._id, via, ...diff });
+  }
+  return { ...toAppProduct(after), tags, status: after.status };
+}
+
+// Merge ----------------------------------------------------------------------
+
+/**
+ * Fold a duplicate into a public product. Every household that had the
+ * duplicate gets the other product instead, and ticks move with it.
+ * @param {Db} db - Database.
+ * @param {Date} now - Current time.
+ * @param {unknown} duplicateId - Product to fold (untrusted).
+ * @param {unknown} intoId - Public product to keep (untrusted).
+ * @param {Actor} actor - Who merges.
+ * @returns {Promise<{ ok: true, movedHouseholds: number }>} How many
+ *   households had the duplicate.
+ * @throws {HttpError} 400 for bad ids, 404 when a product is missing or
+ *   the target is not public.
+ */
+export async function mergeProducts(db, now, duplicateId, intoId, { user, via = null }) {
+  if (typeof duplicateId !== "string" || typeof intoId !== "string" || intoId === duplicateId || !isSafeProductId(duplicateId)) {
+    throw new HttpError(400, "bad_request", "intoId must be another product");
+  }
+  const [duplicate, into] = await Promise.all([
+    col(db, "products").findOne({ _id: duplicateId, status: { $ne: "merged" } }),
+    col(db, "products").findOne({ _id: intoId, status: "public" }),
+  ]);
+  if (!duplicate || !into) {
+    throw new HttpError(404, "not_found", "Both products must exist; the target must be public");
+  }
+
+  const refs = await col(db, "householdProducts").find({ productId: duplicateId }).toArray();
+  for (const ref of refs) {
+    const hasTarget = await col(db, "householdProducts").findOne({ householdId: ref.householdId, productId: intoId });
+    if (hasTarget) {
+      await col(db, "householdProducts").deleteOne({ _id: ref._id });
+    } else {
+      await col(db, "householdProducts").updateOne({ _id: ref._id }, { $set: { productId: intoId } });
+    }
+  }
+
+  const lists = await col(db, "lists").find({ [`items.${duplicateId}`]: { $exists: true } }).toArray();
+  for (const list of lists) {
+    const item = list.items[duplicateId];
+    const keepTarget = list.items[intoId] && !list.items[intoId].removed;
+    /** @type {Doc} */
+    const update = { $unset: { [`items.${duplicateId}`]: "" }, $inc: { version: 1 }, $set: { updatedAt: now } };
+    if (!keepTarget && !item.removed) {
+      // Variants are per product: the duplicate's variant may not exist.
+      update.$set[`items.${intoId}`] = { ...item, variantId: "" };
+    }
+    await col(db, "lists").updateOne({ _id: list._id }, update);
+  }
+
+  await col(db, "products").updateOne(
+    { _id: duplicateId },
+    {
+      $set: {
+        status: "merged",
+        mergedInto: intoId,
+        updatedAt: now,
+        updatedBy: user,
+        updatedVia: via ? "proposal" : "admin",
+      },
+    },
+  );
+  await audit(db, now, "product.merge", {
+    user,
+    productId: duplicateId,
+    via,
+    before: { status: duplicate.status, name: duplicate.name },
+    after: { status: "merged", mergedInto: intoId },
+    movedHouseholds: refs.length,
+  });
+  return { ok: true, movedHouseholds: refs.length };
+}

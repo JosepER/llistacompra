@@ -154,12 +154,31 @@ whether more products need variants (eggs by size, pasta by shape...).
 
 ## Plans in progress
 
-- **Catalogue curation agents** (plan only, 2026-12-11):
-  [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md). A
-  promote agent drafts names, category, variants and tags for suggested
-  products (or proposes a merge); a review agent looks for duplicates and
-  wrong information in the catalogue. Both only write proposals that the
-  admin approves on admin.html. Open questions in its section 13.
+- **Catalogue curation agents** (owner's request, 2026-12-11): plan in
+  [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md); phase A
+  built. On admin.html, "Proposals from Claude": "Ask Claude" on a
+  suggested product (or "Ask Claude about all waiting products") makes the
+  promote agent propose either publishing it (names in en/ca/es, category,
+  variants, tags) or merging it into a shared product. Nothing changes
+  until the admin approves; the fields can be edited before approving.
+  Approvals and the admin's own edits and merges go to the new `auditLog`
+  collection (before/after, and which proposal). Needs the same
+  `ANTHROPIC_API_KEY` as voice; run `setup-indexes` once for the new
+  collections. Defaults assumed while the open questions (plan, section
+  13) are unanswered: everything needs approval, buttons only (no cron
+  yet), Claude Opus 5.5 at medium effort (`CURATION_MODEL`), 10 runs a
+  day (`CURATION_MAX_RUNS_PER_DAY`), `CURATION_ENABLED` to switch off.
+  Not built yet: daily/weekly cron, review agent, merge as a variant,
+  Undo (phases B to D).
+- **TODO: find which model is good enough for the catalogue agents**
+  (owner's request, 2026-12-11). Build the eval of plan section 10
+  (`server/test/curation-cases.json`, `npm run eval:curation`): about 40
+  suggested names in ca/es/en with expected decisions, plus a catalogue
+  with planted mistakes for the review agent. Run it on Opus 5.5, Sonnet
+  5.5 and Haiku 5.5 at a couple of effort levels; compare right
+  decisions, wrong merges, natural Catalan and Spanish (the owner reads
+  them) and cost per product. Pick the cheapest that meets the targets in
+  section 10, and do the same check for voice (`VOICE_MODEL`).
 
 - **Alpha with accounts**: built in PR #3 (branch
   `claude/project-thread-w47xl3`, which also holds the plan from PR #2 and,

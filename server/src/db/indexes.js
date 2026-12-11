@@ -19,7 +19,13 @@ export const COLLECTIONS = Object.freeze({
   lists: "lists",
   sessions: "sessions",
   linkCodes: "linkCodes",
+  // Catalogue agents (docs/CATALOGUE_AGENTS_PLAN.md, section 6).
+  catalogueProposals: "catalogueProposals",
+  curationRuns: "curationRuns",
+  auditLog: "auditLog",
 });
+
+const DAY_SECONDS = 24 * 60 * 60;
 
 // Indexes --------------------------------------------------------------------
 
@@ -44,6 +50,14 @@ export const INDEXES = Object.freeze([
   { collection: COLLECTIONS.sessions, keys: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
   { collection: COLLECTIONS.sessions, keys: { userId: 1 }, options: {} },
   { collection: COLLECTIONS.linkCodes, keys: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
+  { collection: COLLECTIONS.catalogueProposals, keys: { status: 1, createdAt: -1 }, options: {} },
+  { collection: COLLECTIONS.catalogueProposals, keys: { productIds: 1, status: 1 }, options: {} },
+  // Decided proposals are kept a year; pending ones have no `decidedAt`,
+  // which a TTL index leaves alone.
+  { collection: COLLECTIONS.catalogueProposals, keys: { decidedAt: 1 }, options: { expireAfterSeconds: 365 * DAY_SECONDS } },
+  { collection: COLLECTIONS.curationRuns, keys: { startedAt: 1 }, options: { expireAfterSeconds: 90 * DAY_SECONDS } },
+  { collection: COLLECTIONS.auditLog, keys: { at: 1 }, options: { expireAfterSeconds: 365 * DAY_SECONDS } },
+  { collection: COLLECTIONS.auditLog, keys: { productId: 1, at: -1 }, options: {} },
 ]);
 
 /**
