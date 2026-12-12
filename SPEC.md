@@ -822,8 +822,9 @@ person stop working. There is no email or password.
   record (such as some apps' built-in browsers) says to open the link in
   Safari or Chrome. On iPhone and iPad a refused microphone often comes
   without any question (the app's switch in Settings › Apps, or Safari's
-  "aA" › Website Settings › Microphone), so the message gives those two
-  steps, naming the app (Safari, Chrome...); an app's built-in browser is
+  "aA" › Website Settings › Microphone; in Chrome, Firefox or Edge, the
+  icon left of the address › Permissions), so the message gives those two
+  steps for the app in use; an app's built-in browser is
   told to open the link in Safari. Every microphone error adds a
   "Details:" line with the error name, the permission state and the
   browser (e.g. "NotAllowedError · prompt · Safari, iPhone"), to pass on

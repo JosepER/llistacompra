@@ -425,7 +425,12 @@ export function describeBrowser(userAgent, maxTouchPoints) {
 export function microphoneErrorKey(errorName, permission, browser) {
   if (errorName === "NotAllowedError" || errorName === "SecurityError") {
     if (browser.apple) {
-      return browser.app ? "voice.micDeniedApple" : "voice.micInApp";
+      if (!browser.app) {
+        return "voice.micInApp";
+      }
+      // Safari's site settings sit under "aA"; Chrome, Firefox and Edge
+      // keep them behind the icon left of the address.
+      return browser.app === "Safari" ? "voice.micDeniedApple" : "voice.micDeniedAppleApp";
     }
     return permission === "denied" ? "voice.micBlocked" : "voice.micDenied";
   }

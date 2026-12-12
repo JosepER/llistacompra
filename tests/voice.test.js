@@ -172,6 +172,7 @@ test("microphoneErrorKey gives each refusal its own advice", () => {
   assert.equal(microphoneErrorKey("NotAllowedError", "prompt", iphone), "voice.micDeniedApple");
   assert.equal(microphoneErrorKey("NotAllowedError", "denied", iphone), "voice.micDeniedApple");
   assert.equal(microphoneErrorKey("NotAllowedError", "prompt", inApp), "voice.micInApp");
+  assert.equal(microphoneErrorKey("NotAllowedError", "prompt", describeBrowser(IPHONE_CHROME, 5)), "voice.micDeniedAppleApp");
   assert.equal(microphoneErrorKey("NotFoundError", "granted", iphone), "voice.micMissing");
   assert.equal(microphoneErrorKey("NotReadableError", "granted", android), "voice.micBusy");
   assert.equal(microphoneErrorKey("", "unknown", android), "voice.micFailed");

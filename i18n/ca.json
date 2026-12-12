@@ -210,6 +210,7 @@
   "voice.askingPermission": "Permet el micròfon quan el navegador t’ho demani.",
   "voice.micDenied": "El navegador no ha permès el micròfon. Si no t’ho ha preguntat, el micròfon està desactivat per a aquest lloc a la configuració del navegador: permet-lo allà i torna a tocar.",
   "voice.micDeniedApple": "L’iPhone ha rebutjat el micròfon sense preguntar. Comprova dues coses i torna a tocar: a Configuració › Apps › {app} › Micròfon ha d’estar activat, i al Safari, «aA» (a l’esquerra de l’adreça) › Configuració del lloc web › Micròfon ha de ser «Preguntar» o «Permetre».",
+  "voice.micDeniedAppleApp": "L’iPhone ha rebutjat el micròfon sense preguntar. Comprova dues coses i torna a tocar: a Configuració › Apps › {app} › Micròfon ha d’estar activat, i al {app}, la icona a l’esquerra de l’adreça › Permisos › Micròfon ha d’estar activat.",
   "voice.micInApp": "El navegador integrat d’aquesta aplicació no pot fer servir el micròfon. Obre l’enllaç al Safari i torna a tocar.",
   "voice.micBlocked": "El micròfon està bloquejat per a aquest lloc. Permet-lo a la configuració del lloc del navegador (la icona al costat de l’adreça) i torna a tocar.",
   "voice.micMissing": "No s’ha trobat cap micròfon en aquest dispositiu.",

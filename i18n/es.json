@@ -210,6 +210,7 @@
   "voice.askingPermission": "Permite el micrófono cuando el navegador te lo pida.",
   "voice.micDenied": "El navegador no ha permitido el micrófono. Si no te lo ha preguntado, el micrófono está desactivado para este sitio en la configuración del navegador: permítelo allí y vuelve a tocar.",
   "voice.micDeniedApple": "El iPhone ha rechazado el micrófono sin preguntar. Comprueba dos cosas y vuelve a tocar: en Ajustes › Apps › {app} › Micrófono debe estar activado, y en Safari, «aA» (a la izquierda de la dirección) › Ajustes del sitio web › Micrófono debe ser «Preguntar» o «Permitir».",
+  "voice.micDeniedAppleApp": "El iPhone ha rechazado el micrófono sin preguntar. Comprueba dos cosas y vuelve a tocar: en Ajustes › Apps › {app} › Micrófono debe estar activado, y en {app}, el icono a la izquierda de la dirección › Permisos › Micrófono debe estar activado.",
   "voice.micInApp": "El navegador integrado de esta aplicación no puede usar el micrófono. Abre el enlace en Safari y vuelve a tocar.",
   "voice.micBlocked": "El micrófono está bloqueado para este sitio. Permítelo en la configuración del sitio del navegador (el icono junto a la dirección) y vuelve a tocar.",
   "voice.micMissing": "No se ha encontrado ningún micrófono en este dispositivo.",

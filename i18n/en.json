@@ -210,6 +210,7 @@
   "voice.askingPermission": "Allow the microphone when your browser asks.",
   "voice.micDenied": "The browser did not allow the microphone. If it did not ask you, the microphone is off for this site in the browser’s settings: allow it there, then tap again.",
   "voice.micDeniedApple": "The iPhone turned the microphone down without asking. Check two things, then tap again: Settings › Apps › {app} › Microphone is on, and in Safari, “aA” (left of the address) › Website Settings › Microphone is “Ask” or “Allow”.",
+  "voice.micDeniedAppleApp": "The iPhone turned the microphone down without asking. Check two things, then tap again: Settings › Apps › {app} › Microphone is on, and in {app}, the icon left of the address › Permissions › Microphone is on.",
   "voice.micInApp": "This app’s built-in browser cannot use the microphone. Open the link in Safari, then tap again.",
   "voice.micBlocked": "The microphone is blocked for this site. Allow it in the browser’s site settings (the icon next to the web address), then tap again.",
   "voice.micMissing": "No microphone was found on this device.",
