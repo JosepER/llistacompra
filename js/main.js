@@ -14,6 +14,7 @@ import {
   exportFileName,
   FALLBACK_CATEGORY_ID,
   groupProducts,
+  showTickedOnly,
   isDuplicateName,
   MAX_IMPORT_BYTES,
   mergeCatalogues,
@@ -73,6 +74,8 @@ import {
  *   search: string,
  *   openCommentId: string | null,
  *   openOptionsIds: string[],
+ *   openCategoryIds: string[],
+ *   keepShownIds: string[],
  * }} AppState
  */
 
@@ -118,7 +121,8 @@ const dom = {
   addTranslations: byId("add-translations"),
   addError: byId("add-error"),
   checklist: byId("checklist"),
-  foldAll: /** @type {HTMLButtonElement} */ (byId("fold-all")),
+  closeCategories: /** @type {HTMLButtonElement} */ (byId("close-categories")),
+  checklistHint: byId("checklist-hint"),
   listLanguage: byId("list-language"),
   groupToggle: /** @type {HTMLInputElement} */ (byId("group-toggle")),
   importFile: /** @type {HTMLInputElement} */ (byId("import-file")),
@@ -213,7 +217,17 @@ function renderChecklistKeepingFocus() {
   const active = /** @type {HTMLElement | null} */ (document.activeElement);
   const focusedSelector = active ? controlSelector(active) : null;
   const isSearching = state.search.trim() !== "";
-  const groups = groupProducts(state.catalogue, state.uiLanguage, state.search);
+  // A search or edit mode shows every product; otherwise only the ticked
+  // ones, plus whole categories the person opened.
+  const showAll = isSearching || state.editMode;
+  const allGroups = groupProducts(state.catalogue, state.uiLanguage, state.search);
+  const groups = showAll
+    ? allGroups
+    : showTickedOnly(allGroups, {
+        ticked: state.ticked,
+        openCategoryIds: new Set(state.openCategoryIds),
+        keepShownIds: new Set(state.keepShownIds),
+      });
 
   renderChecklist(dom.checklist, {
     groups,
@@ -222,13 +236,13 @@ function renderChecklistKeepingFocus() {
     editMode: state.editMode,
     openCommentId: state.openCommentId,
     openOptionsIds: new Set(state.openOptionsIds),
-    foldedCategoryIds: new Set(state.foldedCategoryIds),
-    isSearching,
+    openCategoryIds: new Set(state.openCategoryIds),
+    showAll,
     t,
     deleteLabelKey: account ? "edit.remove" : "edit.delete",
     tickedBy: account?.tickedByOthers() ?? {},
   });
-  renderFoldAllButton(groups, isSearching);
+  renderChecklistActions(groups, showAll);
 
   if (focusedSelector && active && !dom.checklist.contains(active)) {
     /** @type {HTMLElement | null} */ (dom.checklist.querySelector(focusedSelector))?.focus();
@@ -256,18 +270,16 @@ function controlSelector(element) {
 }
 
 /**
- * Show "Fold all" while any category is open, "Show all" when all are
- * folded. Hidden while searching, since search unfolds everything.
+ * Show the hint that unticked products are hidden, and "Close categories"
+ * while any category is open. Neither applies while everything is shown.
  * @param {import("./catalogue.js").CategoryGroup[]} groups - Shown categories.
- * @param {boolean} isSearching - A search is active.
+ * @param {boolean} showAll - Every product is shown (search or edit mode).
  * @returns {void}
  */
-function renderFoldAllButton(groups, isSearching) {
-  const folded = new Set(state.foldedCategoryIds);
-  const allFolded = groups.every((group) => folded.has(group.category.id));
-  dom.foldAll.hidden = isSearching || groups.length === 0;
-  dom.foldAll.textContent = t(allFolded ? "checklist.unfoldAll" : "checklist.foldAll");
-  dom.foldAll.dataset.mode = allFolded ? "unfold" : "fold";
+function renderChecklistActions(groups, showAll) {
+  const hiddenCount = groups.reduce((sum, group) => sum + (group.hiddenCount ?? 0), 0);
+  dom.checklistHint.hidden = showAll || hiddenCount === 0;
+  dom.closeCategories.hidden = showAll || state.openCategoryIds.length === 0;
 }
 
 /**
@@ -366,38 +378,40 @@ function toggleProduct(productId, isTicked) {
   const item = isTicked ? { ...NEW_TICKED_ITEM } : null;
   const openCommentId = state.openCommentId === productId ? null : state.openCommentId;
   const openOptionsIds = state.openOptionsIds.filter((id) => id !== productId);
-  updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId, openOptionsIds });
+  // An unticked product stays on screen until the next search or category
+  // change, so a slip of the finger can be put right where it happened.
+  const keepShownIds = isTicked ? state.keepShownIds : [...state.keepShownIds, productId];
+  updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId, openOptionsIds, keepShownIds });
   account?.itemChanged(productId, item);
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
 
 /**
- * Fold or unfold one category.
+ * Open a category (show all its products) or close it (only the ticked
+ * ones). Products kept on screen after an untick go back to hidden.
  * @param {string} categoryId - Category id.
  * @returns {void}
  */
 function toggleCategory(categoryId) {
-  const folded = new Set(state.foldedCategoryIds);
-  if (folded.has(categoryId)) {
-    folded.delete(categoryId);
-  } else {
-    folded.add(categoryId);
+  if (state.search.trim() !== "" || state.editMode) {
+    // Everything is shown already: there is nothing to open or close.
+    return;
   }
-  updateState({ foldedCategoryIds: [...folded] });
+  const isOpen = state.openCategoryIds.includes(categoryId);
+  const openCategoryIds = isOpen
+    ? state.openCategoryIds.filter((id) => id !== categoryId)
+    : [...state.openCategoryIds, categoryId];
+  state = { ...state, openCategoryIds, keepShownIds: [] };
   renderChecklistKeepingFocus();
 }
 
 /**
- * Fold every category, or unfold them all when they are all folded.
+ * Close every open category.
  * @returns {void}
  */
-function toggleAllCategories() {
-  const foldEverything = dom.foldAll.dataset.mode === "fold";
-  const foldedCategoryIds = foldEverything
-    ? state.catalogue.categories.map((category) => category.id)
-    : [];
-  updateState({ foldedCategoryIds });
+function closeAllCategories() {
+  state = { ...state, openCategoryIds: [], keepShownIds: [] };
   renderChecklistKeepingFocus();
 }
 
@@ -858,7 +872,7 @@ function wireEvents() {
   });
 
   dom.search.addEventListener("input", () => {
-    state = { ...state, search: dom.search.value };
+    state = { ...state, search: dom.search.value, keepShownIds: [] };
     renderChecklistKeepingFocus();
   });
 
@@ -902,12 +916,12 @@ function wireEvents() {
     }
   });
 
-  dom.foldAll.addEventListener("click", toggleAllCategories);
+  dom.closeCategories.addEventListener("click", closeAllCategories);
 
   dom.checklist.addEventListener("click", (event) => {
-    const foldButton = /** @type {HTMLElement} */ (event.target).closest('[data-action="fold"]');
-    if (foldButton instanceof HTMLElement && foldButton.dataset.categoryId) {
-      toggleCategory(foldButton.dataset.categoryId);
+    const categoryButton = /** @type {HTMLElement} */ (event.target).closest('[data-action="open-category"]');
+    if (categoryButton instanceof HTMLElement && categoryButton.dataset.categoryId) {
+      toggleCategory(categoryButton.dataset.categoryId);
       return;
     }
     const target = productTarget(event);
@@ -1017,11 +1031,12 @@ async function startAsGuest(stored, fallbackLanguage) {
     uiLanguage: fallbackLanguage,
     listLanguage: stored.listLanguage,
     settings: stored.settings,
-    foldedCategoryIds: stored.foldedCategoryIds,
     editMode: false,
     search: "",
     openCommentId: null,
     openOptionsIds: [],
+    openCategoryIds: [],
+    keepShownIds: [],
   };
   saveState(state);
   showApp();
@@ -1060,11 +1075,12 @@ async function startWithAccount(data, fallbackLanguage) {
     uiLanguage: isSupportedLanguage(prefs.uiLanguage) ? prefs.uiLanguage : fallbackLanguage,
     listLanguage: isSupportedLanguage(prefs.listLanguage) ? prefs.listLanguage : null,
     settings: { groupByCategory: prefs.groupByCategory ?? true },
-    foldedCategoryIds: Array.isArray(prefs.foldedCategories) ? prefs.foldedCategories : [],
     editMode: false,
     search: "",
     openCommentId: null,
     openOptionsIds: [],
+    openCategoryIds: [],
+    keepShownIds: [],
   };
   account = new AccountSession(data, {
     getState: () => state,

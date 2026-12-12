@@ -12,6 +12,7 @@ import {
   addProduct,
   exportFileName,
   groupProducts,
+  showTickedOnly,
   isDuplicateName,
   mergeCatalogues,
   removeProduct,
@@ -272,4 +273,22 @@ test("addProduct does not change the original catalogue", () => {
   const before = catalogue.products.length;
   addProduct(catalogue, { id: "x", categoryId: "other", name: { en: "X" } });
   assert.equal(catalogue.products.length, before);
+});
+
+test("showTickedOnly keeps ticked products and whole open categories", () => {
+  const groups = [
+    { category: { id: "fruit" }, products: [{ id: "apple" }, { id: "pear" }, { id: "plum" }] },
+    { category: { id: "dairy" }, products: [{ id: "milk" }, { id: "skyr" }] },
+    { category: { id: "bakery" }, products: [{ id: "bread" }] },
+  ];
+  const shown = showTickedOnly(groups, {
+    ticked: { pear: {} },
+    openCategoryIds: new Set(["dairy"]),
+    keepShownIds: new Set(["plum"]),
+  });
+  assert.deepEqual(shown.map((group) => group.products.map((product) => product.id)), [["pear", "plum"], ["milk", "skyr"], []]);
+  assert.deepEqual(shown.map((group) => group.hiddenCount), [1, 0, 1]);
+  // Pure: the input groups are unchanged.
+  assert.equal(groups[0].products.length, 3);
+  assert.equal("hiddenCount" in groups[0], false);
 });

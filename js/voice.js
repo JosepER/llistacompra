@@ -362,3 +362,29 @@ export function describeVoiceLine(line, language, t) {
     }
   }
 }
+
+// Microphone -----------------------------------------------------------------
+
+/**
+ * Message id that explains why the microphone could not be opened, from
+ * the error `getUserMedia` threw and the site's microphone permission.
+ * A refusal the person can undo by tapping again ("prompt") and one the
+ * browser remembers ("denied", only fixed in the site settings) need
+ * different advice.
+ * @param {string} errorName - `DOMException.name` of the error.
+ * @param {PermissionState | "unknown"} permission - Microphone permission
+ *   after the error ("unknown" when the browser cannot tell).
+ * @returns {string} Message id under `voice.`.
+ */
+export function microphoneErrorKey(errorName, permission) {
+  if (errorName === "NotAllowedError" || errorName === "SecurityError") {
+    return permission === "denied" ? "voice.micBlocked" : "voice.micDenied";
+  }
+  if (errorName === "NotFoundError" || errorName === "OverconstrainedError") {
+    return "voice.micMissing";
+  }
+  if (errorName === "NotReadableError" || errorName === "AbortError") {
+    return "voice.micBusy";
+  }
+  return "voice.micFailed";
+}

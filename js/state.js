@@ -32,7 +32,6 @@ import { sanitizeTicked } from "./shopping-list.js";
  * @property {Language | null} listLanguage - Language of the list text;
  *   null means "same as the interface".
  * @property {Settings} settings - User settings.
- * @property {string[]} foldedCategoryIds - Categories the user folded.
  */
 
 /**
@@ -45,8 +44,6 @@ import { sanitizeTicked } from "./shopping-list.js";
  * @property {Language | null} uiLanguage - Stored interface language.
  * @property {Language | null} listLanguage - Stored list language.
  * @property {Settings} settings - Stored settings (defaults when none).
- * @property {string[]} foldedCategoryIds - Stored folded categories ([] when
- *   none).
  */
 
 // Constants ------------------------------------------------------------------
@@ -57,7 +54,6 @@ const STORAGE_KEYS = Object.freeze({
   uiLanguage: "llistacompra.uiLanguage",
   listLanguage: "llistacompra.listLanguage",
   settings: "llistacompra.settings",
-  foldedCategories: "llistacompra.foldedCategories",
 });
 
 const DEFAULT_CATALOGUE_PATH = "data/products.json";
@@ -118,7 +114,6 @@ export function loadStoredState() {
   const uiLanguage = readJson(STORAGE_KEYS.uiLanguage);
   const listLanguage = readJson(STORAGE_KEYS.listLanguage);
   const settings = readJson(STORAGE_KEYS.settings);
-  const folded = readJson(STORAGE_KEYS.foldedCategories);
   return {
     catalogue: catalogueResult.valid ? catalogueResult.catalogue : null,
     catalogueVersion: catalogueResult.valid ? catalogueResult.sourceVersion : 0,
@@ -131,9 +126,6 @@ export function loadStoredState() {
           ? settings.groupByCategory
           : DEFAULT_SETTINGS.groupByCategory,
     },
-    foldedCategoryIds: Array.isArray(folded)
-      ? folded.filter((id) => typeof id === "string")
-      : [],
   };
 }
 
@@ -148,7 +140,6 @@ export function saveState(state) {
   writeJson(STORAGE_KEYS.uiLanguage, state.uiLanguage);
   writeJson(STORAGE_KEYS.listLanguage, state.listLanguage);
   writeJson(STORAGE_KEYS.settings, state.settings);
-  writeJson(STORAGE_KEYS.foldedCategories, state.foldedCategoryIds);
 }
 
 /**

@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkProposal, describeVoiceLine, isActionLine } from "../js/voice.js";
+import { checkProposal, describeVoiceLine, isActionLine, microphoneErrorKey } from "../js/voice.js";
 import { translate } from "../js/i18n.js";
 
 // Fixtures -------------------------------------------------------------------
@@ -145,4 +145,13 @@ test("lines read like the shopping list", () => {
   const described = describeVoiceLine(created, "en", t);
   assert.equal(described.icon, "✨");
   assert.equal(described.text, "New product: Oat milk");
+});
+
+test("microphoneErrorKey tells a one-off refusal from a blocked site", () => {
+  assert.equal(microphoneErrorKey("NotAllowedError", "prompt"), "voice.micDenied");
+  assert.equal(microphoneErrorKey("NotAllowedError", "unknown"), "voice.micDenied");
+  assert.equal(microphoneErrorKey("NotAllowedError", "denied"), "voice.micBlocked");
+  assert.equal(microphoneErrorKey("NotFoundError", "granted"), "voice.micMissing");
+  assert.equal(microphoneErrorKey("NotReadableError", "granted"), "voice.micBusy");
+  assert.equal(microphoneErrorKey("", "unknown"), "voice.micFailed");
 });
