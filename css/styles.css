@@ -248,6 +248,33 @@ textarea {
   min-height: 32px;
 }
 
+/* Version tag ------------------------------------------------------------- */
+
+/* Top right, above the language switcher, in the header's top padding:
+   which deployment this is and which code it runs (js/version.js). Small
+   and quiet on the alpha; loud on the pre-deployment, so a test there is
+   never mistaken for the real list. */
+.version-tag {
+  position: absolute;
+  top: calc(4px + env(safe-area-inset-top));
+  right: 0;
+  margin: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.version-tag[data-stage="pre-deployment"] {
+  background: var(--market-red);
+  color: #fff;
+  font-weight: 700;
+}
+
 /* Language flags on hover ------------------------------------------------- */
 
 /*

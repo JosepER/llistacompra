@@ -561,6 +561,8 @@ llistacompra/
 │   ├── shopping-list.js # pure function: ticked products -> WhatsApp text
 │   ├── i18n.js          # language detection, string lookup, name fallback
 │   ├── render.js        # DOM rendering of checklist, list and forms
+│   ├── version.js       # pure: version tag (stage, calendar version, commit)
+│   ├── build-info.js    # deploy facts, rewritten by the workflow before a deploy
 │   ├── api.js           # alpha: API client, start-up detection, link parsing
 │   ├── account.js       # alpha: login, account card, sharing, choose products
 │   ├── sync.js          # alpha: offline queue and 30-second list refresh
@@ -713,9 +715,23 @@ Cloudflare Worker, with MongoDB Atlas behind a JSON API (`api/v1/`).
 
 Deployment: every push to `main` that changes the app or `server/` runs
 the tests and deploys the Worker (`.github/workflows/alpha.yml`). The same
-workflow has a manual "Run workflow" button for `deploy`, `setup-indexes`
-and `seed`. It never creates admin accounts or links, because the
-repository's workflow logs are public.
+workflow has a manual "Run workflow" button for `deploy`, `setup-indexes`,
+`seed` and `copy-alpha`, on the alpha (only from `main`) or the
+**pre-deployment**: a second Worker, `llistacompra-pre-deployment`, with
+its own database, where any branch can be deployed and tried before it is
+merged. `copy-alpha` fills the pre-deployment's database with a copy of
+the alpha's (without logins), so the same personal links work there. The
+workflow never creates admin accounts or links, because the repository's
+workflow logs are public. Steps: server/README.md, "Pre-deployment".
+
+**Version tag.** A small label at the top right of the header (also on
+the welcome screen) says where the page runs and which code it is:
+"Alpha · v2026.12.12 · 39e7746" or, in white on red, "Pre-deployment ·
+v2026.12.12 · 39e7746". The version is the commit date (calendar
+versioning, nothing to bump by hand) and the commit is its first 7
+characters. The workflow writes both into `js/build-info.js` just before
+each deploy; the committed file is empty, so GitHub Pages shows only
+"Pre-alpha" and a local server "Local copy" (`js/version.js`).
 
 How the app decides what to do at start-up:
 

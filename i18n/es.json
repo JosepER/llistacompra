@@ -236,5 +236,9 @@
   "voice.apply": "Aplicar los cambios",
   "voice.checkThenApply": "Revisa los cambios y toca «Aplicar los cambios». Los productos que no están en tu lista de productos se añaden a ella.",
   "voice.applied": "Hecho. Cambios hechos: {count}.",
-  "voice.applyFailed": "No se han podido hacer todos los cambios. Vuelve a intentarlo."
+  "voice.applyFailed": "No se han podido hacer todos los cambios. Vuelve a intentarlo.",
+  "version.alpha": "Alfa",
+  "version.preDeployment": "Preproducción",
+  "version.static": "Prealfa",
+  "version.local": "Copia local"
 }

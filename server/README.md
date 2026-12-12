@@ -177,9 +177,57 @@ The button only appears once the workflow file is on `main`.
 | `deploy` | Publish again without a code change, e.g. after changing a secret |
 | `setup-indexes` | Once, or after an update that adds indexes; safe to run again |
 | `seed` | After changing `data/products.json` (see step 5); safe to run again |
+| `copy-alpha` | Pre-deployment only: replace its data with the alpha's (see "Pre-deployment") |
+
+*Where* chooses the alpha or the pre-deployment (below); it starts on
+`pre-deployment`, so choose `alpha` for the tasks above.
 
 If a run fails at "Check the secrets", the message names the secret that is
 missing.
+
+## Pre-deployment
+
+A second Worker, `llistacompra-pre-deployment`, with its own address
+(`https://llistacompra-pre-deployment.<subdomain>.workers.dev`) and its own
+database (`llistacompra-pre-deployment`) in the same Atlas cluster. Use it
+to try a branch, such as an open pull request, before merging it into
+`main` (which deploys the alpha). It needs **no new secrets or accounts**:
+it uses the same three repository secrets (and the Claude key, when set).
+
+The version tag at the top right says which one you are on: a quiet
+"Alpha · v2026.12.12 · 39e7746" or a red "Pre-deployment · …".
+
+**Try a branch** (from a phone too):
+
+1. <https://github.com/JosepER/llistacompra/actions/workflows/alpha.yml> →
+   **Run workflow**.
+2. *Use workflow from*: the branch. *Where*: `pre-deployment`. *What to
+   run*: `deploy`. **Run workflow**.
+3. Open the pre-deployment address. The tag's commit is the branch's
+   latest one.
+
+**First time, and whenever you want fresh data**, run *What to run*:
+`copy-alpha` with *Where*: `pre-deployment`. It replaces the
+pre-deployment's data with a copy of the alpha's (accounts, households,
+lists, catalogue), so **your usual personal link works there**: open it
+and change the address from `llistacompra-alpha` to
+`llistacompra-pre-deployment`, keeping the `#key=…` part. Logins are not
+copied, so each address asks for the link once. Changes made on the
+pre-deployment never reach the alpha.
+
+Rules the workflow enforces:
+
+- *Where* defaults to `pre-deployment`; the `alpha` choice only runs from
+  `main` (any other branch fails at "Check the target").
+- `copy-alpha` only writes into the pre-deployment (and the script refuses
+  to overwrite the alpha's database even when run by hand).
+- One branch at a time: the pre-deployment shows whatever was deployed
+  last.
+- A branch made before the pre-deployment existed has an older copy of
+  the workflow; merge `main` into it first.
+
+From a computer: `npx wrangler deploy --env pre-deployment`, and
+`MONGODB_DB=llistacompra-pre-deployment npm run copy-alpha`.
 
 ## Claude key for voice suggestions
 
@@ -247,8 +295,8 @@ need Workers AI, so the app's "Use voice" only works fully on Cloudflare.
 | `src/routes/` | `auth`, `me`, `catalogue` (checklist, search, suggestions, import), `list`, `household`, `admin`, `voice` (speech to text) |
 | `src/voice/` | Whisper (Workers AI) and Claude (suggestions) clients |
 | `src/store.js` | Shared data functions (households, accounts, checklists) |
-| `src/db/` | `mongo.js` (Atlas), `memory.js` (in-memory, for tests and local), `indexes.js` |
+| `src/db/` | `mongo.js` (Atlas), `memory.js` (in-memory, for tests and local), `indexes.js`, `copy.js` (alpha → pre-deployment) |
 | `src/seed.js`, `seed/tags.json` | Loading `data/products.json` and the first tags |
-| `scripts/` | `dev-server.js` (local alpha), `setup-db.js` (indexes, seed, admin), `ci-secrets.js` (secret check for the GitHub workflow) |
+| `scripts/` | `dev-server.js` (local alpha), `setup-db.js` (indexes, seed, admin), `ci-secrets.js` (secret check for the GitHub workflow), `build-info.js` (version tag, written before each deploy) |
 | `test/` | API tests and in-memory database tests |
 | `wrangler.jsonc` | Worker config (no secrets) |

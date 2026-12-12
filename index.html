@@ -9,7 +9,7 @@
   <title>llistacompra</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
   <!-- Bump ?v= when the CSS changes so open browsers fetch the new file. -->
-  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=5">
   <script>
     // Pre-production themes: "?theme=<name>" adds css/themes/<name>.css on
     // top of the default look (SPEC.md, 15). Without the parameter
@@ -36,6 +36,8 @@
       <h1>llistacompra</h1>
       <p class="tagline" data-i18n="app.tagline"></p>
     </div>
+    <!-- Which deployment and code this is (js/version.js); filled at start-up -->
+    <p class="version-tag" id="version-tag" hidden></p>
     <div class="language-switcher" id="ui-language" role="group" data-i18n-aria-label="language.label"></div>
   </header>
 

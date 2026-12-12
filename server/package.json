@@ -12,7 +12,8 @@
     "setup-indexes": "node scripts/setup-db.js indexes",
     "seed": "node scripts/setup-db.js seed",
     "create-admin": "node scripts/setup-db.js create-admin",
-    "new-admin-link": "node scripts/setup-db.js new-admin-link"
+    "new-admin-link": "node scripts/setup-db.js new-admin-link",
+    "copy-alpha": "node scripts/setup-db.js copy-alpha"
   },
   "dependencies": {
     "mongodb": "^6.22.0"

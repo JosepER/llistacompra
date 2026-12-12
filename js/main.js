@@ -39,6 +39,7 @@ import {
   renderChecklist,
   renderLanguageSwitcher,
   renderOutput,
+  renderVersionTag,
   renderTranslationFields,
 } from "./render.js";
 import {
@@ -51,6 +52,8 @@ import {
 } from "./shopping-list.js";
 import { fetchDefaultCatalogue, loadStoredState, prefersGuest, saveState } from "./state.js";
 import { readHashParams } from "./api.js";
+import { BUILD_INFO } from "./build-info.js";
+import { versionTag } from "./version.js";
 import {
   AccountSession,
   cachedAccountData,
@@ -111,6 +114,7 @@ const dom = {
   app: byId("app"),
   loadError: byId("load-error"),
   greeting: byId("greeting"),
+  versionTag: byId("version-tag"),
   uiLanguage: byId("ui-language"),
   search: /** @type {HTMLInputElement} */ (byId("search")),
   editToggle: /** @type {HTMLButtonElement} */ (byId("edit-toggle")),
@@ -320,6 +324,7 @@ function renderAll() {
   applyStaticTranslations(document, t);
   dom.greeting.textContent = greetingText(translations[state.uiLanguage], account?.me.displayName);
   renderLanguageSwitcher(dom.uiLanguage, state.uiLanguage);
+  renderVersionTag(dom.versionTag, versionTag(BUILD_INFO, location.hostname), t);
   renderTranslationFields(dom.addTranslations, state.uiLanguage);
   dom.addError.textContent = "";
   dom.groupToggle.checked = state.settings.groupByCategory;
@@ -1119,6 +1124,7 @@ function renderWelcome(language, error) {
   document.documentElement.lang = language;
   applyStaticTranslations(document, lookup);
   renderLanguageSwitcher(dom.uiLanguage, language);
+  renderVersionTag(dom.versionTag, versionTag(BUILD_INFO, location.hostname), lookup);
   dom.uiLanguage.onclick = (event) => {
     const chosen = /** @type {HTMLElement} */ (event.target).closest("[data-language]")?.getAttribute("data-language");
     if (isSupportedLanguage(chosen)) {
