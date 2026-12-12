@@ -32,5 +32,26 @@
     "VOICE_MODEL": "claude-opus-5-5",
     "CURATION_MODEL": "claude-opus-5-5"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // The pre-deployment: a second Worker, with its own address and its own
+  // database in the same Atlas cluster, to try changes before they reach
+  // the alpha. Deploy it with `npx wrangler deploy --env pre-deployment`
+  // (or the workflow's "Run workflow" button). Wrangler does not copy
+  // vars, bindings or rate limits into an environment, so they are
+  // repeated here; keep both lists the same.
+  "env": {
+    "pre-deployment": {
+      "name": "llistacompra-pre-deployment",
+      // Its own counter, so tests here never lock anyone out of the alpha.
+      "ratelimits": [
+        { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+      ],
+      "ai": { "binding": "AI" },
+      "vars": {
+        "MONGODB_DB": "llistacompra-pre-deployment",
+        "VOICE_MODEL": "claude-opus-5-5",
+        "CURATION_MODEL": "claude-opus-5-5"
+      }
+    }
+  }
 }

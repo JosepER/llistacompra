@@ -229,5 +229,9 @@
   "voice.apply": "Aplica els canvis",
   "voice.checkThenApply": "Revisa els canvis i toca «Aplica els canvis». Els productes que no són a la teva llista de productes s’hi afegeixen.",
   "voice.applied": "Fet. Canvis fets: {count}.",
-  "voice.applyFailed": "No s’han pogut fer tots els canvis. Torna-ho a provar."
+  "voice.applyFailed": "No s’han pogut fer tots els canvis. Torna-ho a provar.",
+  "version.alpha": "Alfa",
+  "version.preDeployment": "Preproducció",
+  "version.static": "Prealfa",
+  "version.local": "Còpia local"
 }

@@ -20,6 +20,8 @@ mean the same thing.
 | Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |
 | Static pre-alpha deployment | The app on GitHub Pages: no server and no accounts; everything stays in the browser |
 | Alpha | The app with accounts, served by the Cloudflare Worker with the database behind it |
+| Pre-deployment | A second copy of the alpha (its own Worker, address and database) where a branch is tried before it is merged; deployed by hand from the Alpha workflow. Not "staging" |
+| Version tag | The small label at the top right: stage, calendar version (commit date) and short commit, e.g. "Alpha · v2026.12.12 · 39e7746" |
 | Guest mode | Using the alpha without an account. Not allowed at the moment: the alpha needs a personal link |
 | Saved list | A named set of items, such as "Weekly basics", loaded into the current list in one tap |
 | Proposal | A change to the catalogue that a catalogue agent (Claude) suggests, such as publishing a suggested product, merging duplicates or fixing a name; nothing changes until the admin approves it |

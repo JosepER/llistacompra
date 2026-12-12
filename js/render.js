@@ -115,6 +115,23 @@ export function applyStaticTranslations(root, t) {
   }
 }
 
+// Version tag ----------------------------------------------------------------
+
+/**
+ * Fill the version tag at the top right, e.g. "Alpha · v2026.12.12 ·
+ * 39e7746". The pre-deployment tag is coloured (css/styles.css) so it is
+ * never mistaken for the alpha.
+ * @param {HTMLElement} element - The tag.
+ * @param {import("./version.js").VersionTag} tag - What to show.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {void}
+ */
+export function renderVersionTag(element, tag, t) {
+  element.textContent = [t(tag.labelKey), tag.version, tag.commit].filter(Boolean).join(" · ");
+  element.dataset.stage = tag.stage;
+  element.hidden = false;
+}
+
 // Language switchers ---------------------------------------------------------
 
 /**

@@ -238,3 +238,15 @@ whether more products need variants (eggs by size, pasta by shape...).
   in "Edit product list" still only shows suggestions. SPEC.md section 16.
   A new product's name is stored in the interface language, even if it
   was said in another one.
+
+- **Pre-deployment and version tag** (owner's request, 2026-12-12). A
+  second Worker, `llistacompra-pre-deployment`, with its own database
+  (`llistacompra-pre-deployment`, same Atlas cluster, no new secrets),
+  deployed by hand from any branch: Actions → Alpha → Run workflow → Where
+  `pre-deployment`, What `deploy`. `copy-alpha` copies the alpha's data
+  into it (without logins), so the same personal links work with the
+  address changed. The alpha only takes `main`. A version tag at the top
+  right shows "Alpha · v2026.12.12 · 39e7746" (red for the
+  pre-deployment). server/README.md, "Pre-deployment"; SPEC.md section 16.
+  **To do after merging:** run `copy-alpha`, then `deploy`, both with
+  Where `pre-deployment`.

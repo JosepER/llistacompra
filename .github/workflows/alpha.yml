@@ -2,8 +2,11 @@
 # (docs/NEXT_STAGES_PLAN.md, section 2.3; steps in server/README.md).
 #
 # - Push to main that touches the app or server: test, then deploy the
-#   Worker.
-# - "Run workflow" button: deploy, setup-indexes or seed.
+#   alpha Worker.
+# - "Run workflow" button: choose a branch, a target (pre-deployment or
+#   alpha) and a task (deploy, setup-indexes, seed, copy-alpha). The
+#   pre-deployment is a second Worker with its own database, for trying a
+#   branch before it is merged. The alpha only takes the main branch.
 #
 # The repository is public, so these logs are public. This workflow never
 # runs create-admin or new-admin-link (they print a personal link), and it
@@ -25,6 +28,15 @@ on:
       - ".github/workflows/alpha.yml"
   workflow_dispatch:
     inputs:
+      # Pre-deployment first, so a forgotten choice never touches the alpha.
+      target:
+        description: "Where"
+        type: choice
+        required: true
+        default: pre-deployment
+        options:
+          - pre-deployment
+          - alpha
       task:
         description: "What to run"
         type: choice
@@ -34,14 +46,20 @@ on:
           - deploy
           - setup-indexes
           - seed
+          - copy-alpha
 
 permissions:
   contents: read
 
-# One operation at a time; a second one waits instead of cancelling the
-# first (a half-done deploy or seed is worse than a short wait).
+# A push to main always means the alpha.
+env:
+  TARGET: ${{ github.event_name == 'push' && 'alpha' || inputs.target }}
+
+# One operation at a time per target; a second one waits instead of
+# cancelling the first (a half-done deploy or seed is worse than a short
+# wait).
 concurrency:
-  group: alpha
+  group: alpha-${{ github.event_name == 'push' && 'alpha' || inputs.target }}
   cancel-in-progress: false
 
 jobs:
@@ -59,10 +77,28 @@ jobs:
       # database.
       - run: npm test
 
+  # Guard ------------------------------------------------------------------
+  # The alpha runs only what is on main, so an unmerged branch can never
+  # reach it (nor seed its catalogue); branches go to the pre-deployment.
+  guard:
+    name: Check the target
+    runs-on: ubuntu-latest
+    steps:
+      - name: Alpha only from main
+        if: env.TARGET == 'alpha' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::The alpha only takes the main branch. Choose pre-deployment to try ${GITHUB_REF_NAME}."
+          exit 1
+      - name: copy-alpha only into the pre-deployment
+        if: inputs.task == 'copy-alpha' && env.TARGET != 'pre-deployment'
+        run: |
+          echo "::error::copy-alpha copies the alpha into the pre-deployment; choose pre-deployment."
+          exit 1
+
   # Deploy -----------------------------------------------------------------
   deploy:
-    name: Deploy the Worker
-    needs: test
+    name: Deploy the Worker (${{ github.event_name == 'push' && 'alpha' || inputs.target }})
+    needs: [guard, test]
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -82,6 +118,10 @@ jobs:
       - name: Install wrangler and mongodb
         working-directory: server
         run: npm ci
+      # The version tag at the top right of the app: target, commit date
+      # and commit (js/version.js). Written on this machine only.
+      - name: Write the version tag
+        run: node server/scripts/build-info.js "$TARGET" "$GITHUB_SHA" "$(git log -1 --format=%cs)"
       # The connection string (and the Claude key, when set) go to the
       # Worker as secrets with each deploy, so GitHub's copies are the only
       # ones to keep up to date. They are written to a temporary JSON file
@@ -96,15 +136,22 @@ jobs:
             if (process.env.ANTHROPIC_API_KEY) secrets.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
             require("node:fs").writeFileSync(process.argv[1], JSON.stringify(secrets));
           ' "$secrets_file"
-          npx wrangler deploy --secrets-file "$secrets_file"
+          if [ "$TARGET" = "pre-deployment" ]; then
+            npx wrangler deploy --env pre-deployment --secrets-file "$secrets_file"
+          else
+            npx wrangler deploy --secrets-file "$secrets_file"
+          fi
 
   # Database ---------------------------------------------------------------
   database:
-    name: Database (${{ inputs.task }})
-    if: inputs.task == 'setup-indexes' || inputs.task == 'seed'
+    name: Database (${{ inputs.target }}, ${{ inputs.task }})
+    needs: guard
+    if: inputs.task == 'setup-indexes' || inputs.task == 'seed' || inputs.task == 'copy-alpha'
     runs-on: ubuntu-latest
     env:
       MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      # Same names as MONGODB_DB in server/wrangler.jsonc.
+      MONGODB_DB: ${{ inputs.target == 'pre-deployment' && 'llistacompra-pre-deployment' || 'llistacompra' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -117,7 +164,7 @@ jobs:
       - name: Install mongodb
         working-directory: server
         run: npm ci
-      # Only these two commands: the input is a fixed choice, so nothing
+      # Only these three commands: the input is a fixed choice, so nothing
       # else (such as create-admin) can be started from here.
       - name: Run ${{ inputs.task }}
         working-directory: server

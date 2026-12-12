@@ -6,6 +6,9 @@
  *   npm run seed                      load data/products.json and tags
  *   npm run create-admin -- "Josep"   first admin account and its link
  *   npm run new-admin-link            new link for the admin (old one stops)
+ *   npm run copy-alpha                replace the pre-deployment's data with
+ *                                     the alpha's (MONGODB_DB names the
+ *                                     pre-deployment's database)
  *
  * Needs MONGODB_URI, and ALPHA_URL (the Worker address) for links. See
  * server/README.md.
@@ -13,8 +16,9 @@
  */
 
 import { readFileSync } from "node:fs";
+import { checkCopyTarget, copyDatabase } from "../src/db/copy.js";
 import { ensureIndexes } from "../src/db/indexes.js";
-import { openMongo } from "../src/db/mongo.js";
+import { DEFAULT_DB_NAME, openMongo } from "../src/db/mongo.js";
 import { seedCatalogue } from "../src/seed.js";
 import { col, createAccount, renewAccessKey } from "../src/store.js";
 
@@ -43,7 +47,11 @@ function alphaOrigin() {
 
 // Commands -------------------------------------------------------------------
 
-/** @type {Record<string, (db: any, args: string[]) => Promise<void>>} */
+/**
+ * @typedef {Awaited<ReturnType<typeof openMongo>>} Connection
+ */
+
+/** @type {Record<string, (db: any, args: string[], connection: Connection) => Promise<void>>} */
 const COMMANDS = {
   async indexes(db) {
     await ensureIndexes(db);
@@ -75,6 +83,12 @@ const COMMANDS = {
     const link = await renewAccessKey(db, admin._id, alphaOrigin(), new Date());
     console.log(`New link for ${admin.displayName} (the old one no longer works):\n${link}`);
   },
+  async "copy-alpha"(db, _args, connection) {
+    checkCopyTarget(DEFAULT_DB_NAME, process.env.MONGODB_DB ?? "");
+    const counts = await copyDatabase(connection.otherDb(DEFAULT_DB_NAME), db);
+    const summary = Object.entries(counts).map(([name, count]) => `${name} ${count}`).join(", ");
+    console.log(`Copied the alpha's data: ${summary}.`);
+  },
 };
 
 // Main -----------------------------------------------------------------------
@@ -86,7 +100,7 @@ if (!COMMANDS[command]) {
 }
 const connection = await openMongo(process.env);
 try {
-  await COMMANDS[command](connection.db, args);
+  await COMMANDS[command](connection.db, args, connection);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

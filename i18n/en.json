@@ -229,5 +229,9 @@
   "voice.apply": "Apply changes",
   "voice.checkThenApply": "Check the changes, then tap “Apply changes”. Products that are not in your product list are added to it.",
   "voice.applied": "Done. Changes made: {count}.",
-  "voice.applyFailed": "Not all the changes could be made. Try again."
+  "voice.applyFailed": "Not all the changes could be made. Try again.",
+  "version.alpha": "Alpha",
+  "version.preDeployment": "Pre-deployment",
+  "version.static": "Pre-alpha",
+  "version.local": "Local copy"
 }
