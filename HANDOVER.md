@@ -44,8 +44,10 @@ Done and live:
   duplicate check.
 - Export/import the product catalogue as JSON (replace or merge), restore
   defaults.
-- Foldable categories (tap a heading; "Fold all" / "Show all"), remembered
-  between visits; folded headings show how many products are ticked.
+- Only ticked products show under each category heading; tapping a
+  heading opens the category (all its products) for the visit, and a
+  search shows every match (owner's request, 2026-12-12). Headings show
+  how many products are ticked.
 - Mobile "See your list" bar that hides while the list is on screen.
 - Phone polish: press feedback on every control (with the iOS `touchstart`
   switch in main.js), hover styles only for mouse users, no long-press
@@ -238,3 +240,9 @@ whether more products need variants (eggs by size, pasta by shape...).
   in "Edit product list" still only shows suggestions. SPEC.md section 16.
   A new product's name is stored in the interface language, even if it
   was said in another one.
+- **Voice first** (owner's request, 2026-12-12). That "Use voice" button
+  moved from the current list card to the top of the page, as a big
+  button above the search. The first tap triggers the browser's
+  microphone prompt, with clear messages for a refusal, a refusal the
+  browser remembers (only fixed in site settings), no microphone and a
+  busy one. SPEC.md sections 6 and 16.

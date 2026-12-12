@@ -194,12 +194,19 @@ by side, with the generated list sticky on the right.
   and clears its comment.
 - Ticks, quantities, variants and comments are saved in `localStorage`, so closing the
   tab does not lose the list.
-- **Folding categories**: each category heading is a button that folds or
-  unfolds its products (a chevron shows the state). A folded heading still
-  shows how many of its products are ticked. A "Fold all" / "Show all"
-  button above the checklist folds or unfolds every category. Folded
-  categories are remembered between visits. While searching, every
-  category is shown unfolded so no match is hidden.
+- **Only ticked products are shown** (owner's request, 2026-12-12): the
+  checklist shows every category heading but, under it, only the ticked
+  products, so it reads as the list rather than the whole catalogue. A
+  hint says so: "Only ticked products are shown. Search, tap a category or
+  use voice to add more." Tapping a category heading **opens** it (all its
+  products; the chevron points down) and tapping again closes it;
+  "Close categories" above the checklist closes every open one. Open
+  categories last only for the visit. A search shows every matching
+  product, and edit mode (static pre-alpha) shows everything, so nothing
+  needs opening then. A product unticked in a closed category stays on
+  screen until the next search or category change, so a slip of the
+  finger can be undone in place. Headings show how many of their products
+  are ticked.
 - **Search box**: filters products by name in the current language, ignoring
   case and accents ("platan" finds "Plàtan"). Ticked products stay ticked
   when hidden by the filter.
@@ -402,7 +409,6 @@ Field notes:
 | `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
 | `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
 | `llistacompra.settings` | `{ "groupByCategory": true }` |
-| `llistacompra.foldedCategories` | Array of folded category ids |
 
 On first visit (no `llistacompra.catalogue`), load `data/products.json` and
 save it to `localStorage`. After that, the stored catalogue is the source of
@@ -785,8 +791,18 @@ person stop working. There is no email or password.
   the `ANTHROPIC_API_KEY` secret the text still shows, with "Suggestions
   are not set up on the server yet." Logs hold model, tokens and timing,
   never the text.
-- "Use voice to add, change or remove items" in the current list card
-  (third step of voice): the same recording, "You said: …" and suggested
+- **Voice first** (owner's request, 2026-12-12): with an account, a big
+  "Use voice to add, change or remove items" button opens the page, above
+  the search box. The first tap asks the browser for the microphone (its
+  permission prompt; "Allow the microphone when your browser asks." is
+  shown meanwhile). If the person says no: "The microphone was not
+  allowed. Tap the button again and choose “Allow”." If the browser
+  remembers a refusal (the site's permission is "denied"), tapping cannot
+  bring the prompt back, so it says to allow it in the site settings
+  instead. Other messages: no microphone found, the microphone busy in
+  another app, and a general one.
+- "Use voice to add, change or remove items" (the voice-first button
+  above; third step of voice): the same recording, "You said: …" and suggested
   changes, then **"Apply changes"** ("Check the changes, then tap “Apply
   changes”…"). Applying ticks added products with the quantity, kind and
   comment said, changes the ones already ticked and unticks removed ones.
@@ -804,7 +820,7 @@ person stop working. There is no email or password.
 - People who share a list see each other's ticks within 30 seconds (or at
   once when the app comes back to the screen), with the initial of who
   ticked it next to the name.
-- Languages, grouping and folded categories are saved per person.
+- Languages and grouping are saved per person (open categories only last for the visit).
 - "Restore defaults" is hidden. Import sends the file to the server, which
   keeps known products and turns unknown ones into suggestions.
 - The first time someone logs in on a device with guest data, the app

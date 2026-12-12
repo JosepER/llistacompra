@@ -69,6 +69,8 @@ import {
  * @typedef {object} CategoryGroup
  * @property {Category} category - The category.
  * @property {Product[]} products - Its products, sorted by name.
+ * @property {number} [hiddenCount] - How many of its products are left out
+ *   because they are not ticked (see `showTickedOnly`).
  */
 
 /**
@@ -376,6 +378,31 @@ export function groupProducts(catalogue, language, searchText = "") {
         .sort((first, second) => collator.compare(nameOf(first), nameOf(second))),
     }))
     .filter((group) => group.products.length > 0);
+}
+
+/**
+ * Leave out the unticked products of every category that is not open, so
+ * the checklist shows what is on the list, not the whole catalogue.
+ * Categories stay even when nothing of theirs is shown: tapping one opens
+ * it. Each group says how many products it left out.
+ * @param {CategoryGroup[]} groups - Categories and their products.
+ * @param {object} options - What to keep.
+ * @param {Record<string, unknown>} options.ticked - Ticked products, by id.
+ * @param {Set<string>} options.openCategoryIds - Categories shown whole.
+ * @param {Set<string>} [options.keepShownIds] - Products to keep although
+ *   not ticked (just unticked, so a slip of the finger can be undone).
+ * @returns {CategoryGroup[]} New groups; the input is not changed.
+ */
+export function showTickedOnly(groups, { ticked, openCategoryIds, keepShownIds = new Set() }) {
+  return groups.map((group) => {
+    if (openCategoryIds.has(group.category.id)) {
+      return { ...group, hiddenCount: 0 };
+    }
+    const products = group.products.filter(
+      (product) => product.id in ticked || keepShownIds.has(product.id),
+    );
+    return { ...group, products, hiddenCount: group.products.length - products.length };
+  });
 }
 
 // Editing --------------------------------------------------------------------

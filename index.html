@@ -61,6 +61,26 @@
   <main class="layout" id="app" hidden>
     <!-- Checklist of products, plus the add-product form in edit mode -->
     <section class="checklist-panel">
+      <!-- Alpha only, first on the page (voice first): say what to add, change
+           or remove; "Apply changes" makes it -->
+      <div class="voice-box list-voice-box" id="list-voice-box" hidden>
+        <div class="voice-record-row">
+          <button type="button" id="list-voice" class="button primary voice-record voice-record-main" aria-pressed="false">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+            <span id="list-voice-label" data-i18n="voice.useList"></span>
+          </button>
+          <p id="list-voice-status" class="voice-status" role="status" aria-live="polite"></p>
+        </div>
+        <div id="list-voice-result" hidden>
+          <p class="voice-transcript"><span data-i18n="voice.heard"></span> <q id="list-voice-text"></q></p>
+          <div id="list-voice-suggestions" hidden>
+            <p class="voice-suggestions-heading" data-i18n="voice.suggestions"></p>
+            <ul id="list-voice-lines" class="voice-lines"></ul>
+            <button type="button" id="list-voice-apply" class="button primary voice-apply" hidden data-i18n="voice.apply"></button>
+          </div>
+          <p id="list-voice-suggest-status" class="voice-status voice-suggest-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
       <div class="toolbar">
         <input type="search" id="search" class="search-input" autocomplete="off" enterkeyhint="search"
                data-i18n-placeholder="search.placeholder" data-i18n-aria-label="search.label">
@@ -87,7 +107,9 @@
       </form>
 
       <div class="checklist-actions">
-        <button type="button" id="fold-all" class="button text" data-mode="fold"></button>
+        <!-- Unticked products only show in an open category or a search -->
+        <p id="checklist-hint" class="checklist-hint" data-i18n="checklist.hint"></p>
+        <button type="button" id="close-categories" class="button text" hidden data-i18n="checklist.closeAll"></button>
       </div>
 
       <div id="checklist" class="checklist"></div>
@@ -99,25 +121,6 @@
         <div class="output-header">
           <h2 id="output-heading"><span data-i18n="list.heading"></span> <span class="count" id="ticked-count"></span></h2>
           <button type="button" id="clear-ticks" class="button text" data-i18n="list.clear"></button>
-        </div>
-        <!-- Alpha only: say what to add, change or remove; "Apply" makes it -->
-        <div class="voice-box list-voice-box" id="list-voice-box" hidden>
-          <div class="voice-record-row">
-            <button type="button" id="list-voice" class="button secondary voice-record" aria-pressed="false">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
-              <span id="list-voice-label" data-i18n="voice.useList"></span>
-            </button>
-            <p id="list-voice-status" class="voice-status" role="status" aria-live="polite"></p>
-          </div>
-          <div id="list-voice-result" hidden>
-            <p class="voice-transcript"><span data-i18n="voice.heard"></span> <q id="list-voice-text"></q></p>
-            <div id="list-voice-suggestions" hidden>
-              <p class="voice-suggestions-heading" data-i18n="voice.suggestions"></p>
-              <ul id="list-voice-lines" class="voice-lines"></ul>
-              <button type="button" id="list-voice-apply" class="button primary voice-apply" hidden data-i18n="voice.apply"></button>
-            </div>
-            <p id="list-voice-suggest-status" class="voice-status voice-suggest-status" role="status" aria-live="polite"></p>
-          </div>
         </div>
         <p id="output-empty" class="hint" data-i18n="list.empty"></p>
         <textarea id="output-text" class="output-text" readonly data-i18n-aria-label="list.heading"></textarea>

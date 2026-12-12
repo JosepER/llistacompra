@@ -10,7 +10,7 @@
 
 import { ApiError, apiRequest } from "./api.js";
 import { renderVoiceLines } from "./render-voice.js";
-import { isActionLine } from "./voice.js";
+import { isActionLine, microphoneErrorKey } from "./voice.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -81,6 +81,21 @@ function byId(id) {
  */
 function canRecord() {
   return typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+}
+
+/**
+ * The site's microphone permission: "prompt" means the browser will ask.
+ * Some browsers cannot tell (no Permissions API, or no "microphone" name
+ * in it), hence "unknown".
+ * @returns {Promise<PermissionState | "unknown">} Permission state.
+ */
+async function microphonePermission() {
+  try {
+    const status = await navigator.permissions.query({ name: /** @type {PermissionName} */ ("microphone") });
+    return status.state;
+  } catch {
+    return "unknown";
+  }
 }
 
 /**
@@ -185,11 +200,17 @@ export class VoiceInput {
       this.status.textContent = t("voice.noMicrophone");
       return;
     }
+    // The browser asks for the microphone on the first tap (getUserMedia
+    // shows its prompt); say so, as the prompt can be easy to miss.
+    if ((await microphonePermission()) !== "granted") {
+      this.status.textContent = t("voice.askingPermission");
+    }
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      this.status.textContent = t("voice.micDenied");
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : "";
+      this.status.textContent = t(microphoneErrorKey(name, await microphonePermission()));
       return;
     }
     if (this.dialog && !this.dialog.open) {

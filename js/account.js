@@ -321,7 +321,6 @@ export class AccountSession {
       uiLanguage: state.uiLanguage,
       listLanguage: state.listLanguage,
       groupByCategory: state.settings.groupByCategory,
-      foldedCategories: state.foldedCategoryIds,
     };
     const serialized = JSON.stringify(prefs);
     if (serialized === this.lastPrefs) {
