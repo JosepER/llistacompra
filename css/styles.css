@@ -1543,9 +1543,10 @@ textarea {
   background: var(--color-surface);
 }
 
-/* The main way in: a big, full-width microphone button. */
+/* The main way in: a big, full-width microphone button (with the red
+   trash can beside it while recording). */
 .voice-record-main {
-  flex: 1 1 100%;
+  flex: 1 1 auto;
   justify-content: center;
   min-height: 56px;
   font-size: 1.05rem;
@@ -1554,6 +1555,31 @@ textarea {
 .voice-record-main .icon {
   width: 24px;
   height: 24px;
+}
+
+/* The status always goes under the big button, not beside it. */
+.list-voice-box .voice-status {
+  flex-basis: 100%;
+}
+
+/* "Discard message": a small red trash can next to "End message". */
+.voice-cancel {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  padding: 0;
+  border: 1px solid var(--color-danger);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-danger);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.voice-cancel[hidden] {
+  display: none;
 }
 
 /* No empty line under the button while there is nothing to say. */

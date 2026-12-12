@@ -129,6 +129,7 @@ export class VoiceInput {
     this.dialog = hooks.dialogId ? byId(hooks.dialogId) : null;
     this.button = /** @type {HTMLButtonElement} */ (byId(prefix));
     this.label = byId(`${prefix}-label`);
+    this.cancelButton = /** @type {HTMLButtonElement} */ (byId(`${prefix}-cancel`));
     this.status = byId(`${prefix}-status`);
     this.result = byId(`${prefix}-result`);
     this.text = byId(`${prefix}-text`);
@@ -164,6 +165,11 @@ export class VoiceInput {
       } else if (!this.starting) {
         void this.record();
       }
+    });
+    this.cancelButton.addEventListener("click", () => {
+      this.stopRecorder(false);
+      this.status.textContent = this.hooks.t("voice.cancelled");
+      this.button.focus();
     });
     this.applyButton?.addEventListener("click", () => void this.apply());
     this.dialog?.addEventListener("close", () => this.reset());
@@ -265,6 +271,7 @@ export class VoiceInput {
     if (this.applyButton) this.applyButton.hidden = true;
     recorder.start();
     this.button.setAttribute("aria-pressed", "true");
+    this.cancelButton.hidden = false;
     this.label.textContent = t("voice.stop");
     const startedAt = Date.now();
     const tick = () => {
@@ -287,6 +294,7 @@ export class VoiceInput {
   stopRecorder(send) {
     window.clearInterval(this.timer);
     this.button.setAttribute("aria-pressed", "false");
+    this.cancelButton.hidden = true;
     this.label.textContent = this.hooks.t(this.hooks.labelKey);
     const recorder = this.recorder;
     this.recorder = null;

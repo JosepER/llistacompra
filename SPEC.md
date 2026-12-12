@@ -774,7 +774,7 @@ person stop working. There is no email or password.
   products were published, a message offers "Have a look"; they are never
   added on their own.
 - "Use voice to add or delete products from the list" in "Edit product
-  list" (speech to text, first step of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "Stop" (it
+  list" (speech to text, first step of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "End message" (or the small red trash can, "Discard message", to throw the recording away: "Message discarded.") (it
   also stops after 30 seconds); "Listening… (25 s left)", then "Turning it
   into text…", then "You said: …", then "Working out what to change…" and
   **suggested changes to the list** (below). Nothing is ticked or chosen
