@@ -820,7 +820,14 @@ person stop working. There is no email or password.
   on the tap, before anything else is awaited: Safari on iPhone only
   shows its prompt while the tap is being handled. A browser that cannot
   record (such as some apps' built-in browsers) says to open the link in
-  Safari or Chrome.
+  Safari or Chrome. On iPhone and iPad a refused microphone often comes
+  without any question (the app's switch in Settings › Apps, or Safari's
+  "aA" › Website Settings › Microphone), so the message gives those two
+  steps, naming the app (Safari, Chrome...); an app's built-in browser is
+  told to open the link in Safari. Every microphone error adds a
+  "Details:" line with the error name, the permission state and the
+  browser (e.g. "NotAllowedError · prompt · Safari, iPhone"), to pass on
+  when the message is not enough.
 - "Use voice to add, change or remove items" (the voice-first button
   above; third step of voice): the same recording, "You said: …" and suggested
   changes, then **"Apply changes"** ("Check the changes, then tap “Apply

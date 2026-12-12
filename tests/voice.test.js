@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkProposal, describeVoiceLine, isActionLine, microphoneErrorKey } from "../js/voice.js";
+import { checkProposal, describeVoiceLine, describeBrowser, isActionLine, microphoneErrorKey } from "../js/voice.js";
 import { translate } from "../js/i18n.js";
 
 // Fixtures -------------------------------------------------------------------
@@ -147,11 +147,32 @@ test("lines read like the shopping list", () => {
   assert.equal(described.text, "New product: Oat milk");
 });
 
-test("microphoneErrorKey tells a one-off refusal from a blocked site", () => {
-  assert.equal(microphoneErrorKey("NotAllowedError", "prompt"), "voice.micDenied");
-  assert.equal(microphoneErrorKey("NotAllowedError", "unknown"), "voice.micDenied");
-  assert.equal(microphoneErrorKey("NotAllowedError", "denied"), "voice.micBlocked");
-  assert.equal(microphoneErrorKey("NotFoundError", "granted"), "voice.micMissing");
-  assert.equal(microphoneErrorKey("NotReadableError", "granted"), "voice.micBusy");
-  assert.equal(microphoneErrorKey("", "unknown"), "voice.micFailed");
+const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
+const IPHONE_CHROME = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1";
+const IPHONE_GOOGLE_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/349.0.0 Mobile/15E148 Safari/604.1";
+const IPAD_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15";
+const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+test("describeBrowser finds the app whose microphone switch counts", () => {
+  assert.deepEqual(describeBrowser(IPHONE_SAFARI, 5), { apple: true, app: "Safari", label: "Safari, iPhone" });
+  assert.deepEqual(describeBrowser(IPHONE_CHROME, 5), { apple: true, app: "Chrome", label: "Chrome, iPhone" });
+  assert.deepEqual(describeBrowser(IPHONE_GOOGLE_APP, 5), { apple: true, app: "", label: "in-app browser, iPhone" });
+  assert.equal(describeBrowser(IPAD_SAFARI, 5).label, "Safari, iPad");
+  assert.equal(describeBrowser(IPAD_SAFARI, 0).apple, false);
+  assert.deepEqual(describeBrowser(ANDROID_CHROME, 5), { apple: false, app: "", label: "Chrome/131, Android" });
+});
+
+test("microphoneErrorKey gives each refusal its own advice", () => {
+  const android = describeBrowser(ANDROID_CHROME, 5);
+  const iphone = describeBrowser(IPHONE_SAFARI, 5);
+  const inApp = describeBrowser(IPHONE_GOOGLE_APP, 5);
+  assert.equal(microphoneErrorKey("NotAllowedError", "prompt", android), "voice.micDenied");
+  assert.equal(microphoneErrorKey("NotAllowedError", "unknown", android), "voice.micDenied");
+  assert.equal(microphoneErrorKey("NotAllowedError", "denied", android), "voice.micBlocked");
+  assert.equal(microphoneErrorKey("NotAllowedError", "prompt", iphone), "voice.micDeniedApple");
+  assert.equal(microphoneErrorKey("NotAllowedError", "denied", iphone), "voice.micDeniedApple");
+  assert.equal(microphoneErrorKey("NotAllowedError", "prompt", inApp), "voice.micInApp");
+  assert.equal(microphoneErrorKey("NotFoundError", "granted", iphone), "voice.micMissing");
+  assert.equal(microphoneErrorKey("NotReadableError", "granted", android), "voice.micBusy");
+  assert.equal(microphoneErrorKey("", "unknown", android), "voice.micFailed");
 });

@@ -1589,6 +1589,8 @@ textarea {
   flex: 1 1 12em;
   margin: 0;
   color: var(--color-muted);
+  /* A microphone error has a second line with the details. */
+  white-space: pre-line;
 }
 
 .voice-transcript {

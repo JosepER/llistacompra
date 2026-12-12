@@ -366,18 +366,63 @@ export function describeVoiceLine(line, language, t) {
 // Microphone -----------------------------------------------------------------
 
 /**
+ * Which browser this is, as far as the microphone is concerned. On iPhone
+ * and iPad every browser is Safari inside, but each app has its own
+ * microphone switch in the system Settings, and apps' built-in browsers
+ * (Google, Facebook, Instagram...) often cannot record at all.
+ * @typedef {object} BrowserInfo
+ * @property {boolean} apple - iPhone or iPad.
+ * @property {string} app - App whose microphone switch counts: "Safari",
+ *   "Chrome", "Firefox", "Edge", or "" for an app's built-in browser (on
+ *   Apple) or any browser elsewhere.
+ * @property {string} label - Short description for the details line,
+ *   e.g. "Chrome, iPhone".
+ */
+
+/**
+ * Tell the browser from its user agent.
+ * @param {string} userAgent - `navigator.userAgent`.
+ * @param {number} maxTouchPoints - `navigator.maxTouchPoints` (an iPad
+ *   says "Macintosh" but has a touch screen).
+ * @returns {BrowserInfo} What is known.
+ */
+export function describeBrowser(userAgent, maxTouchPoints) {
+  const device = /iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
+    ? "iPad"
+    : /iPhone|iPod/.test(userAgent) ? "iPhone" : "";
+  if (!device) {
+    // Elsewhere a short "Chrome/131, Android" is enough for the details.
+    const engine = /(Edg|Firefox|Chrome|Safari)\/\d+/.exec(userAgent)?.[0] ?? "browser";
+    const system = /Android|Windows|Mac OS X|Linux/.exec(userAgent)?.[0] ?? "";
+    return { apple: false, app: "", label: system ? `${engine}, ${system}` : engine };
+  }
+  const apps = [["CriOS", "Chrome"], ["FxiOS", "Firefox"], ["EdgiOS", "Edge"]];
+  const known = apps.find(([token]) => userAgent.includes(token));
+  // Safari itself ends with "Safari/<n>"; apps' built-in browsers do not,
+  // or add their own name (GSA, FBAN, Instagram...).
+  const isSafari = /Version\/[\d.]+ (Mobile\/\w+ )?Safari\//.test(userAgent);
+  const app = known ? known[1] : isSafari ? "Safari" : "";
+  return { apple: true, app, label: `${app || "in-app browser"}, ${device}` };
+}
+
+/**
  * Message id that explains why the microphone could not be opened, from
- * the error `getUserMedia` threw and the site's microphone permission.
- * A refusal the person can undo by tapping again ("prompt") and one the
- * browser remembers ("denied", only fixed in the site settings) need
- * different advice.
+ * the error `getUserMedia` threw, the site's microphone permission and
+ * the browser. A refusal the browser remembers ("denied") is only fixed
+ * in the settings; on iPhone a refusal often comes without any question,
+ * from the system Settings or Safari's website settings, so it gets its
+ * own steps instead of "tap again and allow".
  * @param {string} errorName - `DOMException.name` of the error.
  * @param {PermissionState | "unknown"} permission - Microphone permission
  *   after the error ("unknown" when the browser cannot tell).
+ * @param {BrowserInfo} browser - From `describeBrowser`.
  * @returns {string} Message id under `voice.`.
  */
-export function microphoneErrorKey(errorName, permission) {
+export function microphoneErrorKey(errorName, permission, browser) {
   if (errorName === "NotAllowedError" || errorName === "SecurityError") {
+    if (browser.apple) {
+      return browser.app ? "voice.micDeniedApple" : "voice.micInApp";
+    }
     return permission === "denied" ? "voice.micBlocked" : "voice.micDenied";
   }
   if (errorName === "NotFoundError" || errorName === "OverconstrainedError") {
