@@ -547,7 +547,8 @@ textarea {
   font-size: inherit;
 }
 
-/* The whole heading is a button that folds or unfolds its products. */
+/* The whole heading is a button that opens the category (all its products)
+   or closes it (only the ticked ones). */
 .category-toggle {
   display: flex;
   align-items: center;
@@ -615,18 +616,30 @@ textarea {
   transition: transform 160ms ease-out;
 }
 
-.category[data-folded] .chevron {
+.category:not([data-open]) .chevron {
   transform: rotate(-90deg);
 }
 
-.category[data-folded] .category-heading {
+/* Nothing under the heading (closed, nothing ticked): keep it compact. */
+.category-heading:has(+ .product-list[hidden]) {
   margin-bottom: 0;
 }
 
 .checklist-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 4px 12px;
   margin: -4px 0 4px;
+}
+
+/* "Only ticked products are shown…": takes the row's free space. */
+.checklist-hint {
+  flex: 1 1 14em;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
 }
 
 /* Text only for screen readers. */
@@ -1521,20 +1534,35 @@ textarea {
   margin: 4px 0 8px;
 }
 
-/* In the current list card: a line under it separates it from the list. */
+/* Voice first: the box opens the checklist panel, above the search. */
 .list-voice-box {
-  margin: 0 0 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border);
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius, 12px);
+  background: var(--color-surface);
+}
+
+/* The main way in: a big, full-width microphone button. */
+.voice-record-main {
+  flex: 1 1 100%;
+  justify-content: center;
+  min-height: 56px;
+  font-size: 1.05rem;
+}
+
+.voice-record-main .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* No empty line under the button while there is nothing to say. */
+.list-voice-box .voice-status:empty {
+  display: none;
 }
 
 .voice-apply {
   margin-top: 10px;
-}
-
-/* On the green card the page's text colour would be too dark. */
-.list-voice-box .voice-transcript q {
-  color: var(--market-paper);
 }
 
 .voice-record-row {
