@@ -206,7 +206,7 @@
   "voice.listening": "T'escolto… (queden {seconds} s). Toca Atura quan acabis.",
   "voice.working": "Ho passo a text…",
   "voice.heard": "Has dit:",
-  "voice.noMicrophone": "Aquest navegador no pot gravar àudio.",
+  "voice.noMicrophone": "Aquest navegador no pot gravar àudio. Si has obert l’enllaç des d’una altra aplicació (com WhatsApp), obre’l al Safari o al Chrome.",
   "voice.askingPermission": "Permet el micròfon quan el navegador t’ho demani.",
   "voice.micDenied": "No s’ha permès el micròfon. Torna a tocar el botó i tria «Permet».",
   "voice.micBlocked": "El micròfon està bloquejat per a aquest lloc. Permet-lo a la configuració del lloc del navegador (la icona al costat de l’adreça) i torna a tocar.",

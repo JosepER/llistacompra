@@ -148,6 +148,8 @@ export class VoiceInput {
     // Bumped on every request and when the dialog closes, so a late answer
     // never shows in a dialog opened again.
     this.requestNumber = 0;
+    /** Waiting for the microphone (a second tap must not ask again). */
+    this.starting = false;
   }
 
   /**
@@ -159,7 +161,7 @@ export class VoiceInput {
     this.button.addEventListener("click", () => {
       if (this.recorder) {
         this.stopRecorder(true);
-      } else {
+      } else if (!this.starting) {
         void this.record();
       }
     });
@@ -200,25 +202,46 @@ export class VoiceInput {
       this.status.textContent = t("voice.noMicrophone");
       return;
     }
-    // The browser asks for the microphone on the first tap (getUserMedia
-    // shows its prompt); say so, as the prompt can be easy to miss.
-    if ((await microphonePermission()) !== "granted") {
-      this.status.textContent = t("voice.askingPermission");
-    }
+    // Ask for the microphone before any `await`: Safari on iPhone only
+    // shows its permission prompt while the tap is still being handled,
+    // and silently refuses once the code has waited for anything else.
+    const streamRequest = navigator.mediaDevices.getUserMedia({ audio: true });
+    this.starting = true;
+    // Say a prompt is coming, as it can be easy to miss; the permission
+    // check runs alongside, never before, the request above.
+    void microphonePermission().then((permission) => {
+      if (this.starting && permission !== "granted") {
+        this.status.textContent = t("voice.askingPermission");
+      }
+    });
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await streamRequest;
     } catch (error) {
+      this.starting = false;
       const name = error instanceof DOMException ? error.name : "";
+      console.warn("[llistacompra] Microphone not opened", error);
       this.status.textContent = t(microphoneErrorKey(name, await microphonePermission()));
       return;
     }
+    this.starting = false;
     if (this.dialog && !this.dialog.open) {
       stream.getTracks().forEach((track) => track.stop());
       return;
     }
     const mimeType = RECORDING_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
-    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: RECORDING_BITS_PER_SECOND });
+    /** @type {MediaRecorder} */
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: RECORDING_BITS_PER_SECOND });
+    } catch (error) {
+      // Some browsers refuse a format or bit rate they listed; say so
+      // instead of doing nothing.
+      console.warn("[llistacompra] Recorder not started", error);
+      stream.getTracks().forEach((track) => track.stop());
+      this.status.textContent = t("voice.micFailed");
+      return;
+    }
     /** @type {Blob[]} */
     const chunks = [];
     recorder.addEventListener("dataavailable", (event) => chunks.push(event.data));

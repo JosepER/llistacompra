@@ -206,7 +206,7 @@
   "voice.listening": "Listening… ({seconds} s left). Tap Stop when you are done.",
   "voice.working": "Turning it into text…",
   "voice.heard": "You said:",
-  "voice.noMicrophone": "This browser cannot record audio.",
+  "voice.noMicrophone": "This browser cannot record audio. If you opened the link from another app (such as WhatsApp), open it in Safari or Chrome instead.",
   "voice.askingPermission": "Allow the microphone when your browser asks.",
   "voice.micDenied": "The microphone was not allowed. Tap the button again and choose “Allow”.",
   "voice.micBlocked": "The microphone is blocked for this site. Allow it in the browser’s site settings (the icon next to the web address), then tap again.",
