@@ -816,7 +816,11 @@ person stop working. There is no email or password.
   remembers a refusal (the site's permission is "denied"), tapping cannot
   bring the prompt back, so it says to allow it in the site settings
   instead. Other messages: no microphone found, the microphone busy in
-  another app, and a general one.
+  another app, and a general one. The microphone request is made at once
+  on the tap, before anything else is awaited: Safari on iPhone only
+  shows its prompt while the tap is being handled. A browser that cannot
+  record (such as some apps' built-in browsers) says to open the link in
+  Safari or Chrome.
 - "Use voice to add, change or remove items" (the voice-first button
   above; third step of voice): the same recording, "You said: …" and suggested
   changes, then **"Apply changes"** ("Check the changes, then tap “Apply

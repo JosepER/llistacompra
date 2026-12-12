@@ -206,7 +206,7 @@
   "voice.listening": "Te escucho… (quedan {seconds} s). Toca Parar cuando acabes.",
   "voice.working": "Lo paso a texto…",
   "voice.heard": "Has dicho:",
-  "voice.noMicrophone": "Este navegador no puede grabar audio.",
+  "voice.noMicrophone": "Este navegador no puede grabar audio. Si has abierto el enlace desde otra aplicación (como WhatsApp), ábrelo en Safari o Chrome.",
   "voice.askingPermission": "Permite el micrófono cuando el navegador te lo pida.",
   "voice.micDenied": "No se ha permitido el micrófono. Vuelve a tocar el botón y elige «Permitir».",
   "voice.micBlocked": "El micrófono está bloqueado para este sitio. Permítelo en la configuración del sitio del navegador (el icono junto a la dirección) y vuelve a tocar.",
