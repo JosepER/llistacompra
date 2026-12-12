@@ -392,8 +392,12 @@ export function describeBrowser(userAgent, maxTouchPoints) {
     : /iPhone|iPod/.test(userAgent) ? "iPhone" : "";
   if (!device) {
     // Elsewhere a short "Chrome/131, Android" is enough for the details.
-    const engine = /(Edg|Firefox|Chrome|Safari)\/\d+/.exec(userAgent)?.[0] ?? "browser";
-    const system = /Android|Windows|Mac OS X|Linux/.exec(userAgent)?.[0] ?? "";
+    // Checked in this order: Edge says Chrome too, Chrome says Safari, and
+    // Android says Linux.
+    const engine = ["Edg", "Firefox", "Chrome", "Safari"]
+      .map((name) => new RegExp(`${name}/\\d+`).exec(userAgent)?.[0])
+      .find(Boolean) ?? "browser";
+    const system = ["Android", "Windows", "Mac OS X", "Linux"].find((name) => userAgent.includes(name)) ?? "";
     return { apple: false, app: "", label: system ? `${engine}, ${system}` : engine };
   }
   const apps = [["CriOS", "Chrome"], ["FxiOS", "Firefox"], ["EdgiOS", "Edge"]];
