@@ -72,3 +72,15 @@ export function versionTag(info, hostname) {
   const commit = /^[0-9a-f]{7,40}$/i.test(info.commit) ? info.commit.slice(0, 7).toLowerCase() : "";
   return { stage, labelKey: STAGE_LABEL_KEYS[stage], version, commit };
 }
+
+/**
+ * The version as one short text, for error reports: "v2026.12.15 1a2b3c4"
+ * on a deploy, the stage otherwise ("local").
+ * @param {BuildInfo} info - Deploy facts.
+ * @param {string} hostname - `location.hostname`.
+ * @returns {string} Version text.
+ */
+export function versionText(info, hostname) {
+  const tag = versionTag(info, hostname);
+  return [tag.stage, tag.version, tag.commit].filter(Boolean).join(" ");
+}

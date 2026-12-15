@@ -8,6 +8,7 @@
 import { API_PREFIX, handleApi } from "./app.js";
 import { openMongo } from "./db/mongo.js";
 import { errorResponse, HttpError } from "./http.js";
+import { recordError } from "./log.js";
 
 export default {
   /**
@@ -27,7 +28,8 @@ export default {
     try {
       connection = await openMongo(env);
     } catch (error) {
-      console.error("[llistacompra] Database connection failed", error);
+      // No database to store it in: Workers Logs only.
+      await recordError(null, new Date(), { source: "server", message: `Database connection failed: ${error}`, where: "openMongo" });
       return errorResponse(new HttpError(503, "db_unavailable", "The database is not reachable"));
     }
     try {

@@ -8,6 +8,7 @@ import { validateProduct } from "../../../js/catalogue.js";
 import { TAG_KINDS } from "../../../js/curation.js";
 import { mergeProducts, updateProduct } from "../curation/apply.js";
 import { HttpError, json } from "../http.js";
+import { audit } from "../log.js";
 import { col, createAccount, deleteAccount, loadCategories, renewAccessKey, toAppProduct } from "../store.js";
 import { currentUser } from "./me.js";
 
@@ -41,6 +42,7 @@ async function createUser(ctx) {
     origin: ctx.origin,
     now: ctx.now,
   });
+  await audit(ctx.db, ctx.now, "account.create", { user: currentUser(ctx)._id, targetUser: account.userId, joinedHousehold: Boolean(householdId) });
   return json({ id: account.userId, householdId: account.householdId, link: account.link }, 201);
 }
 
@@ -78,7 +80,10 @@ async function listUsers(ctx) {
  * @returns {Promise<object>} `{ link }`.
  */
 async function newLink(ctx) {
-  return { link: await renewAccessKey(ctx.db, ctx.params.id, ctx.origin, ctx.now) };
+  const link = await renewAccessKey(ctx.db, ctx.params.id, ctx.origin, ctx.now);
+  // The link itself is never logged: only that a new one was made.
+  await audit(ctx.db, ctx.now, "account.new_link", { user: currentUser(ctx)._id, targetUser: ctx.params.id });
+  return { link };
 }
 
 /**
@@ -92,6 +97,7 @@ async function deleteUser(ctx) {
     throw new HttpError(409, "cannot_delete_self", "The admin cannot delete their own account here");
   }
   await deleteAccount(ctx.db, ctx.params.id);
+  await audit(ctx.db, ctx.now, "account.delete", { user: currentUser(ctx)._id, targetUser: ctx.params.id });
   return { ok: true };
 }
 
@@ -198,6 +204,7 @@ async function saveTag(ctx) {
     { $set: { kind, name: validated.name } },
     { upsert: true },
   );
+  await audit(ctx.db, ctx.now, "tag.save", { user: currentUser(ctx)._id, tagId: id, after: { kind, name: validated.name } });
   return { tag: { id, kind, name: validated.name } };
 }
 

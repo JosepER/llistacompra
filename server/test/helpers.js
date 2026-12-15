@@ -11,6 +11,11 @@ import { createMemoryDb } from "../src/db/memory.js";
 import { ensureIndexes } from "../src/db/indexes.js";
 import { seedCatalogue } from "../src/seed.js";
 import { createAccount } from "../src/store.js";
+import { setLogSink } from "../src/log.js";
+
+/** Every log line the tests' requests wrote, newest last. */
+export const logLines = /** @type {string[]} */ ([]);
+setLogSink((_level, text) => logLines.push(text));
 
 // Setup ----------------------------------------------------------------------
 

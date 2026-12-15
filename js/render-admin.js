@@ -38,7 +38,7 @@ import { LANGUAGE_LABELS, localizedName, SUPPORTED_LANGUAGES } from "./i18n.js";
  * @param {(Node | string)[]} [children] - Children.
  * @returns {HTMLElement} The element.
  */
-function createElement(tagName, attributes = {}, children = []) {
+export function createElement(tagName, attributes = {}, children = []) {
   const element = document.createElement(tagName);
   for (const [name, value] of Object.entries(attributes)) {
     if (value === true) {

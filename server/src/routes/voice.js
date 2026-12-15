@@ -9,7 +9,9 @@
 
 import { isSupportedLanguage, localizedName } from "../../../js/i18n.js";
 import { checkProposal, MAX_REQUEST_TEXT_LENGTH } from "../../../js/voice.js";
+import { estimateCostUsd } from "../claude.js";
 import { HttpError } from "../http.js";
+import { recordVoice } from "../log.js";
 import {
   activeItems,
   col,
@@ -82,6 +84,15 @@ async function countRequest(ctx, field, perDay) {
 }
 
 /**
+ * The error code of a failed service call, for the voice log.
+ * @param {unknown} error - Thrown value.
+ * @returns {string} Code, or "server_error".
+ */
+function errorCodeOf(error) {
+  return error instanceof HttpError ? error.code : "server_error";
+}
+
+/**
  * Refuse voice when the Worker switched it off.
  * @param {Context} ctx - Request context.
  * @returns {void}
@@ -127,9 +138,15 @@ async function transcribe(ctx) {
     });
 
   const started = Date.now();
-  const text = await ctx.services.transcribe(ctx.env, { audio, language, vocabulary });
-  // Timing and size only: what was said stays out of the logs.
-  console.log(JSON.stringify({ event: "voice.transcribe", user: user._id.slice(0, 8), ms: Date.now() - started, chars: text.length }));
+  const base = { step: /** @type {const} */ ("transcribe"), user: user._id, language };
+  let text;
+  try {
+    text = await ctx.services.transcribe(ctx.env, { audio, language, vocabulary });
+  } catch (error) {
+    await recordVoice(ctx.db, ctx.now, { ...base, ok: false, ms: Date.now() - started, error: errorCodeOf(error) });
+    throw error;
+  }
+  await recordVoice(ctx.db, ctx.now, { ...base, ok: Boolean(text), ms: Date.now() - started, transcript: text, ...(text ? {} : { error: "voice_nothing_heard" }) });
   if (!text) {
     throw new HttpError(422, "voice_nothing_heard", "Nothing was heard");
   }
@@ -168,11 +185,26 @@ async function interpret(ctx) {
   const items = activeItems(list);
 
   const started = Date.now();
-  const { proposal, usage } = await ctx.services.interpret(ctx.env, { transcript: text, language, products, checklistIds, items, categories });
-  // Counts and timing only: what was said stays out of the logs.
-  console.log(JSON.stringify({ event: "voice.interpret", user: user._id.slice(0, 8), ms: Date.now() - started, ...usage }));
+  const base = { step: /** @type {const} */ ("interpret"), user: user._id, language, transcript: text };
+  let answer;
+  try {
+    answer = await ctx.services.interpret(ctx.env, { transcript: text, language, products, checklistIds, items, categories });
+  } catch (error) {
+    await recordVoice(ctx.db, ctx.now, { ...base, ok: false, ms: Date.now() - started, error: errorCodeOf(error) });
+    throw error;
+  }
+  const { proposal, usage } = answer;
   const categoryIds = categories.map((category) => category.id);
-  return { lines: checkProposal({ proposal, products, checklistIds, items, categoryIds }) };
+  const lines = checkProposal({ proposal, products, checklistIds, items, categoryIds });
+  await recordVoice(ctx.db, ctx.now, {
+    ...base,
+    ok: true,
+    ms: Date.now() - started,
+    lineCount: lines.length,
+    usage,
+    costUsd: usage?.model ? estimateCostUsd(usage) : 0,
+  });
+  return { lines };
 }
 
 /** @type {Route[]} */

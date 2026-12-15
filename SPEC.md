@@ -901,3 +901,38 @@ other proposals valid. The admin page shows the last run and this month's
 estimated cost. At most 10 runs a day. Approvals, and the admin's own
 edits and merges, are written to an activity log with the values before
 and after.
+
+**Logs** (draft of stage 6 of the post-alpha plan). The owner can see what
+went wrong, and what voice costs, from the **Logs** section at the bottom
+of `admin.html`, in three tabs:
+
+- **Activity**: one sentence per change, newest first, filtered by
+  "Accounts" or "Catalogue": account created, new link made, account
+  deleted, household joined or left, product suggested, a household's
+  suggestion edited, published, edited, merged, category or tag added,
+  tag saved, product file imported. A change approved from a Claude
+  proposal says "(proposed by Claude)". A deleted person shows as
+  "deleted account". "Load older" shows 50 more. Kept a year
+  (`auditLog`).
+- **Errors**: server errors (500s and a failed database connection) and
+  errors the app did not catch on someone's phone, grouped by message and
+  place: "TypeError … · sync.js:42", "3 times, last …", app or server,
+  version, device and who saw it. Kept 30 days (`errorLog`). The app
+  reports at most 5 different errors per page load
+  (`POST logs/client-error`, only with an account), and the server keeps
+  at most 10 a day per person.
+- **Voice**: each speech-to-text and suggestions request with who, what
+  was said, whether it worked, time and estimated cost; at the top the
+  requests and cost today and this month. Entries are kept 14 days
+  (`voiceLogs`); daily totals are kept (`voiceDaily`).
+
+Every API request also writes one JSON line to Cloudflare Workers Logs
+(route pattern, status, milliseconds, the first 8 characters of the user
+id, error code), visible in the Cloudflare dashboard for 7 days. What was
+said to voice never goes there.
+
+No log holds a personal link, session token, link code or API key: every
+text goes through one function that hides them (`server/src/log.js`), and
+a test checks it. "Export my data" includes the person's own activity
+entries. The welcome screen's privacy note says what is logged and for
+how long.
