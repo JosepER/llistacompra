@@ -153,7 +153,7 @@ test("approving a publish, with the admin's edits, publishes and logs it", async
 
   const stored = await alpha.db.collection("catalogueProposals").findOne({ _id: proposal.id });
   assert.equal(stored.adminChanges.name.en, "Oat drink");
-  const log = await alpha.db.collection("auditLog").find({ productId: oat }).toArray();
+  const log = await alpha.db.collection("auditLog").find({ productId: oat, kind: "catalogue", event: { $ne: "product.suggest" } }).toArray();
   assert.equal(log.length, 1);
   assert.equal(log[0].event, "product.publish");
   assert.deepEqual(log[0].via, { proposalId: proposal.id, agent: "promote" });
@@ -174,7 +174,7 @@ test("approving a merge moves the household to the shared product", async () => 
   assert.equal(approved.body.movedHouseholds, 1);
   const ids = (await anna.client.call("GET", "catalogue")).body.catalogue.products.map((/** @type {any} */ p) => p.id);
   assert.ok(ids.includes("potatoes") && !ids.includes(spuds));
-  const log = await alpha.db.collection("auditLog").findOne({ productId: spuds });
+  const log = await alpha.db.collection("auditLog").findOne({ productId: spuds, event: "product.merge" });
   assert.equal(log.event, "product.merge");
 });
 
@@ -312,7 +312,7 @@ test("merging as a variant adds the kind and keeps it on the list", async () => 
   const list = await anna.client.call("GET", "list");
   assert.equal(list.body.items["milk-brick"].variantId, "lactose-free");
   assert.equal(list.body.items["milk-brick"].quantity, 2);
-  const log = await alpha.db.collection("auditLog").findOne({ productId: lactose });
+  const log = await alpha.db.collection("auditLog").findOne({ productId: lactose, event: "product.merge" });
   assert.equal(log.after.asVariant, "lactose-free");
 });
 

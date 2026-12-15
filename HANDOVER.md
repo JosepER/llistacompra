@@ -156,6 +156,17 @@ whether more products need variants (eggs by size, pasta by shape...).
 
 ## Plans in progress
 
+- **Logging** (owner's request, 2026-12-15; stage 6 of the post-alpha
+  plan, which lives on branch `claude/project-thread-fr151h` as
+  `docs/NEXT_STAGES_PLAN.md`): draft built. Request lines in Workers
+  Logs, `errorLog` (server and app errors, 30 days), `auditLog` now also
+  for accounts and households, `voiceLogs` (14 days) with `voiceDaily`
+  totals, and a Logs section with Activity, Errors and Voice tabs on
+  `admin.html` (SPEC.md section 16). New indexes need `setup-indexes`.
+  Not built yet: the badge for new errors on the admin link, voice
+  outcome (applied or cancelled), a monthly voice cost limit, and the
+  catalogue agents' cost in the Voice tab (it stays under Proposals).
+
 - **Catalogue curation agents** (owner's request, 2026-12-11): plan in
   [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md), built.
   On admin.html, "Proposals from Claude": the promote agent ("Ask
