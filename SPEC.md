@@ -343,6 +343,47 @@ reports the result ("24 products imported").
 The same JSON format is used for the shipped default file (section 7), so the
 owner can edit the defaults, or a user can export, edit by hand and import.
 
+### 6.5 Saved lists
+
+A **saved list** is a named set of items (quantity, variant, comment),
+such as "Weekly basics" or one per supermarket ("Mercadona", "Bonpreu"),
+that goes onto the current list in one tap. It works the same with and
+without an account; only where it is kept differs.
+
+- **Saved lists** (a button at the end of the list card) opens a sheet.
+- **Save current list**: type a name and save what is ticked now. A name
+  that already exists (ignoring case and accents) updates that list
+  instead of making a second one. Refused when nothing is ticked.
+- Each saved list shows its name, item count and its first five product
+  names, with two buttons:
+  - **Add to my list**: ticks its items that are not ticked yet. Items
+    already on the list keep their own quantity, kind and comment.
+  - **Replace my list**: empties the current list first, then adds it.
+
+  Both close the sheet and show "3 added to your list" (", 2 were already
+  on the list") with **Undo**, which puts the list back as it was.
+- **More** → **Update from current list** (the saved list takes what is
+  ticked now), **Rename**, **Delete** (asks first; the current list does
+  not change).
+- Items whose product is no longer in the checklist: with an account the
+  product joins the household's checklist again (it is their own
+  choice); one that no longer exists, or a product deleted in guest mode,
+  is left out and counted ("1 no longer in your products, left out").
+- Limits: 10 saved lists, 99 items each, names up to 40 characters.
+- Messages about changes in the sheet show in the sheet itself (a toast
+  would sit under the open dialog).
+
+Without an account the lists stay in this browser
+(`llistacompra.savedLists`). With an account they belong to the
+**household**, like the checklist: linked people see the same lists
+(fetched each time the sheet opens). Joining a shared household brings
+your saved lists along (a name the household already uses gets
+" (your name)" added); stopping sharing takes a copy. When the admin
+merges a duplicate product, saved lists follow the merge. "Export my
+data" includes them. Loading a list in account mode ticks items one by
+one, exactly as ticking by hand, so it works offline and syncs to the
+other phones.
+
 ## 7. Data model
 
 ### 7.1 Catalogue file (default data and export/import format)
@@ -409,6 +450,7 @@ Field notes:
 | `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
 | `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
 | `llistacompra.settings` | `{ "groupByCategory": true }` |
+| `llistacompra.savedLists` | Saved lists (section 6.5): `[{ "id": "…", "name": "Weekly basics", "items": { "eggs": { "quantity": 12, "variantId": "", "comment": "" } }, "updatedAt": "2026-12-15T10:00:00.000Z" }]` |
 
 On first visit (no `llistacompra.catalogue`), load `data/products.json` and
 save it to `localStorage`. After that, the stored catalogue is the source of
@@ -559,6 +601,8 @@ llistacompra/
 │   ├── state.js         # load/save state in localStorage
 │   ├── catalogue.js     # pure functions: add, delete, merge, validate catalogue
 │   ├── shopping-list.js # pure function: ticked products -> WhatsApp text
+│   ├── saved-lists.js   # pure functions: save, rename, load saved lists
+│   ├── render-saved-lists.js # DOM of the "Saved lists" sheet
 │   ├── i18n.js          # language detection, string lookup, name fallback
 │   ├── render.js        # DOM rendering of checklist, list and forms
 │   ├── version.js       # pure: version tag (stage, calendar version, commit)
@@ -584,6 +628,7 @@ llistacompra/
 ├── tests/
 │   ├── logic.test.js    # unit tests of the pure functions (`npm test`)
 │   ├── alpha.test.js    # unit tests of the alpha's pure helpers
+│   ├── saved-lists.test.js # unit tests of js/saved-lists.js
 │   └── voice.test.js    # unit tests of js/voice.js
 ├── server/              # alpha backend: Cloudflare Worker + MongoDB (own README)
 ├── docs/
@@ -794,7 +839,7 @@ household is full. Only hashes of invite codes are stored.
   products were published, a message offers "Have a look"; they are never
   added on their own.
 - "Use voice to add or delete products from the list" in "Edit product
-  list" (speech to text, first step of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "Stop" (it
+  list" (speech to text, first step of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "End message" (or the small red trash can, "Discard message", to throw the recording away: "Message discarded.") (it
   also stops after 30 seconds); "Listening… (25 s left)", then "Turning it
   into text…", then "You said: …", then "Working out what to change…" and
   **suggested changes to the list** (below). Nothing is ticked or chosen
@@ -836,7 +881,19 @@ household is full. Only hashes of invite codes are stored.
   remembers a refusal (the site's permission is "denied"), tapping cannot
   bring the prompt back, so it says to allow it in the site settings
   instead. Other messages: no microphone found, the microphone busy in
-  another app, and a general one.
+  another app, and a general one. The microphone request is made at once
+  on the tap, before anything else is awaited: Safari on iPhone only
+  shows its prompt while the tap is being handled. A browser that cannot
+  record (such as some apps' built-in browsers) says to open the link in
+  Safari or Chrome. On iPhone and iPad a refused microphone often comes
+  without any question (the app's switch in Settings › Apps, or Safari's
+  "aA" › Website Settings › Microphone; in Chrome, Firefox or Edge, the
+  icon left of the address › Permissions), so the message gives those two
+  steps for the app in use; an app's built-in browser is
+  told to open the link in Safari. Every microphone error adds a
+  "Details:" line with the error name, the permission state and the
+  browser (e.g. "NotAllowedError · prompt · Safari, iPhone"), to pass on
+  when the message is not enough.
 - "Use voice to add, change or remove items" (the voice-first button
   above; third step of voice): the same recording, "You said: …" and suggested
   changes, then **"Apply changes"** ("Check the changes, then tap “Apply
@@ -909,3 +966,38 @@ other proposals valid. The admin page shows the last run and this month's
 estimated cost. At most 10 runs a day. Approvals, and the admin's own
 edits and merges, are written to an activity log with the values before
 and after.
+
+**Logs** (draft of stage 6 of the post-alpha plan). The owner can see what
+went wrong, and what voice costs, from the **Logs** section at the bottom
+of `admin.html`, in three tabs:
+
+- **Activity**: one sentence per change, newest first, filtered by
+  "Accounts" or "Catalogue": account created, new link made, account
+  deleted, household joined or left, product suggested, a household's
+  suggestion edited, published, edited, merged, category or tag added,
+  tag saved, product file imported. A change approved from a Claude
+  proposal says "(proposed by Claude)". A deleted person shows as
+  "deleted account". "Load older" shows 50 more. Kept a year
+  (`auditLog`).
+- **Errors**: server errors (500s and a failed database connection) and
+  errors the app did not catch on someone's phone, grouped by message and
+  place: "TypeError … · sync.js:42", "3 times, last …", app or server,
+  version, device and who saw it. Kept 30 days (`errorLog`). The app
+  reports at most 5 different errors per page load
+  (`POST logs/client-error`, only with an account), and the server keeps
+  at most 10 a day per person.
+- **Voice**: each speech-to-text and suggestions request with who, what
+  was said, whether it worked, time and estimated cost; at the top the
+  requests and cost today and this month. Entries are kept 14 days
+  (`voiceLogs`); daily totals are kept (`voiceDaily`).
+
+Every API request also writes one JSON line to Cloudflare Workers Logs
+(route pattern, status, milliseconds, the first 8 characters of the user
+id, error code), visible in the Cloudflare dashboard for 7 days. What was
+said to voice never goes there.
+
+No log holds a personal link, session token, link code or API key: every
+text goes through one function that hides them (`server/src/log.js`), and
+a test checks it. "Export my data" includes the person's own activity
+entries. The welcome screen's privacy note says what is logged and for
+how long.

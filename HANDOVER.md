@@ -49,6 +49,11 @@ Done and live:
   search shows every match (owner's request, 2026-12-12). Headings show
   how many products are ticked.
 - Mobile "See your list" bar that hides while the list is on screen.
+- **Saved lists** (draft, 2026-12-15, SPEC.md 6.5): name the current list
+  and load it later with "Add to my list" or "Replace my list". In
+  `localStorage` without an account, per household on the alpha
+  (`savedLists` collection, `api/v1/saved-lists`). Not yet: editing a
+  saved list's items one by one, list codes (sharing a list as text).
 - Phone polish: press feedback on every control (with the iOS `touchstart`
   switch in main.js), hover styles only for mouse users, no long-press
   callouts on controls, the keyboard resizes the layout on Android, tighter
@@ -74,6 +79,7 @@ real-time sharing between phones, user-defined categories, reordering.
   state with pure functions, save it, and redraw what depends on it.
   - `js/catalogue.js`: pure catalogue logic and import validation.
   - `js/shopping-list.js`: pure ticked-items logic and list text.
+  - `js/saved-lists.js`: pure saved-list logic (also used by the Worker).
   - `js/i18n.js`: language detection, string lookup, name fallback.
   - `js/state.js`: `localStorage` load/save and default catalogue fetch.
   - `js/render.js`: builds DOM (never `innerHTML`; names are user input).
@@ -156,6 +162,17 @@ whether more products need variants (eggs by size, pasta by shape...).
 
 ## Plans in progress
 
+- **Logging** (owner's request, 2026-12-15; stage 6 of the post-alpha
+  plan, which lives on branch `claude/project-thread-fr151h` as
+  `docs/NEXT_STAGES_PLAN.md`): draft built. Request lines in Workers
+  Logs, `errorLog` (server and app errors, 30 days), `auditLog` now also
+  for accounts and households, `voiceLogs` (14 days) with `voiceDaily`
+  totals, and a Logs section with Activity, Errors and Voice tabs on
+  `admin.html` (SPEC.md section 16). New indexes need `setup-indexes`.
+  Not built yet: the badge for new errors on the admin link, voice
+  outcome (applied or cancelled), a monthly voice cost limit, and the
+  catalogue agents' cost in the Voice tab (it stays under Proposals).
+
 - **Catalogue curation agents** (owner's request, 2026-12-11): plan in
   [docs/CATALOGUE_AGENTS_PLAN.md](docs/CATALOGUE_AGENTS_PLAN.md), built.
   On admin.html, "Proposals from Claude": the promote agent ("Ask
@@ -178,6 +195,10 @@ whether more products need variants (eggs by size, pasta by shape...).
   decisions, wrong merges, natural Catalan and Spanish (the owner reads
   them) and cost per product. Pick the cheapest that meets the targets in
   section 10, and do the same check for voice (`VOICE_MODEL`).
+- **TODO: find a sandbox to explore how good the different models are
+  for the tasks at hand** (owner's request, 2026-12-15). A place to try
+  the same catalogue and voice tasks on several models side by side, by
+  hand, before (or alongside) the eval above.
 
 - **Alpha with accounts**: built in PR #3 (branch
   `claude/project-thread-w47xl3`, which also holds the plan from PR #2 and,

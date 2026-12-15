@@ -272,6 +272,7 @@ export async function createHousehold(db, { userId, name, productIds, now }) {
 export async function deleteHouseholdData(db, householdId) {
   await col(db, "householdProducts").deleteMany({ householdId });
   await col(db, "lists").deleteMany({ householdId });
+  await col(db, "savedLists").deleteMany({ householdId });
   await col(db, "linkCodes").deleteMany({ householdId });
   await col(db, "invites").deleteMany({ householdId });
   await col(db, "products").deleteMany({ status: "suggested", createdByHousehold: householdId });

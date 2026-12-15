@@ -71,6 +71,10 @@
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
             <span id="list-voice-label" data-i18n="voice.useList"></span>
           </button>
+          <!-- While recording: throw the message away instead of sending it -->
+          <button type="button" id="list-voice-cancel" class="voice-cancel" hidden data-i18n-aria-label="voice.cancel">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>
+          </button>
           <p id="list-voice-status" class="voice-status" role="status" aria-live="polite"></p>
         </div>
         <div id="list-voice-result" hidden>
@@ -141,6 +145,10 @@
           <button type="button" id="copy-button" class="button secondary" data-i18n="list.copy"></button>
           <button type="button" id="share-button" class="button secondary" hidden data-i18n="list.share"></button>
         </div>
+        <button type="button" id="saved-open" class="button secondary saved-open">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+          <span data-i18n="saved.open"></span>
+        </button>
       </section>
 
       <section class="tools-card" aria-labelledby="tools-heading">
@@ -272,6 +280,28 @@
       </div>
     </form>
   </dialog>
+  <!-- Saved lists: named lists loaded into the current list in one tap -->
+  <dialog id="saved-dialog" class="dialog saved-dialog" aria-labelledby="saved-title">
+    <div>
+      <h2 id="saved-title" data-i18n="saved.heading"></h2>
+      <p class="hint" data-i18n="saved.help"></p>
+      <form id="saved-form" class="saved-form">
+        <label for="saved-name" data-i18n="saved.nameLabel"></label>
+        <div class="saved-form-row">
+          <input type="text" id="saved-name" maxlength="40" autocomplete="off" data-i18n-placeholder="saved.namePlaceholder">
+          <button type="submit" id="saved-save" class="button primary" data-i18n="saved.saveCurrent"></button>
+        </div>
+        <p id="saved-error" class="form-error" role="alert"></p>
+      </form>
+      <!-- Toasts sit under an open dialog, so the sheet has its own line -->
+      <p id="saved-status" class="saved-status" role="status" aria-live="polite"></p>
+      <p id="saved-none" class="hint" data-i18n="saved.none"></p>
+      <ul id="saved-lists" class="saved-lists"></ul>
+    </div>
+    <form method="dialog" class="dialog-actions">
+      <button value="close" class="button secondary" data-i18n="common.close"></button>
+    </form>
+  </dialog>
   <!-- Not a form: the add-product form moves in here with an account, and
        forms cannot nest. Only the buttons at the end close the dialog. -->
   <dialog id="choose-dialog" class="dialog choose-dialog" aria-labelledby="choose-title">
@@ -289,6 +319,10 @@
           <button type="button" id="choose-voice" class="button secondary voice-record" aria-pressed="false">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
             <span id="choose-voice-label"></span>
+          </button>
+          <!-- While recording: throw the message away instead of sending it -->
+          <button type="button" id="choose-voice-cancel" class="voice-cancel" hidden data-i18n-aria-label="voice.cancel">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>
           </button>
           <p id="choose-voice-status" class="voice-status" role="status" aria-live="polite"></p>
         </div>

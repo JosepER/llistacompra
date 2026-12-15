@@ -17,6 +17,7 @@ export const COLLECTIONS = Object.freeze({
   tags: "tags",
   householdProducts: "householdProducts",
   lists: "lists",
+  savedLists: "savedLists",
   sessions: "sessions",
   linkCodes: "linkCodes",
   // Invite links of guest accounts: each makes a new account.
@@ -27,6 +28,10 @@ export const COLLECTIONS = Object.freeze({
   catalogueProposals: "catalogueProposals",
   curationRuns: "curationRuns",
   auditLog: "auditLog",
+  // Logging (docs/NEXT_STAGES_PLAN.md, stage 6).
+  errorLog: "errorLog",
+  voiceLogs: "voiceLogs",
+  voiceDaily: "voiceDaily",
 });
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -50,6 +55,7 @@ export const INDEXES = Object.freeze([
   { collection: COLLECTIONS.householdProducts, keys: { productId: 1 }, options: {} },
   { collection: COLLECTIONS.lists, keys: { householdId: 1, kind: 1 }, options: { unique: true } },
   { collection: COLLECTIONS.products, keys: { status: 1, createdByHousehold: 1 }, options: {} },
+  { collection: COLLECTIONS.savedLists, keys: { householdId: 1 }, options: {} },
   // TTL indexes: MongoDB deletes the documents once `expiresAt` has passed.
   { collection: COLLECTIONS.sessions, keys: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
   { collection: COLLECTIONS.sessions, keys: { userId: 1 }, options: {} },
@@ -63,6 +69,12 @@ export const INDEXES = Object.freeze([
   { collection: COLLECTIONS.curationRuns, keys: { startedAt: 1 }, options: { expireAfterSeconds: 90 * DAY_SECONDS } },
   { collection: COLLECTIONS.auditLog, keys: { at: 1 }, options: { expireAfterSeconds: 365 * DAY_SECONDS } },
   { collection: COLLECTIONS.auditLog, keys: { productId: 1, at: -1 }, options: {} },
+  { collection: COLLECTIONS.auditLog, keys: { kind: 1, at: -1 }, options: {} },
+  { collection: COLLECTIONS.auditLog, keys: { user: 1, at: -1 }, options: {} },
+  { collection: COLLECTIONS.errorLog, keys: { at: 1 }, options: { expireAfterSeconds: 30 * DAY_SECONDS } },
+  // Voice entries hold what was said: kept two weeks. Their daily totals
+  // (voiceDaily, one tiny document a day) are kept for the monthly cost.
+  { collection: COLLECTIONS.voiceLogs, keys: { at: 1 }, options: { expireAfterSeconds: 14 * DAY_SECONDS } },
 ]);
 
 /**

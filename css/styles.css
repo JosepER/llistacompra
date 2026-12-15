@@ -1213,6 +1213,99 @@ textarea {
   gap: 8px;
 }
 
+/* Saved lists ------------------------------------------------------------- */
+
+.saved-open {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.saved-dialog {
+  width: min(520px, calc(100% - 2 * var(--space)));
+}
+
+.saved-dialog h2 {
+  margin-top: 0;
+}
+
+.saved-form {
+  margin-top: var(--space);
+}
+
+.saved-form label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.saved-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-form-row input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 0 16px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.saved-status {
+  margin: 8px 0 0;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.saved-status:empty {
+  display: none;
+}
+
+.saved-lists {
+  max-height: min(50vh, 480px);
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.saved-list {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.saved-list-head p {
+  margin: 0;
+}
+
+.saved-list-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-list-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.saved-list-more summary {
+  width: max-content;
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saved-list-more .tool-buttons {
+  margin-top: 8px;
+}
+
 /* Alpha: choose your products --------------------------------------------- */
 
 .choose-dialog {
@@ -1469,6 +1562,44 @@ textarea {
   padding-left: 1.25em;
 }
 
+/* Alpha: admin logs ------------------------------------------------------- */
+
+.log-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.log-tabs [aria-selected="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.log-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log-row {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.log-detail {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.log-error .log-main {
+  color: var(--color-danger);
+}
+
 /* Start-up error ---------------------------------------------------------- */
 
 .load-error {
@@ -1560,9 +1691,10 @@ textarea {
   background: var(--color-surface);
 }
 
-/* The main way in: a big, full-width microphone button. */
+/* The main way in: a big, full-width microphone button (with the red
+   trash can beside it while recording). */
 .voice-record-main {
-  flex: 1 1 100%;
+  flex: 1 1 auto;
   justify-content: center;
   min-height: 56px;
   font-size: 1.05rem;
@@ -1571,6 +1703,31 @@ textarea {
 .voice-record-main .icon {
   width: 24px;
   height: 24px;
+}
+
+/* The status always goes under the big button, not beside it. */
+.list-voice-box .voice-status {
+  flex-basis: 100%;
+}
+
+/* "Discard message": a small red trash can next to "End message". */
+.voice-cancel {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  padding: 0;
+  border: 1px solid var(--color-danger);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-danger);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.voice-cancel[hidden] {
+  display: none;
 }
 
 /* No empty line under the button while there is nothing to say. */
@@ -1606,6 +1763,8 @@ textarea {
   flex: 1 1 12em;
   margin: 0;
   color: var(--color-muted);
+  /* A microphone error has a second line with the details. */
+  white-space: pre-line;
 }
 
 .voice-transcript {

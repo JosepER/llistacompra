@@ -101,6 +101,25 @@
         <button type="submit" class="button secondary" data-i18n="admin.addTag"></button>
       </form>
     </section>
+    <section class="tools-card" aria-labelledby="logs-heading">
+      <h2 id="logs-heading" data-i18n="logs.heading"></h2>
+      <div class="log-tabs" id="log-tabs" role="tablist" data-i18n-aria-label="logs.heading">
+        <button type="button" role="tab" class="button secondary" data-log-tab="activity" aria-selected="true" data-i18n="logs.activity"></button>
+        <button type="button" role="tab" class="button secondary" data-log-tab="errors" aria-selected="false" data-i18n="logs.errors"></button>
+        <button type="button" role="tab" class="button secondary" data-log-tab="voice" aria-selected="false" data-i18n="logs.voice"></button>
+      </div>
+      <label class="field" id="log-kind-field">
+        <span data-i18n="logs.show"></span>
+        <select id="log-kind">
+          <option value="" data-i18n="logs.kindAll"></option>
+          <option value="accounts" data-i18n="logs.kindAccounts"></option>
+          <option value="catalogue" data-i18n="logs.kindCatalogue"></option>
+        </select>
+      </label>
+      <p class="hint" id="log-summary"></p>
+      <ul id="logs" class="log-list" role="tabpanel"></ul>
+      <button type="button" id="logs-more" class="button secondary" hidden data-i18n="logs.more"></button>
+    </section>
   </main>
   <datalist id="public-products"></datalist>
   <dialog id="confirm-dialog" class="dialog">
