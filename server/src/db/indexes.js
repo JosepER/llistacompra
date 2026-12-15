@@ -24,6 +24,10 @@ export const COLLECTIONS = Object.freeze({
   catalogueProposals: "catalogueProposals",
   curationRuns: "curationRuns",
   auditLog: "auditLog",
+  // Logging (docs/NEXT_STAGES_PLAN.md, stage 6).
+  errorLog: "errorLog",
+  voiceLogs: "voiceLogs",
+  voiceDaily: "voiceDaily",
 });
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -60,6 +64,12 @@ export const INDEXES = Object.freeze([
   { collection: COLLECTIONS.curationRuns, keys: { startedAt: 1 }, options: { expireAfterSeconds: 90 * DAY_SECONDS } },
   { collection: COLLECTIONS.auditLog, keys: { at: 1 }, options: { expireAfterSeconds: 365 * DAY_SECONDS } },
   { collection: COLLECTIONS.auditLog, keys: { productId: 1, at: -1 }, options: {} },
+  { collection: COLLECTIONS.auditLog, keys: { kind: 1, at: -1 }, options: {} },
+  { collection: COLLECTIONS.auditLog, keys: { user: 1, at: -1 }, options: {} },
+  { collection: COLLECTIONS.errorLog, keys: { at: 1 }, options: { expireAfterSeconds: 30 * DAY_SECONDS } },
+  // Voice entries hold what was said: kept two weeks. Their daily totals
+  // (voiceDaily, one tiny document a day) are kept for the monthly cost.
+  { collection: COLLECTIONS.voiceLogs, keys: { at: 1 }, options: { expireAfterSeconds: 14 * DAY_SECONDS } },
 ]);
 
 /**

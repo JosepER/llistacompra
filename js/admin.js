@@ -24,11 +24,16 @@ import {
   renderTags,
   variantsFromText,
 } from "./render-admin.js";
+import { renderActivity, renderErrors, renderLogTabs, renderVoice } from "./render-logs.js";
+import { BUILD_INFO } from "./build-info.js";
+import { installErrorReporting } from "./error-report.js";
+import { versionText } from "./version.js";
 
 // Types ----------------------------------------------------------------------
 
 /** @typedef {import("./i18n.js").Language} Language */
 /** @typedef {import("./render-admin.js").AdminProduct} AdminProduct */
+/** @typedef {import("./render-logs.js").LogTab} LogTab */
 
 // DOM ------------------------------------------------------------------------
 
@@ -66,6 +71,12 @@ const dom = {
   mergeOptions: /** @type {HTMLDataListElement} */ (byId("public-products")),
   tags: byId("tags"),
   tagForm: /** @type {HTMLFormElement} */ (byId("tag-form")),
+  logTabs: byId("log-tabs"),
+  logKindField: byId("log-kind-field"),
+  logKind: /** @type {HTMLSelectElement} */ (byId("log-kind")),
+  logSummary: byId("log-summary"),
+  logs: byId("logs"),
+  logsMore: /** @type {HTMLButtonElement} */ (byId("logs-more")),
   toast: byId("toast"),
   toastMessage: byId("toast-message"),
 };
@@ -77,9 +88,20 @@ let translations;
 
 /**
  * @type {{ me: any, language: Language, users: any[], review: any, shared: any,
- *   proposals: any[], runs: any }}
+ *   proposals: any[], runs: any, logTab: LogTab, logs: any, logNext: string | null }}
  */
-const page = { me: null, language: "en", users: [], review: null, shared: null, proposals: [], runs: null };
+const page = {
+  me: null,
+  language: "en",
+  users: [],
+  review: null,
+  shared: null,
+  proposals: [],
+  runs: null,
+  logTab: "activity",
+  logs: null,
+  logNext: null,
+};
 
 /**
  * Look up an interface string.
@@ -174,6 +196,29 @@ async function loadTags() {
   if (body) renderTags(dom.tags, body.tags, page.language);
 }
 
+/**
+ * Load and draw the chosen log. With `older`, the next page of the
+ * activity or voice log is added under what is shown.
+ * @param {boolean} [older] - Load the next page.
+ * @returns {Promise<void>}
+ */
+async function loadLogs(older = false) {
+  const tab = page.logTab;
+  const before = older && page.logNext ? `before=${encodeURIComponent(page.logNext)}` : "";
+  /** @type {Record<LogTab, string>} */
+  const paths = {
+    activity: `admin/logs/activity?${before}&kind=${encodeURIComponent(dom.logKind.value)}`,
+    errors: "admin/logs/errors",
+    voice: `admin/logs/voice?${before}`,
+  };
+  const body = await call("GET", paths[tab]);
+  // The admin may have switched tabs while this loaded.
+  if (!body || tab !== page.logTab) return;
+  page.logs = older && page.logs ? { ...body, entries: [...page.logs.entries, ...body.entries] } : body;
+  page.logNext = body.next ?? null;
+  drawLogs(older ? body : null);
+}
+
 // Drawing --------------------------------------------------------------------
 
 /**
@@ -226,6 +271,29 @@ function drawProposals() {
 }
 
 /**
+ * Draw the chosen log.
+ * @param {any} [olderPage] - Only this page, added under what is shown;
+ *   everything is drawn again when left out.
+ * @returns {void}
+ */
+function drawLogs(olderPage = null) {
+  renderLogTabs(dom.logTabs, dom.logKindField, page.logTab);
+  dom.logsMore.hidden = !page.logNext || page.logTab === "errors";
+  if (!page.logs) return;
+  const options = { language: page.language, t, append: Boolean(olderPage) };
+  const shown = olderPage ?? page.logs;
+  if (page.logTab === "activity") {
+    dom.logSummary.textContent = "";
+    renderActivity(dom.logs, shown.entries, options);
+  } else if (page.logTab === "errors") {
+    dom.logSummary.textContent = t("logs.errorTotal", { count: page.logs.total });
+    renderErrors(dom.logs, page.logs.groups, page.language, t);
+  } else {
+    renderVoice(dom.logSummary, dom.logs, { ...shown, today: page.logs.today, month: page.logs.month }, options);
+  }
+}
+
+/**
  * Draw the whole page in the current language.
  * @returns {void}
  */
@@ -236,6 +304,7 @@ function drawAll() {
   drawPeople();
   drawProducts();
   drawProposals();
+  drawLogs();
   loadTags();
 }
 
@@ -467,6 +536,10 @@ async function start() {
     dom.denied.hidden = false;
     return;
   }
+  installErrorReporting(
+    (report) => apiRequest("POST", "logs/client-error", report),
+    versionText(BUILD_INFO, location.hostname),
+  );
   if (isSupportedLanguage(page.me.prefs?.uiLanguage)) {
     page.language = page.me.prefs.uiLanguage;
   }
@@ -488,6 +561,19 @@ async function start() {
   );
   dom.products.addEventListener("click", handleProductClick);
   dom.tagForm.addEventListener("submit", saveTag);
+  dom.logTabs.addEventListener("click", (event) => {
+    const tab = /** @type {HTMLElement} */ (event.target).closest("[data-log-tab]")?.getAttribute("data-log-tab");
+    if (tab !== "activity" && tab !== "errors" && tab !== "voice") return;
+    page.logTab = tab;
+    page.logs = null;
+    page.logNext = null;
+    dom.logs.replaceChildren();
+    dom.logSummary.textContent = "";
+    drawLogs();
+    loadLogs();
+  });
+  dom.logKind.addEventListener("change", () => loadLogs());
+  dom.logsMore.addEventListener("click", () => loadLogs(true));
   byId("person-link-copy").addEventListener("click", async () => {
     const input = /** @type {HTMLInputElement} */ (byId("person-link-value"));
     try {
@@ -504,7 +590,7 @@ async function start() {
     searchTimer = window.setTimeout(loadProducts, 300);
   });
 
-  await Promise.all([loadPeople(), loadProducts(), loadProposals()]);
+  await Promise.all([loadPeople(), loadProducts(), loadProposals(), loadLogs()]);
   dom.admin.hidden = false;
   drawAll();
 }

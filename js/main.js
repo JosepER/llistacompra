@@ -70,7 +70,8 @@ import {
 } from "./saved-lists.js";
 import { renderSavedLists } from "./render-saved-lists.js";
 import { BUILD_INFO } from "./build-info.js";
-import { versionTag } from "./version.js";
+import { installErrorReporting } from "./error-report.js";
+import { versionTag, versionText } from "./version.js";
 import {
   AccountSession,
   cachedAccountData,
@@ -1471,6 +1472,12 @@ async function loadAccount(status) {
  * @returns {Promise<void>}
  */
 async function startWithAccount(data, fallbackLanguage) {
+  // Only with an account: there is a server to tell, and only the admin
+  // reads the reports (docs/NEXT_STAGES_PLAN.md, stage 6).
+  installErrorReporting(
+    (report) => apiRequest("POST", "logs/client-error", report),
+    versionText(BUILD_INFO, location.hostname),
+  );
   const prefs = data.me.prefs ?? {};
   state = {
     catalogue: data.catalogue,

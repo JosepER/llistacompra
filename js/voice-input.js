@@ -10,7 +10,7 @@
 
 import { ApiError, apiRequest } from "./api.js";
 import { renderVoiceLines } from "./render-voice.js";
-import { isActionLine, microphoneErrorKey } from "./voice.js";
+import { describeBrowser, isActionLine, microphoneErrorKey } from "./voice.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -129,6 +129,7 @@ export class VoiceInput {
     this.dialog = hooks.dialogId ? byId(hooks.dialogId) : null;
     this.button = /** @type {HTMLButtonElement} */ (byId(prefix));
     this.label = byId(`${prefix}-label`);
+    this.cancelButton = /** @type {HTMLButtonElement} */ (byId(`${prefix}-cancel`));
     this.status = byId(`${prefix}-status`);
     this.result = byId(`${prefix}-result`);
     this.text = byId(`${prefix}-text`);
@@ -148,6 +149,8 @@ export class VoiceInput {
     // Bumped on every request and when the dialog closes, so a late answer
     // never shows in a dialog opened again.
     this.requestNumber = 0;
+    /** Waiting for the microphone (a second tap must not ask again). */
+    this.starting = false;
   }
 
   /**
@@ -159,9 +162,14 @@ export class VoiceInput {
     this.button.addEventListener("click", () => {
       if (this.recorder) {
         this.stopRecorder(true);
-      } else {
+      } else if (!this.starting) {
         void this.record();
       }
+    });
+    this.cancelButton.addEventListener("click", () => {
+      this.stopRecorder(false);
+      this.status.textContent = this.hooks.t("voice.cancelled");
+      this.button.focus();
     });
     this.applyButton?.addEventListener("click", () => void this.apply());
     this.dialog?.addEventListener("close", () => this.reset());
@@ -200,25 +208,52 @@ export class VoiceInput {
       this.status.textContent = t("voice.noMicrophone");
       return;
     }
-    // The browser asks for the microphone on the first tap (getUserMedia
-    // shows its prompt); say so, as the prompt can be easy to miss.
-    if ((await microphonePermission()) !== "granted") {
-      this.status.textContent = t("voice.askingPermission");
-    }
+    // Ask for the microphone before any `await`: Safari on iPhone only
+    // shows its permission prompt while the tap is still being handled,
+    // and silently refuses once the code has waited for anything else.
+    const streamRequest = navigator.mediaDevices.getUserMedia({ audio: true });
+    this.starting = true;
+    // Say a prompt is coming, as it can be easy to miss; the permission
+    // check runs alongside, never before, the request above.
+    void microphonePermission().then((permission) => {
+      if (this.starting && permission !== "granted") {
+        this.status.textContent = t("voice.askingPermission");
+      }
+    });
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await streamRequest;
     } catch (error) {
-      const name = error instanceof DOMException ? error.name : "";
-      this.status.textContent = t(microphoneErrorKey(name, await microphonePermission()));
+      this.starting = false;
+      const name = error instanceof DOMException ? error.name : String(error);
+      console.warn("[llistacompra] Microphone not opened", error);
+      const permission = await microphonePermission();
+      const browser = describeBrowser(navigator.userAgent, navigator.maxTouchPoints);
+      // A second line with what the browser said, so the person can pass
+      // it on when the message alone does not explain it.
+      const homeScreen = /** @type {any} */ (navigator).standalone === true ? " · home screen" : "";
+      const details = `${name} · ${permission} · ${browser.label}${homeScreen}`;
+      this.status.textContent = `${t(microphoneErrorKey(name, permission, browser), { app: browser.app })}\n${t("voice.details", { details })}`;
       return;
     }
+    this.starting = false;
     if (this.dialog && !this.dialog.open) {
       stream.getTracks().forEach((track) => track.stop());
       return;
     }
     const mimeType = RECORDING_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
-    const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: RECORDING_BITS_PER_SECOND });
+    /** @type {MediaRecorder} */
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: RECORDING_BITS_PER_SECOND });
+    } catch (error) {
+      // Some browsers refuse a format or bit rate they listed; say so
+      // instead of doing nothing.
+      console.warn("[llistacompra] Recorder not started", error);
+      stream.getTracks().forEach((track) => track.stop());
+      this.status.textContent = t("voice.micFailed");
+      return;
+    }
     /** @type {Blob[]} */
     const chunks = [];
     recorder.addEventListener("dataavailable", (event) => chunks.push(event.data));
@@ -236,6 +271,7 @@ export class VoiceInput {
     if (this.applyButton) this.applyButton.hidden = true;
     recorder.start();
     this.button.setAttribute("aria-pressed", "true");
+    this.cancelButton.hidden = false;
     this.label.textContent = t("voice.stop");
     const startedAt = Date.now();
     const tick = () => {
@@ -258,6 +294,7 @@ export class VoiceInput {
   stopRecorder(send) {
     window.clearInterval(this.timer);
     this.button.setAttribute("aria-pressed", "false");
+    this.cancelButton.hidden = true;
     this.label.textContent = this.hooks.t(this.hooks.labelKey);
     const recorder = this.recorder;
     this.recorder = null;

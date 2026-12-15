@@ -9,6 +9,7 @@ import { findProductByName, productMatches, validateCatalogue, validateProduct }
 import { isSupportedLanguage } from "../../../js/i18n.js";
 import { randomId } from "../crypto.js";
 import { HttpError, json } from "../http.js";
+import { audit } from "../log.js";
 import {
   addToChecklist,
   col,
@@ -119,6 +120,7 @@ async function createSuggestedProduct(ctx, product, createdIn) {
     publishedAt: null,
   };
   await col(ctx.db, "products").insertOne(doc);
+  await audit(ctx.db, ctx.now, "product.suggest", { user: currentUser(ctx)._id, productId: doc._id, after: { name: doc.name } });
   return doc;
 }
 
@@ -335,6 +337,7 @@ async function editSuggestedProduct(ctx) {
     updatedAt: ctx.now,
   };
   await col(ctx.db, "products").updateOne({ _id: doc._id }, { $set: changes });
+  await audit(ctx.db, ctx.now, "product.edit_suggested", { user: currentUser(ctx)._id, productId: doc._id });
   return { product: toAppProduct({ ...doc, ...changes }) };
 }
 
@@ -389,6 +392,7 @@ async function importCatalogue(ctx) {
     await col(ctx.db, "householdProducts").deleteMany({ householdId: user.householdId });
   }
   await addToChecklist(ctx.db, user.householdId, Object.values(idMap), user._id, ctx.now);
+  await audit(ctx.db, ctx.now, "catalogue.import", { user: user._id, mode, productCount: result.catalogue.products.length });
   return { catalogue: await loadHouseholdCatalogue(ctx.db, user.householdId), idMap };
 }
 

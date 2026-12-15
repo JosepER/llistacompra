@@ -18,6 +18,8 @@ import { adminRoutes } from "./routes/admin.js";
 import { curationRoutes, DEFAULT_CURATION_SERVICES } from "./routes/curation.js";
 import { DEFAULT_VOICE_SERVICES, voiceRoutes } from "./routes/voice.js";
 import { savedListRoutes } from "./routes/saved-lists.js";
+import { logRoutes } from "./routes/logs.js";
+import { errorWhere, logRequest, recordError } from "./log.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -71,6 +73,7 @@ const ROUTES = [
   ...adminRoutes,
   ...voiceRoutes,
   ...curationRoutes,
+  ...logRoutes,
 ];
 
 /** The real outside services; tests pass fakes. */
@@ -184,9 +187,13 @@ export async function handleApi(request, { db, env = {}, now = new Date(), servi
     services,
   };
 
+  const started = Date.now();
+  /** @type {Route | null} */
+  let route = null;
   let response;
   try {
     const found = findRoute(request.method, path);
+    route = found?.route ?? null;
     if (!found) {
       throw new HttpError(404, "not_found", `No route ${request.method} ${path}`);
     }
@@ -205,16 +212,44 @@ export async function handleApi(request, { db, env = {}, now = new Date(), servi
     response = result instanceof Response ? result : json(result);
   } catch (error) {
     if (!(error instanceof HttpError)) {
-      console.error("[llistacompra api]", error);
+      await recordError(db, now, {
+        source: "server",
+        message: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+        where: `${request.method} ${route?.path ?? "?"} · ${errorWhere(error)}`,
+        user: ctx.user?._id ?? null,
+      });
     }
     response = errorResponse(
       error instanceof HttpError ? error : new HttpError(500, "server_error", "Something went wrong"),
     );
   }
+  // The route pattern, not the raw path: ids stay out of the logs, and
+  // Cloudflare's log view can group by it.
+  logRequest({
+    method: request.method,
+    route: route?.path ?? "unknown",
+    status: response.status,
+    ms: Date.now() - started,
+    user: ctx.user?._id ?? null,
+    error: response.status >= 400 ? await errorCode(response) : undefined,
+  });
   for (const cookie of ctx.setCookies) {
     response.headers.append("set-cookie", cookie);
   }
   return response;
+}
+
+/**
+ * The error code of an error response, for the request line.
+ * @param {Response} response - An error response of `errorResponse`.
+ * @returns {Promise<string | undefined>} Its `error` field.
+ */
+async function errorCode(response) {
+  try {
+    return (await response.clone().json()).error;
+  } catch {
+    return undefined;
+  }
 }
 
 // Health ---------------------------------------------------------------------
