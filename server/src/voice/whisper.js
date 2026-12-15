@@ -7,6 +7,7 @@
  */
 
 import { HttpError } from "../http.js";
+import { logLine } from "../log.js";
 
 // Constants ------------------------------------------------------------------
 
@@ -60,7 +61,7 @@ export async function transcribeWithWhisper(env, { audio, language, vocabulary }
     });
     return typeof result?.text === "string" ? result.text.trim() : "";
   } catch (error) {
-    console.error(JSON.stringify({ event: "voice.whisper_error", message: String(error).slice(0, 200) }));
+    logLine("error", "voice.whisper_error", { message: String(error).slice(0, 200) });
     throw new HttpError(502, "voice_failed", "Speech to text failed");
   }
 }

@@ -12,6 +12,7 @@
  */
 
 import { HttpError } from "./http.js";
+import { logLine } from "./log.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -103,7 +104,7 @@ async function send(apiKey, body, { errorCode, logPrefix, timeoutMs, fetchImpl =
       // Only the status and Anthropic's error type are logged: never the
       // request, which holds what people typed or said, nor any header.
       const error = await response.json().catch(() => null);
-      console.error(JSON.stringify({ event: `${logPrefix}.claude_error`, status: response.status, type: error?.error?.type }));
+      logLine("error", `${logPrefix}.claude_error`, { status: response.status, type: error?.error?.type });
       throw new HttpError(502, errorCode, "Claude did not answer");
     }
   }
@@ -133,7 +134,7 @@ export async function askClaudeForJson(env, body, options) {
   // Check why it stopped before reading the answer: a refusal or a cut-off
   // answer has no usable JSON.
   if (message.stop_reason !== "end_turn") {
-    console.error(JSON.stringify({ event: `${options.logPrefix}.claude_stopped`, stopReason: message.stop_reason, ...usage }));
+    logLine("error", `${options.logPrefix}.claude_stopped`, { stopReason: message.stop_reason, ...usage });
     throw new HttpError(502, options.errorCode, `Claude stopped: ${message.stop_reason}`);
   }
   const text = (message.content ?? []).find((/** @type {any} */ block) => block.type === "text")?.text ?? "";

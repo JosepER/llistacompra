@@ -6,6 +6,7 @@
 
 import { randomId, randomKey, sha256Hex } from "../crypto.js";
 import { HttpError } from "../http.js";
+import { audit } from "../log.js";
 import {
   activeItems,
   addToChecklist,
@@ -113,6 +114,7 @@ async function joinHousehold(ctx) {
 
   await col(ctx.db, "households").updateOne({ _id: targetId }, { $addToSet: { memberIds: user._id } });
   await col(ctx.db, "users").updateOne({ _id: user._id }, { $set: { householdId: targetId } });
+  await audit(ctx.db, ctx.now, "household.join", { user: user._id, householdId: targetId });
   if (isAlone) {
     await deleteHouseholdData(ctx.db, oldId);
   } else {
@@ -189,6 +191,7 @@ async function leaveHousehold(ctx) {
 
   await col(ctx.db, "users").updateOne({ _id: user._id }, { $set: { householdId: newId } });
   await removeFromHousehold(ctx.db, household._id, user._id);
+  await audit(ctx.db, ctx.now, "household.leave", { user: user._id, householdId: household._id });
   ctx.user = { ...user, householdId: newId };
   return getHousehold(ctx);
 }
