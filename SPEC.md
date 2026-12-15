@@ -774,7 +774,7 @@ person stop working. There is no email or password.
   products were published, a message offers "Have a look"; they are never
   added on their own.
 - "Use voice to add or delete products from the list" in "Edit product
-  list" (speech to text, first step of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "Stop" (it
+  list" (speech to text, first step of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "End message" (or the small red trash can, "Discard message", to throw the recording away: "Message discarded.") (it
   also stops after 30 seconds); "Listening… (25 s left)", then "Turning it
   into text…", then "You said: …", then "Working out what to change…" and
   **suggested changes to the list** (below). Nothing is ticked or chosen
@@ -816,7 +816,19 @@ person stop working. There is no email or password.
   remembers a refusal (the site's permission is "denied"), tapping cannot
   bring the prompt back, so it says to allow it in the site settings
   instead. Other messages: no microphone found, the microphone busy in
-  another app, and a general one.
+  another app, and a general one. The microphone request is made at once
+  on the tap, before anything else is awaited: Safari on iPhone only
+  shows its prompt while the tap is being handled. A browser that cannot
+  record (such as some apps' built-in browsers) says to open the link in
+  Safari or Chrome. On iPhone and iPad a refused microphone often comes
+  without any question (the app's switch in Settings › Apps, or Safari's
+  "aA" › Website Settings › Microphone; in Chrome, Firefox or Edge, the
+  icon left of the address › Permissions), so the message gives those two
+  steps for the app in use; an app's built-in browser is
+  told to open the link in Safari. Every microphone error adds a
+  "Details:" line with the error name, the permission state and the
+  browser (e.g. "NotAllowedError · prompt · Safari, iPhone"), to pass on
+  when the message is not enough.
 - "Use voice to add, change or remove items" (the voice-first button
   above; third step of voice): the same recording, "You said: …" and suggested
   changes, then **"Apply changes"** ("Check the changes, then tap “Apply
