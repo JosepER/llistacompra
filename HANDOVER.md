@@ -178,6 +178,10 @@ whether more products need variants (eggs by size, pasta by shape...).
   decisions, wrong merges, natural Catalan and Spanish (the owner reads
   them) and cost per product. Pick the cheapest that meets the targets in
   section 10, and do the same check for voice (`VOICE_MODEL`).
+- **TODO: find a sandbox to explore how good the different models are
+  for the tasks at hand** (owner's request, 2026-12-15). A place to try
+  the same catalogue and voice tasks on several models side by side, by
+  hand, before (or alongside) the eval above.
 
 - **Alpha with accounts**: built in PR #3 (branch
   `claude/project-thread-w47xl3`, which also holds the plan from PR #2 and,
