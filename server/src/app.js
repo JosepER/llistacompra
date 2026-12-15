@@ -17,6 +17,7 @@ import { householdRoutes } from "./routes/household.js";
 import { adminRoutes } from "./routes/admin.js";
 import { curationRoutes, DEFAULT_CURATION_SERVICES } from "./routes/curation.js";
 import { DEFAULT_VOICE_SERVICES, voiceRoutes } from "./routes/voice.js";
+import { savedListRoutes } from "./routes/saved-lists.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -66,6 +67,7 @@ const ROUTES = [
   ...catalogueRoutes,
   ...listRoutes,
   ...householdRoutes,
+  ...savedListRoutes,
   ...adminRoutes,
   ...voiceRoutes,
   ...curationRoutes,

@@ -141,6 +141,10 @@
           <button type="button" id="copy-button" class="button secondary" data-i18n="list.copy"></button>
           <button type="button" id="share-button" class="button secondary" hidden data-i18n="list.share"></button>
         </div>
+        <button type="button" id="saved-open" class="button secondary saved-open">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+          <span data-i18n="saved.open"></span>
+        </button>
       </section>
 
       <section class="tools-card" aria-labelledby="tools-heading">
@@ -234,6 +238,28 @@
         <button type="button" id="share-copy" class="button secondary" data-i18n="share.copy"></button>
         <a id="share-whatsapp" class="button whatsapp" target="_blank" rel="noopener" data-i18n="list.whatsapp"></a>
       </div>
+    </form>
+  </dialog>
+  <!-- Saved lists: named lists loaded into the current list in one tap -->
+  <dialog id="saved-dialog" class="dialog saved-dialog" aria-labelledby="saved-title">
+    <div>
+      <h2 id="saved-title" data-i18n="saved.heading"></h2>
+      <p class="hint" data-i18n="saved.help"></p>
+      <form id="saved-form" class="saved-form">
+        <label for="saved-name" data-i18n="saved.nameLabel"></label>
+        <div class="saved-form-row">
+          <input type="text" id="saved-name" maxlength="40" autocomplete="off" data-i18n-placeholder="saved.namePlaceholder">
+          <button type="submit" id="saved-save" class="button primary" data-i18n="saved.saveCurrent"></button>
+        </div>
+        <p id="saved-error" class="form-error" role="alert"></p>
+      </form>
+      <!-- Toasts sit under an open dialog, so the sheet has its own line -->
+      <p id="saved-status" class="saved-status" role="status" aria-live="polite"></p>
+      <p id="saved-none" class="hint" data-i18n="saved.none"></p>
+      <ul id="saved-lists" class="saved-lists"></ul>
+    </div>
+    <form method="dialog" class="dialog-actions">
+      <button value="close" class="button secondary" data-i18n="common.close"></button>
     </form>
   </dialog>
   <!-- Not a form: the add-product form moves in here with an account, and

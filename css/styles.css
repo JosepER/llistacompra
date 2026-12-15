@@ -1196,6 +1196,99 @@ textarea {
   color: var(--color-text);
 }
 
+/* Saved lists ------------------------------------------------------------- */
+
+.saved-open {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.saved-dialog {
+  width: min(520px, calc(100% - 2 * var(--space)));
+}
+
+.saved-dialog h2 {
+  margin-top: 0;
+}
+
+.saved-form {
+  margin-top: var(--space);
+}
+
+.saved-form label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.saved-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-form-row input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 0 16px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.saved-status {
+  margin: 8px 0 0;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.saved-status:empty {
+  display: none;
+}
+
+.saved-lists {
+  max-height: min(50vh, 480px);
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.saved-list {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.saved-list-head p {
+  margin: 0;
+}
+
+.saved-list-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-list-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.saved-list-more summary {
+  width: max-content;
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saved-list-more .tool-buttons {
+  margin-top: 8px;
+}
+
 /* Alpha: choose your products --------------------------------------------- */
 
 .choose-dialog {

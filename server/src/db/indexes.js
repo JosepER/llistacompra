@@ -17,6 +17,7 @@ export const COLLECTIONS = Object.freeze({
   tags: "tags",
   householdProducts: "householdProducts",
   lists: "lists",
+  savedLists: "savedLists",
   sessions: "sessions",
   linkCodes: "linkCodes",
   // Catalogue agents (docs/CATALOGUE_AGENTS_PLAN.md, section 6).
@@ -46,6 +47,7 @@ export const INDEXES = Object.freeze([
   { collection: COLLECTIONS.householdProducts, keys: { productId: 1 }, options: {} },
   { collection: COLLECTIONS.lists, keys: { householdId: 1, kind: 1 }, options: { unique: true } },
   { collection: COLLECTIONS.products, keys: { status: 1, createdByHousehold: 1 }, options: {} },
+  { collection: COLLECTIONS.savedLists, keys: { householdId: 1 }, options: {} },
   // TTL indexes: MongoDB deletes the documents once `expiresAt` has passed.
   { collection: COLLECTIONS.sessions, keys: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
   { collection: COLLECTIONS.sessions, keys: { userId: 1 }, options: {} },

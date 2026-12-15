@@ -6,6 +6,7 @@
 
 import { HttpError, sessionCookie } from "../http.js";
 import { activeItems, col, deleteAccount, loadCurrentList, loadHouseholdCatalogue, loadMembers, mergePrefs } from "../store.js";
+import { loadSavedLists } from "./saved-lists.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -111,6 +112,7 @@ async function exportMe(ctx) {
     household: { members: (await loadMembers(ctx.db, user.householdId)).map((member) => member.displayName) },
     catalogue: await loadHouseholdCatalogue(ctx.db, user.householdId),
     list: activeItems(list),
+    savedLists: await loadSavedLists(ctx.db, user.householdId),
   };
 }
 

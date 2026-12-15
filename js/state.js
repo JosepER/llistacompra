@@ -10,6 +10,7 @@
 import { validateCatalogue } from "./catalogue.js";
 import { isSupportedLanguage } from "./i18n.js";
 import { sanitizeTicked } from "./shopping-list.js";
+import { sanitizeSavedLists } from "./saved-lists.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -54,6 +55,8 @@ const STORAGE_KEYS = Object.freeze({
   uiLanguage: "llistacompra.uiLanguage",
   listLanguage: "llistacompra.listLanguage",
   settings: "llistacompra.settings",
+  // Saved lists without an account (SPEC.md, 6.5).
+  savedLists: "llistacompra.savedLists",
 });
 
 const DEFAULT_CATALOGUE_PATH = "data/products.json";
@@ -140,6 +143,23 @@ export function saveState(state) {
   writeJson(STORAGE_KEYS.uiLanguage, state.uiLanguage);
   writeJson(STORAGE_KEYS.listLanguage, state.listLanguage);
   writeJson(STORAGE_KEYS.settings, state.settings);
+}
+
+/**
+ * Read the saved lists kept in this browser (no account).
+ * @returns {import("./saved-lists.js").SavedList[]} Valid saved lists.
+ */
+export function loadStoredSavedLists() {
+  return sanitizeSavedLists(readJson(STORAGE_KEYS.savedLists));
+}
+
+/**
+ * Keep the saved lists in this browser (no account).
+ * @param {import("./saved-lists.js").SavedList[]} savedLists - Lists.
+ * @returns {void}
+ */
+export function saveStoredSavedLists(savedLists) {
+  writeJson(STORAGE_KEYS.savedLists, savedLists);
 }
 
 /**
