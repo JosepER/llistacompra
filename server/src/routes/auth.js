@@ -29,7 +29,7 @@ const localAttempts = new Map();
  * @returns {Promise<void>}
  * @throws {HttpError} 429 when over the limit.
  */
-async function checkLoginRate(ctx) {
+export async function checkLoginRate(ctx) {
   const ip = ctx.request.headers.get("cf-connecting-ip") ?? "local";
   if (ctx.env.AUTH_LIMITER) {
     const { success } = await ctx.env.AUTH_LIMITER.limit({ key: ip });
@@ -83,7 +83,7 @@ export function describeDevice(userAgent) {
 /**
  * `POST auth/key`: log in with the key of a personal link.
  * @param {Context} ctx - Request context; body `{ key }`.
- * @returns {Promise<Response>} `{ displayName }` and the session cookie.
+ * @returns {Promise<object>} `{ displayName }`, with the session cookie.
  */
 async function loginWithKey(ctx) {
   await checkLoginRate(ctx);
@@ -95,6 +95,18 @@ async function loginWithKey(ctx) {
   if (!user) {
     throw new HttpError(401, "bad_key", "This link is not valid");
   }
+  await startSession(ctx, user);
+  return { displayName: user.displayName };
+}
+
+/**
+ * Log a user in on this device: store a new session and queue its cookie
+ * in `ctx.setCookies`.
+ * @param {Context} ctx - Request context.
+ * @param {Record<string, any>} user - User document.
+ * @returns {Promise<void>}
+ */
+export async function startSession(ctx, user) {
   const token = randomKey();
   await col(ctx.db, "sessions").insertOne({
     _id: await sha256Hex(token),
@@ -106,9 +118,7 @@ async function loginWithKey(ctx) {
     expiresAt: new Date(ctx.now.getTime() + SESSION_LIFETIME_MS),
   });
   await col(ctx.db, "users").updateOne({ _id: user._id }, { $set: { lastSeenAt: ctx.now } });
-  return json({ displayName: user.displayName }, 200, {
-    "set-cookie": sessionCookie(ctx.request, token, SESSION_LIFETIME_MS / 1000),
-  });
+  ctx.setCookies.push(sessionCookie(ctx.request, token, SESSION_LIFETIME_MS / 1000));
 }
 
 /**

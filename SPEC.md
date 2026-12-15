@@ -793,6 +793,26 @@ a personal link (`…/#key=<key>`). Opening it logs the browser in for a year
 the admin page makes a new key; the old link and every device of that
 person stop working. There is no email or password.
 
+**Guest accounts and invite links.** On the admin page, "Create a guest
+and get the link" makes the next **guest account**, named `guest1`,
+`guest2`… (a counter, so a deleted guest's number is never reused), with
+its own household, and shows its personal link like any other. The first
+time a guest account opens the app, a "What is your name?" dialog that
+cannot be closed or skipped asks for the name the household will see
+(`POST api/v1/me/name`); the admin page then lists it as "guest1 · Laia".
+A guest made by the admin can invite **one** person: "Invite someone" in
+the account card (instead of "Share my list") makes an **invite link**
+(`…/#invite=<code>`, `POST api/v1/guests/invite`) that works once, for 7
+days; making a new one cancels the unused old one. Opening it needs no
+account: it creates the next guest account in the inviter's household
+(`POST api/v1/auth/invite`, rate-limited like logging in), logs that
+device in, and asks for the name; the same dialog shows that person's new
+personal link once, with "Copy link", since it is the only way in from
+another device. The invite is then used up, the inviter's button goes
+away, and the invited person cannot invite anyone. An invite link stops
+working when the inviter is deleted, leaves the household, or the
+household is full. Only hashes of invite codes are stored.
+
 **Account mode** differs from guest mode in these ways:
 
 - The checklist is the household's subset of one shared catalogue. There
@@ -907,7 +927,7 @@ another device); Admin page (owner only); Export my data; Log out; Delete
 my account.
 
 **Admin page** (`admin.html`, owner only): add a person (own list, or
-sharing someone's list) and get their link with "Copy" and "Send via
+sharing someone's list) or a guest (above) and get their link with "Copy" and "Send via
 WhatsApp"; new link or delete per person; review suggested products (add
 translations, category, tags, starter flag, variants; "Publish for
 everyone" needs all three names; or merge into an existing product); search

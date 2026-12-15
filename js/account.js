@@ -72,6 +72,9 @@ import { VoiceInput } from "./voice-input.js";
 // Constants ------------------------------------------------------------------
 
 const PENDING_LINK_KEY = "llistacompra.pendingLinkCode";
+/** The personal link of an account just made from an invite, shown once
+ * with the name question so the person can keep it. */
+const NEW_PERSONAL_LINK_KEY = "llistacompra.newPersonalLink";
 /** Wait this long after the last keystroke before sending a comment. */
 export const COMMENT_SEND_DELAY_MS = 800;
 const PREFS_SEND_DELAY_MS = 1000;
@@ -127,8 +130,8 @@ export function confirmDialog(message, okLabel, cancelLabel) {
  * @returns {Promise<AlphaStart>} The mode, and a login error if any.
  */
 export async function prepareAlpha() {
-  const { key, linkCode } = readHashParams(location.hash);
-  if (key || linkCode) {
+  const { key, linkCode, invite } = readHashParams(location.hash);
+  if (key || linkCode || invite) {
     // Take the secret out of the address bar right away, so it does not
     // stay in the history or get copied by accident (plan, 6.1).
     history.replaceState(null, "", location.pathname + location.search);
@@ -139,6 +142,8 @@ export async function prepareAlpha() {
   let loginError = null;
   if (key) {
     loginError = await logInWithKey(key);
+  } else if (invite) {
+    loginError = await acceptInvite(invite);
   }
   const status = await detectBackend(loadAccountCache() !== null);
   return { status, loginError };
@@ -156,6 +161,23 @@ async function logInWithKey(key) {
     return null;
   } catch (error) {
     return error instanceof ApiError && error.code === "bad_key" ? "welcome.badLink" : "errors.generic";
+  }
+}
+
+/**
+ * Open an invite link: the server makes a new guest account in the
+ * inviter's household and logs this device in.
+ * @param {string} code - Invite code.
+ * @returns {Promise<string | null>} Message id of the error, or null.
+ */
+async function acceptInvite(code) {
+  try {
+    const { body } = await apiRequest("POST", "auth/invite", { code });
+    sessionStorage.setItem(NEW_PERSONAL_LINK_KEY, body.link);
+    setPrefersGuest(false);
+    return null;
+  } catch (error) {
+    return error instanceof ApiError && error.status !== 429 ? "welcome.badInvite" : "errors.generic";
   }
 }
 
@@ -271,6 +293,7 @@ export class AccountSession {
     this.sync.start();
     this.wireCard();
     this.renderCard();
+    await this.askNameIfNeeded();
     if (await this.joinPendingHousehold()) {
       return;
     }
@@ -603,6 +626,65 @@ export class AccountSession {
   }
 
   /**
+   * A guest account starts as "guest{n}": ask for a real name before
+   * anything else. Someone who just came from an invite also sees their
+   * new personal link, once.
+   * @returns {Promise<void>} Resolves once the name is saved.
+   */
+  async askNameIfNeeded() {
+    if (!this.me.needsName) {
+      return;
+    }
+    const { t } = this.app;
+    const dialog = /** @type {HTMLDialogElement} */ (byId("name-dialog"));
+    const form = /** @type {HTMLFormElement} */ (byId("name-form"));
+    const input = /** @type {HTMLInputElement} */ (byId("name-input"));
+    const errorElement = byId("name-error");
+    const personalLink = sessionStorage.getItem(NEW_PERSONAL_LINK_KEY);
+    byId("name-personal-link").hidden = !personalLink;
+    if (personalLink) {
+      const linkInput = /** @type {HTMLInputElement} */ (byId("name-link"));
+      linkInput.value = personalLink;
+      byId("name-link-copy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(personalLink);
+          this.app.showToast(t("list.copied"));
+        } catch {
+          linkInput.select();
+        }
+      };
+    }
+    // No way out without a name: Escape would leave "guest3" on the list.
+    dialog.oncancel = (event) => event.preventDefault();
+    dialog.showModal();
+    await new Promise((resolve) => {
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const displayName = input.value.trim();
+        if (displayName === "") {
+          errorElement.textContent = t("name.required");
+          input.focus();
+          return;
+        }
+        try {
+          await apiRequest("POST", "me/name", { displayName });
+        } catch {
+          errorElement.textContent = t("errors.generic");
+          return;
+        }
+        sessionStorage.removeItem(NEW_PERSONAL_LINK_KEY);
+        dialog.close();
+        resolve(undefined);
+      };
+    });
+    this.me = (await apiRequest("GET", "me")).body;
+    this.renderCard();
+    // Redraw so the greeting at the top says the new name.
+    this.app.applyRemote({});
+    this.app.showToast(t("name.saved", { name: this.me.displayName }));
+  }
+
+  /**
    * Join the household of a sharing link opened before or while logging in.
    * @returns {Promise<boolean>} True when a link was handled.
    */
@@ -666,6 +748,7 @@ export class AccountSession {
     byId("list-voice-box").hidden = false;
     this.listVoice.start();
     byId("account-share").addEventListener("click", () => this.share());
+    byId("account-invite").addEventListener("click", () => this.invite());
     byId("account-leave").addEventListener("click", async () => {
       if (!(await confirmDialog(t("account.leaveConfirm"), t("account.leave")))) {
         return;
@@ -744,6 +827,28 @@ export class AccountSession {
       }
     };
     dialog.showModal();
+  }
+
+  /**
+   * Make this guest's invite link and show it with "Copy" and "WhatsApp".
+   * @returns {Promise<void>}
+   */
+  async invite() {
+    const { t } = this.app;
+    const { body } = await this.call("POST", "guests/invite");
+    const input = /** @type {HTMLInputElement} */ (byId("invite-link"));
+    input.value = body.link;
+    /** @type {HTMLAnchorElement} */ (byId("invite-whatsapp")).href =
+      `https://wa.me/?text=${encodeURIComponent(t("invite.message", { link: body.link }))}`;
+    byId("invite-copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(body.link);
+        this.app.showToast(t("list.copied"));
+      } catch {
+        input.select();
+      }
+    };
+    /** @type {HTMLDialogElement} */ (byId("invite-dialog")).showModal();
   }
 
   // Choose your products -----------------------------------------------------
@@ -920,6 +1025,8 @@ function accountCardElements() {
     devices: byId("account-devices"),
     guestTools: byId("account-guest-tools"),
     leaveButton: byId("account-leave"),
+    shareButton: byId("account-share"),
+    inviteButton: byId("account-invite"),
     adminLink: /** @type {HTMLAnchorElement} */ (byId("account-admin")),
   };
 }

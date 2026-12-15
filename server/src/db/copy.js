@@ -15,7 +15,7 @@ import { DEFAULT_DB_NAME } from "./mongo.js";
  * copied session would let a browser logged in on the alpha skip the
  * personal link on the pre-deployment (and the other way round).
  */
-export const NOT_COPIED = Object.freeze([COLLECTIONS.sessions, COLLECTIONS.linkCodes]);
+export const NOT_COPIED = Object.freeze([COLLECTIONS.sessions, COLLECTIONS.linkCodes, COLLECTIONS.invites]);
 
 /**
  * Refuse a copy that would overwrite the alpha.

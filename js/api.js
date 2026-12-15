@@ -127,14 +127,16 @@ export async function detectBackend(hasAccountCache) {
 }
 
 /**
- * Read a personal key (`#key=…`) or sharing code (`#link=…`) from the
- * address. These live after `#` so browsers never send them to servers.
+ * Read a personal key (`#key=…`), sharing code (`#link=…`) or invite code
+ * (`#invite=…`) from the address. These live after `#` so browsers never
+ * send them to servers.
  * @param {string} hash - `location.hash`.
- * @returns {{ key: string | null, linkCode: string | null }} What was found.
+ * @returns {{ key: string | null, linkCode: string | null, invite: string | null }}
+ *   What was found.
  */
 export function readHashParams(hash) {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
-  return { key: params.get("key"), linkCode: params.get("link") };
+  return { key: params.get("key"), linkCode: params.get("link"), invite: params.get("invite") };
 }
 
 /**

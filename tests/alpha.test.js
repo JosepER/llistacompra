@@ -124,8 +124,9 @@ test("enqueueChange keeps only the latest change per product", () => {
 // Links ----------------------------------------------------------------------
 
 test("personal and sharing links are read from the part after #", () => {
-  assert.deepEqual(readHashParams("#key=abc"), { key: "abc", linkCode: null });
-  assert.deepEqual(readHashParams("#link=xyz"), { key: null, linkCode: "xyz" });
+  assert.deepEqual(readHashParams("#key=abc"), { key: "abc", linkCode: null, invite: null });
+  assert.deepEqual(readHashParams("#link=xyz"), { key: null, linkCode: "xyz", invite: null });
+  assert.deepEqual(readHashParams("#invite=qrs"), { key: null, linkCode: null, invite: "qrs" });
   const key = "Xb3".padEnd(43, "a");
   assert.equal(keyFromPastedLink(` https://alpha.example/#key=${key} `), key);
   assert.equal(keyFromPastedLink(key), key);

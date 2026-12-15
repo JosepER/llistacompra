@@ -63,6 +63,9 @@ async function getMe(ctx) {
     id: user._id,
     displayName: user.displayName,
     role: user.role,
+    guest: Boolean(user.guest),
+    needsName: Boolean(user.needsName),
+    invitesLeft: user.invitesLeft ?? 0,
     prefs: user.prefs,
     household: {
       id: user.householdId,
