@@ -50,8 +50,25 @@ import {
   pruneTicked,
   setTickedItem,
 } from "./shopping-list.js";
-import { fetchDefaultCatalogue, loadStoredState, prefersGuest, saveState } from "./state.js";
-import { apiRequest, readHashParams } from "./api.js";
+import {
+  fetchDefaultCatalogue,
+  loadStoredSavedLists,
+  loadStoredState,
+  prefersGuest,
+  saveState,
+  saveStoredSavedLists,
+} from "./state.js";
+import { ApiError, apiRequest, NetworkError, readHashParams } from "./api.js";
+import {
+  cleanSavedListName,
+  loadSavedList,
+  MAX_SAVED_LISTS,
+  removeSavedList,
+  renameSavedList,
+  saveList,
+  updateSavedListItems,
+} from "./saved-lists.js";
+import { renderSavedLists } from "./render-saved-lists.js";
 import { BUILD_INFO } from "./build-info.js";
 import { installErrorReporting } from "./error-report.js";
 import { versionTag, versionText } from "./version.js";
@@ -59,6 +76,7 @@ import {
   AccountSession,
   cachedAccountData,
   COMMENT_SEND_DELAY_MS,
+  confirmDialog,
   loadAccountData,
   prepareAlpha,
   showGuestAccountCard,
@@ -150,6 +168,16 @@ const dom = {
     clearButton: /** @type {HTMLButtonElement} */ (byId("clear-ticks")),
     jumpBar: byId("jump-bar"),
     jumpCount: byId("jump-count"),
+  },
+  saved: {
+    open: /** @type {HTMLButtonElement} */ (byId("saved-open")),
+    dialog: /** @type {HTMLDialogElement} */ (byId("saved-dialog")),
+    form: /** @type {HTMLFormElement} */ (byId("saved-form")),
+    name: /** @type {HTMLInputElement} */ (byId("saved-name")),
+    error: byId("saved-error"),
+    status: byId("saved-status"),
+    none: byId("saved-none"),
+    list: byId("saved-lists"),
   },
 };
 
@@ -963,11 +991,380 @@ function wireEvents() {
     }
   });
   dom.restoreButton.addEventListener("click", confirmRestoreDefaults);
+  wireSavedLists();
 
   dom.toastUndo.addEventListener("click", () => {
     const undo = pendingUndo;
     hideToast();
     undo?.();
+  });
+}
+
+// Saved lists ----------------------------------------------------------------
+
+/**
+ * The saved lists: the household's with an account (fetched each time the
+ * sheet opens, so a partner's changes show), otherwise this browser's.
+ * @type {import("./saved-lists.js").SavedList[]}
+ */
+let savedLists = [];
+
+/** Saved list whose name is being edited in the sheet. @type {string | null} */
+let savedRenamingId = null;
+
+/** True while a change is being sent, so a double tap does not repeat it. */
+let savedBusy = false;
+
+/**
+ * Redraw the saved lists in the sheet.
+ * @returns {void}
+ */
+function renderSaved() {
+  renderSavedLists(dom.saved.list, dom.saved.none, {
+    savedLists,
+    renamingId: savedRenamingId,
+    busy: savedBusy,
+    productName,
+    t,
+  });
+}
+
+/**
+ * Open the "Saved lists" sheet; with an account, fetch the latest lists.
+ * @returns {Promise<void>}
+ */
+async function openSavedLists() {
+  savedRenamingId = null;
+  dom.saved.error.textContent = "";
+  dom.saved.status.textContent = "";
+  renderSaved();
+  dom.saved.dialog.showModal();
+  if (account) {
+    await runSavedChange(async () => {
+      const { body } = await apiRequest("GET", "saved-lists");
+      savedLists = body.savedLists;
+    });
+  }
+}
+
+/**
+ * Run a change to the saved lists, turning API errors into a message in
+ * the sheet. Keeps the buttons off while it runs.
+ * @param {() => Promise<void> | void} change - The change.
+ * @returns {Promise<boolean>} True when it worked.
+ */
+async function runSavedChange(change) {
+  savedBusy = true;
+  dom.saved.error.textContent = "";
+  dom.saved.status.textContent = "";
+  renderSaved();
+  try {
+    await change();
+    if (!account) {
+      saveStoredSavedLists(savedLists);
+    }
+    return true;
+  } catch (error) {
+    dom.saved.error.textContent = savedErrorText(error);
+    return false;
+  } finally {
+    savedBusy = false;
+    renderSaved();
+  }
+}
+
+/**
+ * Words for a failed saved-list change.
+ * @param {unknown} error - What was thrown.
+ * @returns {string} Message for the person.
+ */
+function savedErrorText(error) {
+  if (error instanceof NetworkError) {
+    return t("saved.offline");
+  }
+  if (error instanceof ApiError && error.code === "too_many") {
+    return t("saved.tooMany", { count: MAX_SAVED_LISTS });
+  }
+  if (error instanceof ApiError && error.code === "name_taken") {
+    return t("saved.nameTaken");
+  }
+  if (error instanceof Error && error.message.startsWith("saved.")) {
+    return t(error.message, { count: MAX_SAVED_LISTS });
+  }
+  console.warn("[llistacompra] Saved list change failed", error);
+  return t("errors.generic");
+}
+
+/**
+ * A new id for a saved list kept in this browser.
+ * @returns {string} Id.
+ */
+function newSavedListId() {
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * Find a saved list by id.
+ * @param {string} id - Saved list id.
+ * @returns {import("./saved-lists.js").SavedList | null} The list.
+ */
+function findSaved(id) {
+  return savedLists.find((list) => list.id === id) ?? null;
+}
+
+/**
+ * "Save current list": keep what is ticked under the typed name. A name
+ * that exists updates that list.
+ * @param {string} rawName - Typed name.
+ * @returns {Promise<void>}
+ */
+async function saveCurrentList(rawName) {
+  const name = cleanSavedListName(rawName);
+  if (Object.keys(state.ticked).length === 0) {
+    dom.saved.error.textContent = t("saved.emptyCurrent");
+    return;
+  }
+  if (name === "") {
+    dom.saved.error.textContent = t("saved.nameRequired");
+    dom.saved.name.focus();
+    return;
+  }
+  let replaced = false;
+  const ok = await runSavedChange(async () => {
+    if (account) {
+      const { body } = await apiRequest("POST", "saved-lists", { name, items: state.ticked });
+      savedLists = body.savedLists;
+      replaced = body.replaced;
+      return;
+    }
+    const result = saveList(savedLists, { id: newSavedListId(), name, items: state.ticked, now: new Date().toISOString() });
+    if (!result.saved) {
+      throw new Error("saved.tooMany");
+    }
+    savedLists = result.savedLists;
+    replaced = result.replaced;
+  });
+  if (ok) {
+    dom.saved.name.value = "";
+    dom.saved.status.textContent = t(replaced ? "saved.updated" : "saved.saved", { name });
+  }
+}
+
+/**
+ * Send the differences between two versions of the current list to the
+ * account, one item at a time like ticking by hand. Per-item writes (not
+ * "empty the list") keep working when the phone's clock is behind the
+ * server's.
+ * @param {import("./shopping-list.js").TickedItems} before - Old list.
+ * @param {import("./shopping-list.js").TickedItems} after - New list.
+ * @returns {void}
+ */
+function sendListDifferences(before, after) {
+  if (!account) {
+    return;
+  }
+  for (const productId of Object.keys(before)) {
+    if (!(productId in after)) {
+      account.itemChanged(productId, null);
+    }
+  }
+  for (const [productId, item] of Object.entries(after)) {
+    if (JSON.stringify(before[productId]) !== JSON.stringify(item)) {
+      account.itemChanged(productId, item);
+    }
+  }
+}
+
+/**
+ * Put a saved list on the current list ("Add to my list" or "Replace my
+ * list"), with undo. With an account, products that left the checklist
+ * join it again first: they are the household's own choice.
+ * @param {string} id - Saved list id.
+ * @param {import("./saved-lists.js").LoadMode} mode - "add" or "replace".
+ * @returns {Promise<void>}
+ */
+async function loadSaved(id, mode) {
+  const saved = findSaved(id);
+  if (!saved) {
+    return;
+  }
+  let { catalogue } = state;
+  const known = new Set(catalogue.products.map((product) => product.id));
+  if (account) {
+    const missing = Object.keys(saved.items).filter((productId) => !known.has(productId));
+    const ok = await runSavedChange(async () => {
+      for (const productId of missing) {
+        try {
+          const { body } = await apiRequest("POST", `checklist/${encodeURIComponent(productId)}`);
+          catalogue = addProduct(catalogue, body.product);
+          known.add(productId);
+        } catch (error) {
+          // A product that no longer exists is skipped and counted.
+          if (!(error instanceof ApiError && error.status === 404)) {
+            throw error;
+          }
+        }
+      }
+    });
+    if (!ok) {
+      return;
+    }
+  }
+  const before = state.ticked;
+  const result = loadSavedList(before, saved, mode, known);
+  updateState({ catalogue, ticked: result.ticked, openOptionsIds: [] });
+  sendListDifferences(before, result.ticked);
+  dom.saved.dialog.close();
+  renderChecklistKeepingFocus();
+  renderShoppingList();
+
+  const parts = [
+    result.already.length > 0
+      ? t("saved.loadedAlready", { added: result.added.length, already: result.already.length })
+      : t("saved.loaded", { added: result.added.length }),
+  ];
+  if (result.missing.length > 0) {
+    parts.push(t("saved.loadedMissing", { count: result.missing.length }));
+  }
+  showToast(parts.join(". "), {
+    onUndo: () => {
+      const current = state.ticked;
+      const restored = pruneTicked(before, state.catalogue);
+      updateState({ ticked: restored });
+      sendListDifferences(current, restored);
+      renderChecklistKeepingFocus();
+      renderShoppingList();
+    },
+  });
+}
+
+/**
+ * "Update from current list": the saved list takes what is ticked now.
+ * @param {string} id - Saved list id.
+ * @returns {Promise<void>}
+ */
+async function updateSavedFromCurrent(id) {
+  const saved = findSaved(id);
+  if (!saved) {
+    return;
+  }
+  if (Object.keys(state.ticked).length === 0) {
+    dom.saved.error.textContent = t("saved.emptyCurrent");
+    return;
+  }
+  const ok = await runSavedChange(async () => {
+    if (account) {
+      const { body } = await apiRequest("PATCH", `saved-lists/${encodeURIComponent(id)}`, { items: state.ticked });
+      savedLists = body.savedLists;
+      return;
+    }
+    savedLists = updateSavedListItems(savedLists, id, state.ticked, new Date().toISOString());
+  });
+  if (ok) {
+    dom.saved.status.textContent = t("saved.updated", { name: saved.name });
+  }
+}
+
+/**
+ * Save the name typed in a saved list's rename field.
+ * @param {string} id - Saved list id.
+ * @returns {Promise<void>}
+ */
+async function renameSaved(id) {
+  const input = /** @type {HTMLInputElement | null} */ (
+    dom.saved.list.querySelector(`[data-action="saved-rename-input"][data-saved-id="${CSS.escape(id)}"]`)
+  );
+  const name = cleanSavedListName(input?.value);
+  if (name === "") {
+    dom.saved.error.textContent = t("saved.nameRequired");
+    return;
+  }
+  const ok = await runSavedChange(async () => {
+    if (account) {
+      const { body } = await apiRequest("PATCH", `saved-lists/${encodeURIComponent(id)}`, { name });
+      savedLists = body.savedLists;
+      return;
+    }
+    const renamed = renameSavedList(savedLists, id, name, new Date().toISOString());
+    if (renamed === savedLists) {
+      throw new Error("saved.nameTaken");
+    }
+    savedLists = renamed;
+  });
+  if (ok) {
+    savedRenamingId = null;
+    renderSaved();
+    dom.saved.status.textContent = t("saved.renamed", { name });
+  }
+}
+
+/**
+ * Delete a saved list, after asking. (An "Undo" toast would sit under the
+ * open sheet, out of reach.)
+ * @param {string} id - Saved list id.
+ * @returns {Promise<void>}
+ */
+async function deleteSaved(id) {
+  const saved = findSaved(id);
+  if (!saved || !(await confirmDialog(t("saved.deleteConfirm", { name: saved.name }), t("saved.delete"), t("common.cancel")))) {
+    return;
+  }
+  const ok = await runSavedChange(async () => {
+    if (account) {
+      const { body } = await apiRequest("DELETE", `saved-lists/${encodeURIComponent(id)}`);
+      savedLists = body.savedLists;
+      return;
+    }
+    savedLists = removeSavedList(savedLists, id).savedLists;
+  });
+  if (ok) {
+    dom.saved.status.textContent = t("saved.deleted", { name: saved.name });
+  }
+}
+
+/**
+ * Connect the controls of the "Saved lists" sheet.
+ * @returns {void}
+ */
+function wireSavedLists() {
+  dom.saved.open.addEventListener("click", () => {
+    openSavedLists();
+  });
+  dom.saved.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveCurrentList(dom.saved.name.value);
+  });
+  dom.saved.list.addEventListener("click", (event) => {
+    const element = /** @type {HTMLElement} */ (event.target).closest("button[data-saved-id]");
+    if (!(element instanceof HTMLElement) || savedBusy) {
+      return;
+    }
+    const id = element.dataset.savedId ?? "";
+    const action = element.dataset.action;
+    if (action === "saved-add") {
+      loadSaved(id, "add");
+    } else if (action === "saved-replace") {
+      loadSaved(id, "replace");
+    } else if (action === "saved-update") {
+      updateSavedFromCurrent(id);
+    } else if (action === "saved-rename") {
+      savedRenamingId = id;
+      renderSaved();
+      /** @type {HTMLInputElement | null} */ (dom.saved.list.querySelector(".saved-rename-input"))?.focus();
+    } else if (action === "saved-rename-save") {
+      renameSaved(id);
+    } else if (action === "saved-delete") {
+      deleteSaved(id);
+    }
+  });
+  dom.saved.list.addEventListener("keydown", (event) => {
+    const input = /** @type {HTMLElement} */ (event.target);
+    if (event.key === "Enter" && input.dataset.action === "saved-rename-input") {
+      event.preventDefault();
+      renameSaved(input.dataset.savedId ?? "");
+    }
   });
 }
 
@@ -1045,6 +1442,7 @@ async function startAsGuest(stored, fallbackLanguage) {
     keepShownIds: [],
   };
   saveState(state);
+  savedLists = loadStoredSavedLists();
   showApp();
 }
 

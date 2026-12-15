@@ -343,6 +343,47 @@ reports the result ("24 products imported").
 The same JSON format is used for the shipped default file (section 7), so the
 owner can edit the defaults, or a user can export, edit by hand and import.
 
+### 6.5 Saved lists
+
+A **saved list** is a named set of items (quantity, variant, comment),
+such as "Weekly basics" or one per supermarket ("Mercadona", "Bonpreu"),
+that goes onto the current list in one tap. It works the same with and
+without an account; only where it is kept differs.
+
+- **Saved lists** (a button at the end of the list card) opens a sheet.
+- **Save current list**: type a name and save what is ticked now. A name
+  that already exists (ignoring case and accents) updates that list
+  instead of making a second one. Refused when nothing is ticked.
+- Each saved list shows its name, item count and its first five product
+  names, with two buttons:
+  - **Add to my list**: ticks its items that are not ticked yet. Items
+    already on the list keep their own quantity, kind and comment.
+  - **Replace my list**: empties the current list first, then adds it.
+
+  Both close the sheet and show "3 added to your list" (", 2 were already
+  on the list") with **Undo**, which puts the list back as it was.
+- **More** → **Update from current list** (the saved list takes what is
+  ticked now), **Rename**, **Delete** (asks first; the current list does
+  not change).
+- Items whose product is no longer in the checklist: with an account the
+  product joins the household's checklist again (it is their own
+  choice); one that no longer exists, or a product deleted in guest mode,
+  is left out and counted ("1 no longer in your products, left out").
+- Limits: 10 saved lists, 99 items each, names up to 40 characters.
+- Messages about changes in the sheet show in the sheet itself (a toast
+  would sit under the open dialog).
+
+Without an account the lists stay in this browser
+(`llistacompra.savedLists`). With an account they belong to the
+**household**, like the checklist: linked people see the same lists
+(fetched each time the sheet opens). Joining a shared household brings
+your saved lists along (a name the household already uses gets
+" (your name)" added); stopping sharing takes a copy. When the admin
+merges a duplicate product, saved lists follow the merge. "Export my
+data" includes them. Loading a list in account mode ticks items one by
+one, exactly as ticking by hand, so it works offline and syncs to the
+other phones.
+
 ## 7. Data model
 
 ### 7.1 Catalogue file (default data and export/import format)
@@ -409,6 +450,7 @@ Field notes:
 | `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
 | `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
 | `llistacompra.settings` | `{ "groupByCategory": true }` |
+| `llistacompra.savedLists` | Saved lists (section 6.5): `[{ "id": "…", "name": "Weekly basics", "items": { "eggs": { "quantity": 12, "variantId": "", "comment": "" } }, "updatedAt": "2026-12-15T10:00:00.000Z" }]` |
 
 On first visit (no `llistacompra.catalogue`), load `data/products.json` and
 save it to `localStorage`. After that, the stored catalogue is the source of
@@ -559,6 +601,8 @@ llistacompra/
 │   ├── state.js         # load/save state in localStorage
 │   ├── catalogue.js     # pure functions: add, delete, merge, validate catalogue
 │   ├── shopping-list.js # pure function: ticked products -> WhatsApp text
+│   ├── saved-lists.js   # pure functions: save, rename, load saved lists
+│   ├── render-saved-lists.js # DOM of the "Saved lists" sheet
 │   ├── i18n.js          # language detection, string lookup, name fallback
 │   ├── render.js        # DOM rendering of checklist, list and forms
 │   ├── version.js       # pure: version tag (stage, calendar version, commit)
@@ -584,6 +628,7 @@ llistacompra/
 ├── tests/
 │   ├── logic.test.js    # unit tests of the pure functions (`npm test`)
 │   ├── alpha.test.js    # unit tests of the alpha's pure helpers
+│   ├── saved-lists.test.js # unit tests of js/saved-lists.js
 │   └── voice.test.js    # unit tests of js/voice.js
 ├── server/              # alpha backend: Cloudflare Worker + MongoDB (own README)
 ├── docs/

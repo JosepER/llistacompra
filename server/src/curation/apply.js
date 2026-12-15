@@ -166,6 +166,18 @@ export async function mergeProducts(db, now, duplicateId, intoId, { user, via = 
     await col(db, "lists").updateOne({ _id: list._id }, update);
   }
 
+  // Saved lists follow the merge too, so loading one ticks the product
+  // the household now has.
+  const savedLists = await col(db, "savedLists").find({ [`items.${duplicateId}`]: { $exists: true } }).toArray();
+  for (const saved of savedLists) {
+    /** @type {Doc} */
+    const update = { $unset: { [`items.${duplicateId}`]: "" } };
+    if (!saved.items[intoId]) {
+      update.$set = { [`items.${intoId}`]: { ...saved.items[duplicateId], variantId } };
+    }
+    await col(db, "savedLists").updateOne({ _id: saved._id }, update);
+  }
+
   await col(db, "products").updateOne(
     { _id: duplicateId },
     {

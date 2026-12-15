@@ -447,6 +447,20 @@ server keeps the newer of the two (last change wins per item). That is
 enough for a couple: two people rarely change the same product in the same
 few seconds, and changes to different products never clash.
 
+Saved lists (added 2026-12-15, SPEC.md 6.5), collection `savedLists`
+(`{ _id, householdId, name, items, createdBy, createdAt, updatedBy,
+updatedAt }`, index on `householdId`):
+
+| Method and path | Body | Does |
+|---|---|---|
+| `GET saved-lists` | | The household's saved lists, by name |
+| `POST saved-lists` | `{ name, items }` | Saves a list; the same name (ignoring case and accents) updates that one. `409 too_many` past 10 |
+| `PATCH saved-lists/:id` | `{ name?, items? }` | Renames (`409 name_taken`) or replaces its items |
+| `DELETE saved-lists/:id` | | Deletes it |
+
+Loading a saved list has no route: the app ticks the items with the
+per-item writes above, so it works offline like ticking by hand.
+
 ### 5.4 Linked accounts
 
 | Method and path | Body | Does |
