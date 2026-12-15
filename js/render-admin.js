@@ -74,6 +74,9 @@ export function renderPeople(list, users, myId, language, t) {
       if (user.sharesWith.length > 0) {
         details.unshift(t("admin.sharesWith", { names: user.sharesWith.join(", ") }));
       }
+      if (user.invitedBy) {
+        details.unshift(t("admin.invitedBy", { name: user.invitedBy }));
+      }
       const buttons = createElement("div", { class: "tool-buttons" }, [
         createElement(
           "button",
@@ -91,7 +94,10 @@ export function renderPeople(list, users, myId, language, t) {
         );
       }
       return createElement("li", { class: "admin-person" }, [
-        createElement("strong", {}, [user.displayName]),
+        // A guest shows as "guest3 · Laia" once they have typed a name.
+        createElement("strong", {}, [
+          user.username && user.username !== user.displayName ? `${user.username} · ${user.displayName}` : user.displayName,
+        ]),
         createElement("span", { class: "hint" }, [details.join(" · ")]),
         buttons,
       ]);

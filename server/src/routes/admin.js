@@ -60,6 +60,8 @@ async function listUsers(ctx) {
       id: user._id,
       displayName: user.displayName,
       role: user.role,
+      username: user.username ?? null,
+      invitedBy: user.invitedBy ? (namesById.get(user.invitedBy) ?? "?") : null,
       householdId: user.householdId,
       sharesWith: (householdById.get(user.householdId)?.memberIds ?? [])
         .filter((/** @type {string} */ id) => id !== user._id)

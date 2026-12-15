@@ -273,6 +273,7 @@ export async function deleteHouseholdData(db, householdId) {
   await col(db, "householdProducts").deleteMany({ householdId });
   await col(db, "lists").deleteMany({ householdId });
   await col(db, "linkCodes").deleteMany({ householdId });
+  await col(db, "invites").deleteMany({ householdId });
   await col(db, "products").deleteMany({ status: "suggested", createdByHousehold: householdId });
   await col(db, "households").deleteOne({ _id: householdId });
 }
@@ -325,11 +326,13 @@ export function personalLink(origin, key) {
  *   or null for a new one.
  * @param {string} options.origin - Alpha address, for the link.
  * @param {Date} options.now - Current time.
- * @returns {Promise<{ userId: string, householdId: string, link: string }>}
- *   The new account.
+ * @param {Record<string, any>} [options.extra] - More fields for the user
+ *   document, e.g. those of a guest account.
+ * @returns {Promise<{ userId: string, householdId: string, link: string, key: string }>}
+ *   The new account (the key only so the caller can log in with it).
  * @throws {HttpError} 404 or 409 when the household is missing or full.
  */
-export async function createAccount(db, { displayName, role, householdId, origin, now }) {
+export async function createAccount(db, { displayName, role, householdId, origin, now, extra = {} }) {
   const name = cleanDisplayName(displayName);
   const userId = randomId();
   const key = randomKey();
@@ -357,8 +360,9 @@ export async function createAccount(db, { displayName, role, householdId, origin
     prefs: { ...DEFAULT_PREFS },
     createdAt: now,
     lastSeenAt: null,
+    ...extra,
   });
-  return { userId, householdId: targetHouseholdId, link: personalLink(origin, key) };
+  return { userId, householdId: targetHouseholdId, link: personalLink(origin, key), key };
 }
 
 /**

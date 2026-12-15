@@ -273,6 +273,17 @@ async function addPerson(event) {
 }
 
 /**
+ * Create the next guest account ("guest{n}") and show its link.
+ * @returns {Promise<void>}
+ */
+async function addGuest() {
+  const body = await call("POST", "admin/guests");
+  if (!body) return;
+  showPersonalLink(body.username, body.link);
+  await loadPeople();
+}
+
+/**
  * Handle the buttons of the people list.
  * @param {MouseEvent} event - Click event.
  * @returns {Promise<void>}
@@ -479,6 +490,7 @@ async function start() {
     }
   });
   dom.personForm.addEventListener("submit", addPerson);
+  byId("guest-create").addEventListener("click", addGuest);
   dom.people.addEventListener("click", handlePeopleClick);
   dom.review.addEventListener("click", handleProductClick);
   dom.proposals.addEventListener("click", handleProposalClick);

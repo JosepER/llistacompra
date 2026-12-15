@@ -162,6 +162,7 @@
         <p id="account-offline" class="hint" hidden data-i18n="account.offline"></p>
         <div class="tool-buttons" id="account-member-tools">
           <button type="button" id="account-share" class="button secondary" data-i18n="account.share"></button>
+          <button type="button" id="account-invite" class="button secondary" hidden data-i18n="account.invite"></button>
           <button type="button" id="account-leave" class="button text" data-i18n="account.leave"></button>
         </div>
         <details class="account-devices" id="account-devices">
@@ -233,6 +234,41 @@
         <button value="close" class="button text" data-i18n="common.close"></button>
         <button type="button" id="share-copy" class="button secondary" data-i18n="share.copy"></button>
         <a id="share-whatsapp" class="button whatsapp" target="_blank" rel="noopener" data-i18n="list.whatsapp"></a>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="invite-dialog" class="dialog">
+    <form method="dialog">
+      <h2 data-i18n="invite.heading"></h2>
+      <p data-i18n="invite.text"></p>
+      <input type="text" id="invite-link" class="share-link" readonly>
+      <div class="dialog-actions">
+        <button value="close" class="button text" data-i18n="common.close"></button>
+        <button type="button" id="invite-copy" class="button secondary" data-i18n="share.copy"></button>
+        <a id="invite-whatsapp" class="button whatsapp" target="_blank" rel="noopener" data-i18n="list.whatsapp"></a>
+      </div>
+    </form>
+  </dialog>
+  <!-- A guest account must have a name before using the app, so this
+       dialog has no close button and ignores Escape. -->
+  <dialog id="name-dialog" class="dialog" aria-labelledby="name-heading">
+    <form id="name-form" novalidate>
+      <h2 id="name-heading" data-i18n="name.heading"></h2>
+      <p data-i18n="name.text"></p>
+      <label class="field">
+        <span data-i18n="name.label"></span>
+        <input type="text" id="name-input" maxlength="40" autocomplete="given-name" required>
+      </label>
+      <p class="form-error" id="name-error" role="alert"></p>
+      <div id="name-personal-link" hidden>
+        <p data-i18n="name.keepLink"></p>
+        <input type="text" id="name-link" class="share-link" readonly>
+        <div class="dialog-actions">
+          <button type="button" id="name-link-copy" class="button secondary" data-i18n="share.copy"></button>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="button primary" data-i18n="name.save"></button>
       </div>
     </form>
   </dialog>

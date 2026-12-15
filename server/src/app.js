@@ -14,6 +14,7 @@ import { meRoutes } from "./routes/me.js";
 import { catalogueRoutes } from "./routes/catalogue.js";
 import { listRoutes } from "./routes/list.js";
 import { householdRoutes } from "./routes/household.js";
+import { guestRoutes } from "./routes/guests.js";
 import { adminRoutes } from "./routes/admin.js";
 import { curationRoutes, DEFAULT_CURATION_SERVICES } from "./routes/curation.js";
 import { DEFAULT_VOICE_SERVICES, voiceRoutes } from "./routes/voice.js";
@@ -66,6 +67,7 @@ const ROUTES = [
   ...catalogueRoutes,
   ...listRoutes,
   ...householdRoutes,
+  ...guestRoutes,
   ...adminRoutes,
   ...voiceRoutes,
   ...curationRoutes,

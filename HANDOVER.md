@@ -259,3 +259,10 @@ whether more products need variants (eggs by size, pasta by shape...).
   pre-deployment). server/README.md, "Pre-deployment"; SPEC.md section 16.
   **To do after merging:** run `copy-alpha`, then `deploy`, both with
   Where `pre-deployment`.
+
+- **Guest accounts and invite links** (owner's request, 2026-12-15). The
+  admin creates `guest1`, `guest2`… in one click; the guest types a name
+  on first open and can send one invite link (`#invite=`, once, 7 days)
+  that creates another guest account in the same household. New
+  collections `invites` (TTL index) and `counters`: run `setup-indexes`
+  before `deploy` (on the pre-deployment too). SPEC.md section 16.

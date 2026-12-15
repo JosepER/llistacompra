@@ -240,5 +240,21 @@
   "version.alpha": "Alpha",
   "version.preDeployment": "Pre-deployment",
   "version.static": "Pre-alpha",
-  "version.local": "Local copy"
+  "version.local": "Local copy",
+  "welcome.badInvite": "This invite link does not work any more. Ask for a new one.",
+  "account.invite": "Invite someone",
+  "invite.heading": "Invite someone",
+  "invite.text": "Send this link to one person. Opening it gives them their own account, sharing your list. It works once, for 7 days; making a new link cancels this one.",
+  "invite.message": "Join my shopping list on llistacompra: {link}",
+  "name.heading": "What is your name?",
+  "name.text": "The people you share the list with will see it.",
+  "name.label": "Your name",
+  "name.keepLink": "This is your personal link. Keep it somewhere safe (for example, send it to yourself): it is the only way to log in on another device.",
+  "name.save": "Save",
+  "name.saved": "Hello, {name}!",
+  "admin.addGuest": "Add a guest",
+  "admin.guestHelp": "Creates the next guest account (guest1, guest2…). The guest types their name when they first open the link and can invite one more person to share their list.",
+  "admin.createGuest": "Create a guest and get the link",
+  "admin.invitedBy": "Invited by {name}",
+  "name.required": "Type your name"
 }

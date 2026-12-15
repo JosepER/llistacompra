@@ -23,6 +23,8 @@ mean the same thing.
 | Pre-deployment | A second copy of the alpha (its own Worker, address and database) where a branch is tried before it is merged; deployed by hand from the Alpha workflow. Not "staging" |
 | Version tag | The small label at the top right: stage, calendar version (commit date) and short commit, e.g. "Alpha · v2026.12.12 · 39e7746" |
 | Guest mode | Using the alpha without an account. Not allowed at the moment: the alpha needs a personal link |
+| Guest account | A real alpha account the admin creates in one click, named `guest1`, `guest2`…; the person types their own name on first open. Not guest mode |
+| Invite link | The `#invite=` link a guest account sends to one person: opening it creates a new guest account in the same household. A sharing link (`#link=`) instead moves an existing account into a household |
 | Saved list | A named set of items, such as "Weekly basics", loaded into the current list in one tap |
 | Proposal | A change to the catalogue that a catalogue agent (Claude) suggests, such as publishing a suggested product, merging duplicates or fixing a name; nothing changes until the admin approves it |
 | List code | A short text such as `lc:AQAOAQEABQ…` that carries a whole list, to share or keep; like a card game's deck code |

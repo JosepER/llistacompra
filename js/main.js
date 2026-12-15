@@ -989,8 +989,8 @@ async function start() {
   // A personal or sharing link opened while the app is already open only
   // changes the hash; start again so it is handled like a fresh visit.
   window.addEventListener("hashchange", () => {
-    const { key, linkCode } = readHashParams(location.hash);
-    if (key || linkCode) {
+    const { key, linkCode, invite } = readHashParams(location.hash);
+    if (key || linkCode || invite) {
       location.reload();
     }
   });

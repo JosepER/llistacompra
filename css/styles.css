@@ -1196,6 +1196,23 @@ textarea {
   color: var(--color-text);
 }
 
+/* Alpha: guest name ------------------------------------------------------- */
+
+/* A guest account must choose a name first. */
+#name-form {
+  display: grid;
+  gap: 12px;
+}
+
+#name-form p {
+  margin: 0;
+}
+
+#name-personal-link {
+  display: grid;
+  gap: 8px;
+}
+
 /* Alpha: choose your products --------------------------------------------- */
 
 .choose-dialog {

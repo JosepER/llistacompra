@@ -31,6 +31,8 @@ import { countChosenInCategory, productMatches } from "./catalogue.js";
  * @property {HTMLElement} devices - "My devices" section.
  * @property {HTMLElement} guestTools - "Log in with my link".
  * @property {HTMLElement} leaveButton - "Stop sharing".
+ * @property {HTMLElement} shareButton - "Share my list".
+ * @property {HTMLElement} inviteButton - "Invite someone" (guest accounts).
  * @property {HTMLAnchorElement} adminLink - Link to the admin page.
  */
 
@@ -88,6 +90,10 @@ export function renderAccountCard(elements, { me, t }) {
     : t("account.notShared");
   elements.status.textContent = `${t("account.signedInAs", { name: me.displayName })}. ${shared}.`;
   elements.leaveButton.hidden = others.length === 0;
+  // A guest account shares through its invite link, which makes an
+  // account for the other person; "Share my list" needs them to have one.
+  elements.shareButton.hidden = Boolean(me.guest);
+  elements.inviteButton.hidden = !(me.guest && me.invitesLeft > 0);
   elements.adminLink.hidden = me.role !== "admin";
 }
 

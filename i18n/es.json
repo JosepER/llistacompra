@@ -240,5 +240,21 @@
   "version.alpha": "Alfa",
   "version.preDeployment": "Preproducción",
   "version.static": "Prealfa",
-  "version.local": "Copia local"
+  "version.local": "Copia local",
+  "welcome.badInvite": "Este enlace de invitación ya no funciona. Pide uno nuevo.",
+  "account.invite": "Invitar a alguien",
+  "invite.heading": "Invitar a alguien",
+  "invite.text": "Envía este enlace a una persona. Al abrirlo tendrá su propia cuenta y compartirá tu lista. Funciona una sola vez, durante 7 días; si creas uno nuevo, este deja de funcionar.",
+  "invite.message": "Comparte mi lista de la compra en llistacompra: {link}",
+  "name.heading": "¿Cómo te llamas?",
+  "name.text": "Las personas con las que compartes la lista lo verán.",
+  "name.label": "Tu nombre",
+  "name.keepLink": "Este es tu enlace personal. Guárdalo en un lugar seguro (por ejemplo, envíatelo a ti mismo): es la única forma de entrar desde otro dispositivo.",
+  "name.save": "Guardar",
+  "name.saved": "¡Hola, {name}!",
+  "admin.addGuest": "Añadir un invitado",
+  "admin.guestHelp": "Crea la siguiente cuenta de invitado (guest1, guest2…). El invitado escribe su nombre al abrir el enlace por primera vez y puede invitar a una persona más a compartir su lista.",
+  "admin.createGuest": "Crear un invitado y obtener el enlace",
+  "admin.invitedBy": "Invitado por {name}",
+  "name.required": "Escribe tu nombre"
 }
