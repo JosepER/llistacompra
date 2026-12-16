@@ -106,9 +106,10 @@ Single page, mobile first, one column. From top to bottom:
 | [ Search products...               ]     |  filter box
 |                                  [Done]  |  only in edit mode
 +------------------------------------------+
-| FRUIT AND VEGETABLES                     |
+| VEGETABLES                               |
 |  [ ] Carrots                             |
 |  [x] Courgettes      [+c]  [-]  3  [+]   |
+| FRUIT                                    |
 |  [ ] Pineapple                           |
 | DAIRY AND EGGS                           |
 |  [x] Milk (brick)    [=] [+c] [-] 2 [+]  |
@@ -124,7 +125,7 @@ Single page, mobile first, one column. From top to bottom:
 |   missing? Edit product list             |
 | +--------------------------------------+ |
 | | 🛒 Shopping list                     | |
-| | *Fruit and vegetables*               | |
+| | *Vegetables*                         | |
 | | - 3 × Courgettes                     | |
 | | *Bread and bakery*                   | |
 | | - Bread (organic)                    | |
@@ -235,7 +236,7 @@ by side, with the generated list sticky on the right.
 ```
 🛒 Llista de la compra
 
-*Fruita i verdura*
+*Verdura*
 - Pastanagues
 - 3 × Carbassons
 
@@ -406,14 +407,14 @@ other phones.
   "exportedAt": "2026-12-06T10:00:00Z",
   "categories": [
     {
-      "id": "fruit-veg",
-      "name": { "en": "Fruit and vegetables", "ca": "Fruita i verdura", "es": "Fruta y verdura" }
+      "id": "fruit",
+      "name": { "en": "Fruit", "ca": "Fruita", "es": "Fruta" }
     }
   ],
   "products": [
     {
       "id": "apples",
-      "categoryId": "fruit-veg",
+      "categoryId": "fruit",
       "name": { "en": "Apples", "ca": "Pomes", "es": "Manzanas" }
     },
     {
@@ -487,7 +488,8 @@ When the format or size matters, it goes in the product name in brackets
 
 | Category id | EN | CA | ES |
 |---|---|---|---|
-| `fruit-veg` | Fruit and vegetables | Fruita i verdura | Fruta y verdura |
+| `fruit-veg` | Vegetables | Verdura | Verdura |
+| `fruit` | Fruit | Fruita | Fruta |
 | `dairy-eggs` | Dairy and eggs | Làctics i ous | Lácteos y huevos |
 | `bakery` | Bread and bakery | Pa i forn | Pan y panadería |
 | `meat-fish` | Meat and fish | Carn i peix | Carne y pescado |
@@ -496,6 +498,13 @@ When the format or size matters, it goes in the product name in brackets
 | `drinks` | Drinks | Begudes | Bebidas |
 | `household` | Household and cleaning | Casa i neteja | Hogar y limpieza |
 | `other` | Other | Altres | Otros |
+
+Fruit and vegetables used to be one category, `fruit-veg`. When they were
+split, `fruit-veg` kept its id and became "Vegetables", so products that
+households already suggested there, saved lists and catalogues saved in the
+browser stay valid; fruit moved to the new `fruit` category. Re-seeding the
+alpha database moves the starter fruit; a household's own suggested fruit
+stays under Vegetables until the admin moves it.
 
 | Product id | Category | EN | CA | ES |
 |---|---|---|---|---|
@@ -506,12 +515,12 @@ When the format or size matters, it goes in the product name in brackets
 | `garlic` | fruit-veg | Garlic | Alls | Ajos |
 | `tomatoes` | fruit-veg | Tomatoes | Tomàquets | Tomates |
 | `lettuce` | fruit-veg | Lettuce | Enciam | Lechuga |
-| `lemons` | fruit-veg | Lemons | Llimones | Limones |
-| `apples` | fruit-veg | Apples | Pomes | Manzanas |
-| `bananas` | fruit-veg | Bananas | Plàtans | Plátanos |
-| `pineapple` | fruit-veg | Pineapple | Pinya | Piña |
-| `blackberries` | fruit-veg | Blackberries | Mores | Moras |
-| `raspberries` | fruit-veg | Raspberries | Gerds | Frambuesas |
+| `lemons` | fruit | Lemons | Llimones | Limones |
+| `apples` | fruit | Apples | Pomes | Manzanas |
+| `bananas` | fruit | Bananas | Plàtans | Plátanos |
+| `pineapple` | fruit | Pineapple | Pinya | Piña |
+| `blackberries` | fruit | Blackberries | Mores | Moras |
+| `raspberries` | fruit | Raspberries | Gerds | Frambuesas |
 | `milk-brick` | dairy-eggs | Milk (brick) | Llet (brick) | Leche (brick) |
 | `yoghurt` | dairy-eggs | Yogurt | Iogurt | Yogur |
 | `skyr` | dairy-eggs | Skyr | Skyr | Skyr |

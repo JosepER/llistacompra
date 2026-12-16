@@ -156,7 +156,7 @@ test("groupProducts sorts by name and filters ignoring accents", () => {
 });
 
 test("isDuplicateName ignores case and accents within a category", () => {
-  assert.equal(isDuplicateName(catalogue, "fruit-veg", "POMES", "ca"), true);
+  assert.equal(isDuplicateName(catalogue, "fruit", "POMES", "ca"), true);
   assert.equal(isDuplicateName(catalogue, "pantry", "Pomes", "ca"), false);
 });
 
@@ -228,7 +228,7 @@ test("buildShoppingListText groups by category in the list language", () => {
   });
   assert.equal(
     text,
-    "🛒 Llista de la compra\n\n*Fruita i verdura*\n- 3 × Carbassons\n\n*Pa i forn*\n- Pa (ecològic)",
+    "🛒 Llista de la compra\n\n*Verdura*\n- 3 × Carbassons\n\n*Pa i forn*\n- Pa (ecològic)",
   );
 });
 
