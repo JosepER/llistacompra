@@ -120,8 +120,8 @@ Single page, mobile first, one column. From top to bottom:
 | ...                                      |
 +------------------------------------------+
 | Your list (2)            [Clear ticks]   |
-| How to: voice, or search and tap; missing |
-|   product? Edit product list             |
+| How to: voice, or search and tap;       |
+|   missing? Edit product list             |
 | +--------------------------------------+ |
 | | 🛒 Shopping list                     | |
 | | *Fruit and vegetables*               | |
