@@ -1033,6 +1033,24 @@ textarea {
   gap: 8px;
 }
 
+/* JSON export and import, closed until the person opens it. */
+.advanced-options {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.advanced-options summary {
+  width: max-content;
+  min-height: 32px;
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.advanced-options > .hint {
+  margin: 4px 0 12px;
+}
+
 /* Mobile jump bar --------------------------------------------------------- */
 
 .jump-bar {
