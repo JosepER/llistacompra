@@ -363,6 +363,7 @@ that goes onto the current list in one tap. It works the same with and
 without an account; only where it is kept differs.
 
 - **Saved lists** (a button at the end of the list card) opens a sheet.
+  The button carries a small "New" badge while the feature is new.
 - **Save current list**: type a name and save what is ticked now. A name
   that already exists (ignoring case and accents) updates that list
   instead of making a second one. Refused when nothing is ticked.

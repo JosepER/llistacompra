@@ -308,6 +308,7 @@
   "logs.event.tag.save": "{user} ha guardado una etiqueta",
   "logs.event.catalogue.import": "{user} ha importado un archivo de productos",
   "saved.open": "Listas guardadas",
+  "saved.newBadge": "Nuevo",
   "saved.heading": "Listas guardadas",
   "saved.help": "Guarda las listas que compras a menudo, como la compra semanal o lo que coges en un súper concreto, y ponlas en tu lista con un toque.",
   "saved.nameLabel": "Nombre",

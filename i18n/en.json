@@ -308,6 +308,7 @@
   "logs.event.tag.save": "{user} saved a tag",
   "logs.event.catalogue.import": "{user} imported a product file",
   "saved.open": "Saved lists",
+  "saved.newBadge": "New",
   "saved.heading": "Saved lists",
   "saved.help": "Keep lists you buy often, such as your weekly shop or what you get at one supermarket, and put them on your list in one tap.",
   "saved.nameLabel": "Name",
