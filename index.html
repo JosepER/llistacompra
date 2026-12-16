@@ -128,16 +128,17 @@
           <h2 id="output-heading"><span data-i18n="list.heading"></span> <span class="count" id="ticked-count"></span></h2>
           <button type="button" id="clear-ticks" class="button text" data-i18n="list.clear"></button>
         </div>
-        <!-- How to build the list. The voice step is alpha only: account.js
-             shows it with the voice button and makes search the "or" -->
-        <div class="howto" aria-labelledby="howto-heading">
-          <h3 id="howto-heading" class="howto-heading" data-i18n="howto.heading"></h3>
+        <!-- How to build the list, closed until opened so it takes one line.
+             The voice step is alpha only: account.js shows it with the voice
+             button and makes search the "or" -->
+        <details class="howto" id="howto">
+          <summary class="howto-heading" data-i18n="howto.heading"></summary>
           <ul class="howto-steps">
             <li id="howto-voice" hidden data-i18n="howto.voice"></li>
             <li id="howto-search" data-i18n="howto.search"></li>
             <li data-i18n="howto.missing"></li>
           </ul>
-        </div>
+        </details>
         <p id="output-empty" class="hint" data-i18n="list.empty"></p>
         <textarea id="output-text" class="output-text" readonly data-i18n-aria-label="list.heading"></textarea>
         <div class="output-options">
