@@ -475,8 +475,12 @@ textarea {
   background: var(--color-surface);
 }
 
-/* A softer, see-through ring: the full orange crowded the typed text. */
-.search-input:focus-visible {
+/* A softer, see-through ring: the full orange crowded the typed text. The
+   same goes for every other pill-shaped text field. */
+.search-input:focus-visible,
+.field input:focus-visible,
+.comment-input:focus-visible,
+.saved-form-row input:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-focus) 55%, transparent);
   outline-offset: 3px;
 }
@@ -505,7 +509,8 @@ textarea {
 .field input,
 .field select {
   min-height: var(--tap-size);
-  padding: 0 12px;
+  /* Wide side padding keeps the text clear of the pill's rounded ends. */
+  padding: 0 20px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-bg);
@@ -906,7 +911,7 @@ textarea {
   grid-column: 2 / -1;
   min-height: 40px;
   margin-bottom: 10px;
-  padding: 0 12px;
+  padding: 0 18px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-surface);
@@ -1248,7 +1253,7 @@ textarea {
   flex: 1 1 180px;
   min-width: 0;
   min-height: var(--tap-size);
-  padding: 0 16px;
+  padding: 0 20px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-surface);
