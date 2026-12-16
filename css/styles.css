@@ -973,6 +973,29 @@ textarea {
   color: var(--color-accent);
 }
 
+/* "How to" box at the top of the list card: a lighter band of the card's
+   green, so it reads as help and not as part of the list */
+.howto {
+  padding: 10px 12px;
+  border-radius: calc(var(--radius) / 2);
+  background: rgb(255 255 255 / 0.1);
+}
+
+.howto-heading {
+  margin: 0 0 4px;
+  color: var(--color-accent);
+  font-size: 0.9375rem;
+}
+
+.howto-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
 .output-text {
   width: 100%;
   max-height: 60vh;
