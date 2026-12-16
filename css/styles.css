@@ -475,8 +475,12 @@ textarea {
   background: var(--color-surface);
 }
 
-/* A softer, see-through ring: the full orange crowded the typed text. */
-.search-input:focus-visible {
+/* A softer, see-through ring: the full orange crowded the typed text. The
+   same goes for every other pill-shaped text field. */
+.search-input:focus-visible,
+.field input:focus-visible,
+.comment-input:focus-visible,
+.saved-form-row input:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--color-focus) 55%, transparent);
   outline-offset: 3px;
 }
@@ -505,7 +509,8 @@ textarea {
 .field input,
 .field select {
   min-height: var(--tap-size);
-  padding: 0 12px;
+  /* Wide side padding keeps the text clear of the pill's rounded ends. */
+  padding: 0 20px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-bg);
@@ -906,7 +911,7 @@ textarea {
   grid-column: 2 / -1;
   min-height: 40px;
   margin-bottom: 10px;
-  padding: 0 12px;
+  padding: 0 18px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-surface);
@@ -1049,6 +1054,24 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* JSON export and import, closed until the person opens it. */
+.advanced-options {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.advanced-options summary {
+  width: max-content;
+  min-height: 32px;
+  color: var(--color-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.advanced-options > .hint {
+  margin: 4px 0 12px;
 }
 
 /* Mobile jump bar --------------------------------------------------------- */
@@ -1271,7 +1294,7 @@ textarea {
   flex: 1 1 180px;
   min-width: 0;
   min-height: var(--tap-size);
-  padding: 0 16px;
+  padding: 0 20px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-surface);

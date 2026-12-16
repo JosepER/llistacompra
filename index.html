@@ -167,11 +167,18 @@
         <div class="tool-buttons">
           <!-- Opens the chooser dialog with an account, edit mode without -->
           <button type="button" id="edit-list" class="button secondary" data-i18n="catalogue.editList"></button>
-          <button type="button" id="export-button" class="button secondary" data-i18n="catalogue.export"></button>
-          <button type="button" id="import-button" class="button secondary" data-i18n="catalogue.import"></button>
-          <input type="file" id="import-file" accept=".json,application/json" hidden>
           <button type="button" id="restore-button" class="button text danger" data-i18n="catalogue.restore"></button>
         </div>
+        <!-- Few people need the JSON file, so it stays closed until asked -->
+        <details class="advanced-options" id="advanced-options">
+          <summary data-i18n="catalogue.advanced"></summary>
+          <p class="hint" data-i18n="catalogue.advancedHelp"></p>
+          <div class="tool-buttons">
+            <button type="button" id="export-button" class="button secondary" data-i18n="catalogue.export"></button>
+            <button type="button" id="import-button" class="button secondary" data-i18n="catalogue.import"></button>
+            <input type="file" id="import-file" accept=".json,application/json" hidden>
+          </div>
+        </details>
       </section>
       <!-- Alpha only: account tools, hidden on GitHub Pages -->
       <section class="tools-card account-card" id="account-card" hidden aria-labelledby="account-heading">

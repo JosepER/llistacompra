@@ -133,8 +133,9 @@ Single page, mobile first, one column. From top to bottom:
 | [ Copy text ]   [ Send via WhatsApp ]    |
 +------------------------------------------+
 | Product list: [Edit product list]        |
-|   [Export JSON] [Import JSON]            |
 |   [Restore defaults]                     |
+|   ▸ Advanced options (closed)            |
+|       [Export JSON] [Import JSON]        |
 +------------------------------------------+
 ```
 
@@ -317,6 +318,9 @@ the ticked shopping list.
   it uses an explicit confirm, shown in the page, not a browser `alert`).
 
 ### 6.4 Export and import (JSON)
+
+Both buttons sit in an "Advanced options" group under the product list
+card, closed until the person opens it, because few people need the file.
 
 **Export JSON**: downloads the current catalogue (categories and products, not
 the ticks) as a file named `llistacompra-products-YYYY-MM-DD.json`.
@@ -581,6 +585,7 @@ same keys. Starting set:
 | `list.copied` | Copied! | Copiat! | ¡Copiado! |
 | `list.whatsapp` | Send via WhatsApp | Envia per WhatsApp | Enviar por WhatsApp |
 | `list.share` | Share | Comparteix | Compartir |
+| `catalogue.advanced` | Advanced options | Opcions avançades | Opciones avanzadas |
 | `catalogue.export` | Export JSON | Exporta JSON | Exportar JSON |
 | `catalogue.import` | Import JSON | Importa JSON | Importar JSON |
 | `catalogue.replace` | Replace | Substitueix | Reemplazar |
