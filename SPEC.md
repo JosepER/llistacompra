@@ -120,6 +120,8 @@ Single page, mobile first, one column. From top to bottom:
 | ...                                      |
 +------------------------------------------+
 | Your list (2)            [Clear ticks]   |
+| How to: voice, or search and tap; missing |
+|   product? Edit product list             |
 | +--------------------------------------+ |
 | | 🛒 Shopping list                     | |
 | | *Fruit and vegetables*               | |
@@ -216,6 +218,10 @@ by side, with the generated list sticky on the right.
 ### 6.2 Generated shopping list
 
 - Appears below the checklist and updates instantly with every tick.
+- At the top, under the heading, a short "How to" box: in the alpha, voice
+  first (recommended), then search or open a category and tap a product;
+  on GitHub Pages, without voice, only search. Its last line says that a
+  missing product can be added with "Edit product list".
 - Shows a counter of ticked products.
 - When nothing is ticked, show a hint instead ("Tick products to build your
   list").

@@ -746,6 +746,10 @@ export class AccountSession {
       onApply: (lines) => this.applyVoiceLines(lines),
     });
     byId("list-voice-box").hidden = false;
+    // With voice, the "How to" offers it first and search as the other way
+    byId("howto-voice").hidden = false;
+    byId("howto-search").dataset.i18n = "howto.searchOr";
+    byId("howto-search").textContent = t("howto.searchOr");
     this.listVoice.start();
     byId("account-share").addEventListener("click", () => this.share());
     byId("account-invite").addEventListener("click", () => this.invite());
