@@ -128,17 +128,11 @@
           <h2 id="output-heading"><span data-i18n="list.heading"></span> <span class="count" id="ticked-count"></span></h2>
           <button type="button" id="clear-ticks" class="button text" data-i18n="list.clear"></button>
         </div>
-        <!-- How to build the list, closed until opened so it takes one line.
-             The voice step is alpha only: account.js shows it with the voice
-             button and makes search the "or" -->
-        <details class="howto" id="howto">
-          <summary class="howto-heading" data-i18n="howto.heading"></summary>
-          <ul class="howto-steps">
-            <li id="howto-voice" hidden data-i18n="howto.voice"></li>
-            <li id="howto-search" data-i18n="howto.search"></li>
-            <li data-i18n="howto.missing"></li>
-          </ul>
-        </details>
+        <!-- Opens the "How to" pop-up (#howto-dialog) -->
+        <button type="button" id="howto-open" class="button text howto-open">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>
+          <span data-i18n="howto.heading"></span>
+        </button>
         <p id="output-empty" class="hint" data-i18n="list.empty"></p>
         <textarea id="output-text" class="output-text" readonly data-i18n-aria-label="list.heading"></textarea>
         <div class="output-options">
@@ -250,6 +244,20 @@
       <div class="dialog-actions">
         <button value="cancel" class="button secondary" id="confirm-cancel" data-i18n="common.cancel"></button>
         <button value="confirm" class="button primary" id="confirm-ok" data-i18n="common.continue"></button>
+      </div>
+    </form>
+  </dialog>
+  <!-- How to build the list. The voice step is alpha only: account.js shows
+       it with the voice button and switches the other lines to their
+       "with voice" text -->
+  <dialog id="howto-dialog" class="dialog howto-dialog" aria-labelledby="howto-heading">
+    <form method="dialog">
+      <h2 id="howto-heading" data-i18n="howto.heading"></h2>
+      <p id="howto-voice" hidden data-i18n="howto.voice"></p>
+      <p id="howto-search" data-i18n="howto.search"></p>
+      <p id="howto-missing" data-i18n="howto.missing"></p>
+      <div class="dialog-actions">
+        <button value="close" class="button primary" data-i18n="common.close"></button>
       </div>
     </form>
   </dialog>

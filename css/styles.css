@@ -973,37 +973,13 @@ textarea {
   color: var(--color-accent);
 }
 
-/* "How to" at the top of the list card: one line until opened, then a
-   lighter band of the card's green, so it reads as help and not as part of
-   the list */
-.howto {
+/* "How to" button at the top of the list card; the steps are in a pop-up
+   so the card stays short */
+.howto-open {
   justify-self: start;
-  border-radius: calc(var(--radius) / 2);
-}
-
-.howto[open] {
-  justify-self: stretch;
-  padding: 6px 12px 10px;
-  background: rgb(255 255 255 / 0.1);
-}
-
-.howto-heading {
-  width: max-content;
+  gap: 6px;
   min-height: 32px;
-  padding-top: 4px;
-  color: var(--color-accent);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.howto-steps {
-  display: grid;
-  gap: 4px;
-  margin: 4px 0 0;
-  padding-left: 1.1em;
-  color: var(--color-muted);
-  font-size: 0.9rem;
+  margin-left: -8px;
 }
 
 .output-text {
@@ -1158,6 +1134,14 @@ textarea {
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
+}
+
+.howto-dialog h2 {
+  margin-bottom: 12px;
+}
+
+.howto-dialog p + p {
+  margin-top: 12px;
 }
 
 .dialog::backdrop {

@@ -152,6 +152,8 @@ const dom = {
   importButton: byId("import-button"),
   exportButton: byId("export-button"),
   restoreButton: byId("restore-button"),
+  howtoOpen: byId("howto-open"),
+  howtoDialog: /** @type {HTMLDialogElement} */ (byId("howto-dialog")),
   restoreDialog: /** @type {HTMLDialogElement} */ (byId("restore-dialog")),
   importDialog: /** @type {HTMLDialogElement} */ (byId("import-dialog")),
   importQuestion: byId("import-question"),
@@ -991,6 +993,7 @@ function wireEvents() {
     }
   });
   dom.restoreButton.addEventListener("click", confirmRestoreDefaults);
+  dom.howtoOpen.addEventListener("click", () => dom.howtoDialog.showModal());
   wireSavedLists();
 
   dom.toastUndo.addEventListener("click", () => {

@@ -746,10 +746,13 @@ export class AccountSession {
       onApply: (lines) => this.applyVoiceLines(lines),
     });
     byId("list-voice-box").hidden = false;
-    // With voice, the "How to" offers it first and search as the other way
+    // With voice, "How to" offers it first, search as the other way, and
+    // dictating as the first way to add a missing product
     byId("howto-voice").hidden = false;
-    byId("howto-search").dataset.i18n = "howto.searchOr";
-    byId("howto-search").textContent = t("howto.searchOr");
+    for (const [id, key] of [["howto-search", "howto.searchOr"], ["howto-missing", "howto.missingVoice"]]) {
+      byId(id).dataset.i18n = key;
+      byId(id).textContent = t(key);
+    }
     this.listVoice.start();
     byId("account-share").addEventListener("click", () => this.share());
     byId("account-invite").addEventListener("click", () => this.invite());
