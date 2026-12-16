@@ -973,24 +973,34 @@ textarea {
   color: var(--color-accent);
 }
 
-/* "How to" box at the top of the list card: a lighter band of the card's
-   green, so it reads as help and not as part of the list */
+/* "How to" at the top of the list card: one line until opened, then a
+   lighter band of the card's green, so it reads as help and not as part of
+   the list */
 .howto {
-  padding: 10px 12px;
+  justify-self: start;
   border-radius: calc(var(--radius) / 2);
+}
+
+.howto[open] {
+  justify-self: stretch;
+  padding: 6px 12px 10px;
   background: rgb(255 255 255 / 0.1);
 }
 
 .howto-heading {
-  margin: 0 0 4px;
+  width: max-content;
+  min-height: 32px;
+  padding-top: 4px;
   color: var(--color-accent);
   font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .howto-steps {
   display: grid;
   gap: 4px;
-  margin: 0;
+  margin: 4px 0 0;
   padding-left: 1.1em;
   color: var(--color-muted);
   font-size: 0.9rem;
