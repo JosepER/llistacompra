@@ -308,6 +308,7 @@
   "logs.event.tag.save": "{user} ha desat una etiqueta",
   "logs.event.catalogue.import": "{user} ha importat un fitxer de productes",
   "saved.open": "Llistes desades",
+  "saved.newBadge": "Nou",
   "saved.heading": "Llistes desades",
   "saved.help": "Guarda les llistes que compres sovint, com la compra setmanal o el que agafes en un súper concret, i posa-les a la llista amb un toc.",
   "saved.nameLabel": "Nom",
