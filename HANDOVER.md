@@ -20,6 +20,7 @@ no accounts: everything is saved in the browser's `localStorage`.
 | Repository | <https://github.com/JosepER/llistacompra> (public, branch `main`) |
 | Hosting | GitHub Pages, `main` branch, repository root. Every push to `main` goes live in about a minute |
 | Specification | [SPEC.md](SPEC.md) |
+| Architecture diagrams (Mermaid) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Default products | [data/products.json](data/products.json) (37 products, 9 categories, `schemaVersion` 2) |
 
 ## Status
