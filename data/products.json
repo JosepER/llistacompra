@@ -99,6 +99,12 @@
     },
     { "id": "toilet-paper", "categoryId": "household", "name": { "en": "Toilet paper", "ca": "Paper higiènic", "es": "Papel higiénico" } },
     { "id": "kitchen-roll", "categoryId": "household", "name": { "en": "Kitchen roll", "ca": "Paper de cuina", "es": "Papel de cocina" } },
+    { "id": "garbage-bags", "categoryId": "household", "name": { "en": "Garbage bags", "ca": "Bosses d'escombraries", "es": "Bolsas de basura" },
+      "variants": [
+        { "id": "normal", "name": { "en": "normal", "ca": "normals", "es": "normales" } },
+        { "id": "compost", "name": { "en": "compost", "ca": "compostables", "es": "compostables" } }
+      ]
+    },
     { "id": "washing-up-liquid", "categoryId": "household", "name": { "en": "Washing-up liquid", "ca": "Rentaplats", "es": "Lavavajillas" } }
   ]
 }

@@ -11,6 +11,7 @@
 
 import { buildHouseholdCatalogue } from "../../js/catalogue.js";
 import { SUPPORTED_LANGUAGES } from "../../js/i18n.js";
+import { lineKey, productIdOfLine, rekeyLines } from "../../js/shopping-list.js";
 import { COLLECTIONS } from "./db/indexes.js";
 import { randomId, randomKey, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
@@ -104,6 +105,16 @@ export function toAppCategory(doc) {
  */
 export function isSafeProductId(id) {
   return typeof id === "string" && id.length > 0 && id.length <= 80 && !id.includes(".") && !id.startsWith("$");
+}
+
+/**
+ * Check the key of a list line (a product id, or product and variant ids)
+ * the same way. It can be longer: it holds two ids.
+ * @param {unknown} key - Untrusted key.
+ * @returns {key is string} True when safe.
+ */
+export function isSafeLineKey(key) {
+  return typeof key === "string" && isSafeProductId(productIdOfLine(key)) && key.length <= 200 && !key.includes(".");
 }
 
 // Catalogue ------------------------------------------------------------------
@@ -211,7 +222,7 @@ export async function loadCurrentList(db, householdId, now) {
   const filter = { householdId, kind: "current" };
   const list = await col(db, "lists").findOne(filter);
   if (list) {
-    return list;
+    return moveLinesToTheirKeys(db, list, now);
   }
   await col(db, "lists").updateOne(
     filter,
@@ -222,14 +233,45 @@ export async function loadCurrentList(db, householdId, now) {
 }
 
 /**
+ * Lists written before a product could have several lines keep a chosen
+ * variant under the product id alone. Move those lines to their own key
+ * the first time the list is used, so later changes find them there.
+ * @param {Db} db - Database.
+ * @param {Doc} list - List document.
+ * @param {Date} now - Current time.
+ * @returns {Promise<Doc>} The list, up to date.
+ */
+async function moveLinesToTheirKeys(db, list, now) {
+  const items = list.items ?? {};
+  // "Unticked" markers have no variant: they stay under the key they are for.
+  const active = Object.entries(items).filter(([, item]) => !item.removed);
+  const oldKeys = active.filter(([key, item]) => lineKey(productIdOfLine(key), item.variantId ?? "") !== key).map(([key]) => key);
+  if (oldKeys.length === 0) {
+    return list;
+  }
+  /** @type {Doc} */
+  const update = { $unset: {}, $set: { updatedAt: now }, $inc: { version: 1 } };
+  for (const key of oldKeys) {
+    const newKey = lineKey(productIdOfLine(key), items[key].variantId);
+    update.$unset[`items.${key}`] = "";
+    if (!(newKey in items)) {
+      update.$set[`items.${newKey}`] = items[key];
+    }
+  }
+  // Only if nobody changed the list meanwhile; the next read tries again.
+  await col(db, "lists").updateOne({ _id: list._id, version: list.version }, update);
+  return col(db, "lists").findOne({ _id: list._id });
+}
+
+/**
  * Ticked items of a list, without the "unticked" markers.
  * @param {Doc} list - List document.
- * @returns {Record<string, Doc>} Items by product id.
+ * @returns {Record<string, Doc>} Items by line key.
  */
 export function activeItems(list) {
-  return Object.fromEntries(
+  return rekeyLines(Object.fromEntries(
     Object.entries(list.items ?? {}).filter(([, item]) => !item.removed),
-  );
+  ));
 }
 
 // Households -----------------------------------------------------------------

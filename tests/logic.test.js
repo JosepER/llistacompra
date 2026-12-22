@@ -26,8 +26,11 @@ import {
   buildShoppingListText,
   clampQuantity,
   formatItemLine,
+  lineKey,
+  productIdOfLine,
   pruneTicked,
   sanitizeTicked,
+  toggleVariant,
 } from "../js/shopping-list.js";
 
 // Fixtures -------------------------------------------------------------------
@@ -269,6 +272,42 @@ test("sanitizeTicked and pruneTicked clean stored ticks", () => {
   assert.deepEqual(sanitizeTicked("nonsense"), {});
 });
 
+test("several kinds of a product are lines of their own in the text", () => {
+  const ticked = {
+    [lineKey("garbage-bags", "compost")]: { quantity: 2, variantId: "compost", comment: "" },
+    [lineKey("garbage-bags", "normal")]: { quantity: 1, variantId: "normal", comment: "30 l" },
+  };
+  const text = buildShoppingListText({ catalogue, ticked, language: "ca", title: "Llista", groupByCategory: false });
+  assert.equal(text, "🛒 Llista\n\n- Bosses d'escombraries, normals (30 l)\n- 2 × Bosses d'escombraries, compostables");
+});
+
+test("line keys hold the product and the kind, and are safe database field names", () => {
+  assert.equal(lineKey("eggs", ""), "eggs");
+  assert.equal(lineKey("milk", "1.5$"), "milk~1_5_");
+  assert.equal(productIdOfLine("milk~whole"), "milk");
+  assert.equal(productIdOfLine("eggs"), "eggs");
+});
+
+test("lists saved when a product had one line are moved to line keys", () => {
+  const whole = { quantity: 2, variantId: "whole", comment: "" };
+  assert.deepEqual(sanitizeTicked({ "milk-brick": whole }), { "milk-brick~whole": whole });
+  const newer = { ...whole, quantity: 5 };
+  assert.deepEqual(sanitizeTicked({ "milk-brick~whole": newer, "milk-brick": whole }), { "milk-brick~whole": newer });
+});
+
+test("tapping kinds adds and removes lines, and the last one goes back to any type", () => {
+  const milk = catalogue.products.find((product) => product.id === "milk-brick");
+  const start = { "milk-brick": { quantity: 3, variantId: "", comment: "brick" }, eggs: { quantity: 1, variantId: "", comment: "" } };
+  const one = toggleVariant(start, milk, "whole");
+  assert.deepEqual(one, { eggs: start.eggs, "milk-brick~whole": { quantity: 3, variantId: "whole", comment: "brick" } });
+  const two = toggleVariant(one, milk, "skimmed");
+  assert.deepEqual(two["milk-brick~skimmed"], { quantity: 1, variantId: "skimmed", comment: "" });
+  assert.deepEqual(toggleVariant(two, milk, "skimmed"), one);
+  assert.deepEqual(toggleVariant(one, milk, "whole"), start);
+  assert.deepEqual(toggleVariant(two, milk, ""), start);
+  assert.equal(toggleVariant({}, milk, "whole")["milk-brick~whole"], undefined);
+});
+
 test("addProduct does not change the original catalogue", () => {
   const before = catalogue.products.length;
   addProduct(catalogue, { id: "x", categoryId: "other", name: { en: "X" } });
@@ -282,7 +321,7 @@ test("showTickedOnly keeps ticked products and whole open categories", () => {
     { category: { id: "bakery" }, products: [{ id: "bread" }] },
   ];
   const shown = showTickedOnly(groups, {
-    ticked: { pear: {} },
+    tickedIds: new Set(["pear"]),
     openCategoryIds: new Set(["dairy"]),
     keepShownIds: new Set(["plum"]),
   });

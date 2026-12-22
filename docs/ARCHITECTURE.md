@@ -18,7 +18,7 @@ flowchart LR
   subgraph Dev ["GitHub: JosepER/llistacompra"]
     BR["Branch<br/>claude/* or other"]
     MAIN["main"]
-    WF["Alpha workflow<br/>.github/workflows/alpha.yml<br/>test, guard, deploy,<br/>setup-indexes, seed, copy-alpha"]
+    WF["Alpha workflow<br/>.github/workflows/alpha.yml<br/>test, guard, deploy,<br/>setup-indexes, seed,<br/>add-new-products, copy-alpha"]
     BR -- "pull request, merge" --> MAIN
   end
 
@@ -189,7 +189,7 @@ erDiagram
   lists {
     ObjectId householdId
     string kind "current"
-    object items "productId: quantity, variant, comment"
+    object items "productId~variantId: quantity, variant, comment"
   }
   savedLists {
     ObjectId householdId

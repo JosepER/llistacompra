@@ -16,7 +16,9 @@ import { ApiError, apiRequest, NetworkError } from "./api.js";
 /** @typedef {import("./shopping-list.js").TickedItem} TickedItem */
 
 /**
- * One change waiting to be sent.
+ * One change waiting to be sent. `productId` is the key of the list line
+ * (`lineKey` in shopping-list.js): the product id alone, or with a variant.
+ * The field keeps its name because queues are saved on people's phones.
  * @typedef {{ op: "put", productId: string, item: TickedItem, updatedAt: string }
  *   | { op: "delete", productId: string, updatedAt: string }
  *   | { op: "clear", updatedAt: string }} QueuedChange
@@ -49,8 +51,8 @@ const QUEUE_KEY = "llistacompra.account.queue";
 // Queue ----------------------------------------------------------------------
 
 /**
- * Add a change to the queue. Only the latest change of a product matters,
- * so older ones of the same product are dropped; emptying the list drops
+ * Add a change to the queue. Only the latest change of a line matters, so
+ * older ones of the same line are dropped; emptying the list drops
  * every earlier change.
  * @param {QueuedChange[]} queue - Current queue.
  * @param {QueuedChange} change - New change.
@@ -67,10 +69,10 @@ export function enqueueChange(queue, change) {
 }
 
 /**
- * Products with a change still waiting: their state on the device is newer
+ * Lines with a change still waiting: their state on the device is newer
  * than what the server says.
  * @param {QueuedChange[]} queue - Queue.
- * @returns {Set<string>} Product ids.
+ * @returns {Set<string>} Line keys.
  */
 export function pendingProductIds(queue) {
   return new Set(queue.flatMap((change) => (change.op === "clear" ? [] : [change.productId])));
@@ -115,8 +117,8 @@ export class ListSync {
   }
 
   /**
-   * Products whose change has not reached the server yet.
-   * @returns {Set<string>} Product ids.
+   * Lines whose change has not reached the server yet.
+   * @returns {Set<string>} Line keys.
    */
   pendingIds() {
     return pendingProductIds(this.queue);

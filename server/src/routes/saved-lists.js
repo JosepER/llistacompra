@@ -10,7 +10,7 @@
 
 import { randomId } from "../crypto.js";
 import { HttpError } from "../http.js";
-import { col, isSafeProductId } from "../store.js";
+import { col, isSafeLineKey } from "../store.js";
 import { currentUser } from "./me.js";
 import {
   cleanSavedListName,
@@ -20,6 +20,7 @@ import {
   savedListNameKey,
   sortSavedLists,
 } from "../../../js/saved-lists.js";
+import { lineKey, productIdOfLine } from "../../../js/shopping-list.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -39,7 +40,7 @@ import {
  */
 function cleanItems(raw) {
   return Object.fromEntries(
-    Object.entries(sanitizeSavedListItems(raw)).filter(([productId]) => isSafeProductId(productId)),
+    Object.entries(sanitizeSavedListItems(raw)).filter(([key]) => isSafeLineKey(key)),
   );
 }
 
@@ -209,7 +210,10 @@ export async function copySavedLists(db, fromId, toId, idMap, now) {
   const docs = await col(db, "savedLists").find({ householdId: fromId }).toArray();
   for (const doc of docs) {
     const items = Object.fromEntries(
-      Object.entries(doc.items ?? {}).map(([productId, item]) => [idMap[productId] ?? productId, item]),
+      Object.entries(sanitizeSavedListItems(doc.items)).map(([key, item]) => {
+        const productId = productIdOfLine(key);
+        return [lineKey(idMap[productId] ?? productId, item.variantId), item];
+      }),
     );
     await col(db, "savedLists").insertOne({ ...doc, _id: randomId(), householdId: toId, items, createdAt: now, updatedAt: now });
   }

@@ -21,7 +21,7 @@ no accounts: everything is saved in the browser's `localStorage`.
 | Hosting | GitHub Pages, `main` branch, repository root. Every push to `main` goes live in about a minute |
 | Specification | [SPEC.md](SPEC.md) |
 | Architecture diagrams (Mermaid) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Default products | [data/products.json](data/products.json) (37 products, 9 categories, `schemaVersion` 2) |
+| Default products | [data/products.json](data/products.json) (38 products, 10 categories, `schemaVersion` 2) |
 
 ## Status
 
@@ -31,10 +31,12 @@ Done and live:
 - Quantity stepper (1–99) and an optional comment per ticked product. The
   comment field is hidden behind an "Add comment" button so ticked rows
   stay one line high.
-- Product variants: milk, yogurt, skyr, bread, rice, coffee, water and tofu
-  show a "More options" button when ticked that opens an "Any type"
-  picker (e.g. milk → whole, yogurt → 0% fat); folded, the chosen kind
-  shows under the name. The chosen kind goes in the list text after a comma:
+- Product variants: milk, yogurt, skyr, bread, rice, coffee, water, tofu
+  and garbage bags show a "More options" button when ticked that opens a
+  button per kind (e.g. milk → whole, yogurt → 0% fat). Several kinds can
+  be chosen, by touch or by voice; each is a line of the list with its own
+  quantity and comment, stored under `productId~variantId` (`lineKey` in
+  js/shopping-list.js; older lists are moved when read). The kind goes in the list text after a comma:
   `- 2 × Milk (brick), whole`. Variants live in the catalogue
   (`variants` on a product), translated like names.
 - Generated WhatsApp text (category headings in bold, `- 3 × Courgettes`,

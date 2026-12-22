@@ -7,6 +7,7 @@
 
 import { findProductByName, productMatches, validateCatalogue, validateProduct } from "../../../js/catalogue.js";
 import { isSupportedLanguage } from "../../../js/i18n.js";
+import { productIdOfLine } from "../../../js/shopping-list.js";
 import { randomId } from "../crypto.js";
 import { HttpError, json } from "../http.js";
 import { audit } from "../log.js";
@@ -14,9 +15,9 @@ import {
   addToChecklist,
   col,
   findVisibleProduct,
-  isSafeProductId,
   loadCategories,
   loadChecklistIds,
+  loadCurrentList,
   loadHouseholdCatalogue,
   loadVisibleProducts,
   toAppProduct,
@@ -216,7 +217,7 @@ async function addChecklistProduct(ctx) {
 
 /**
  * `DELETE checklist/:productId`: remove a product from the checklist (and
- * its tick). The product stays in the shared catalogue.
+ * its lines on the list). The product stays in the shared catalogue.
  * @param {Context} ctx - Request context.
  * @returns {Promise<{ ok: true }>} Done.
  */
@@ -224,10 +225,12 @@ async function removeChecklistProduct(ctx) {
   const user = currentUser(ctx);
   const { productId } = ctx.params;
   await col(ctx.db, "householdProducts").deleteOne({ householdId: user.householdId, productId });
-  if (isSafeProductId(productId)) {
+  const list = await loadCurrentList(ctx.db, user.householdId, ctx.now);
+  const keys = Object.keys(list.items ?? {}).filter((key) => productIdOfLine(key) === productId);
+  if (keys.length > 0) {
     await col(ctx.db, "lists").updateOne(
-      { householdId: user.householdId, kind: "current", [`items.${productId}`]: { $exists: true } },
-      { $unset: { [`items.${productId}`]: "" }, $inc: { version: 1 }, $set: { updatedAt: ctx.now } },
+      { _id: list._id },
+      { $unset: Object.fromEntries(keys.map((key) => [`items.${key}`, ""])), $inc: { version: 1 }, $set: { updatedAt: ctx.now } },
     );
   }
   return { ok: true };

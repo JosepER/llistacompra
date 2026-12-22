@@ -4,6 +4,8 @@
  *
  *   npm run setup-indexes             create the indexes
  *   npm run seed                      load data/products.json and tags
+ *   npm run add-new-products          add only the products of the file the
+ *                                     database lacks; change nothing else
  *   npm run create-admin -- "Josep"   first admin account and its link
  *   npm run new-admin-link            new link for the admin (old one stops)
  *   npm run copy-alpha                replace the pre-deployment's data with
@@ -65,6 +67,16 @@ const COMMANDS = {
       new Date(),
     );
     console.log(`Seeded ${counts.categories} categories, ${counts.products} products, ${counts.tags} tags.`);
+  },
+  async "add-new-products"(db) {
+    const counts = await seedCatalogue(
+      db,
+      readJson("../../data/products.json"),
+      readJson("../seed/tags.json"),
+      new Date(),
+      { onlyNew: true },
+    );
+    console.log(`Added ${counts.products} new products.`);
   },
   async "create-admin"(db, args) {
     const displayName = args.join(" ").trim() || "Admin";

@@ -15,7 +15,10 @@ import { translate } from "../js/i18n.js";
 
 const PRODUCTS = [
   { id: "milk", categoryId: "dairy", name: { en: "Milk", ca: "Llet", es: "Leche" },
-    variants: [{ id: "whole", name: { en: "whole", ca: "sencera", es: "entera" } }] },
+    variants: [
+      { id: "whole", name: { en: "whole", ca: "sencera", es: "entera" } },
+      { id: "skimmed", name: { en: "skimmed", ca: "desnatada", es: "desnatada" } },
+    ] },
   { id: "bread", categoryId: "bakery", name: { en: "Bread", ca: "Pa", es: "Pan" } },
   { id: "tofu", categoryId: "protein", name: { en: "Tofu", ca: "Tofu", es: "Tofu" } },
 ];
@@ -27,7 +30,7 @@ const CHECKLIST = ["milk", "bread"];
  * @returns {object} Action.
  */
 function action(fields) {
-  return { op: "add", productId: "", newName: "", categoryId: "", variantId: "", quantity: 0, comment: "", heard: "", ...fields };
+  return { op: "add", productId: "", newName: "", categoryId: "", variantId: "", fromVariantId: "", quantity: 0, comment: "", heard: "", ...fields };
 }
 
 /**
@@ -126,6 +129,66 @@ test("garbage from the model is ignored", () => {
     items: {},
   });
   assert.deepEqual(lines, [{ kind: "unclear", heard: "hmm", reason: "" }]);
+});
+
+// Several kinds of one product -----------------------------------------------
+
+/** Whole milk on the list. */
+const WHOLE = { "milk~whole": { quantity: 2, variantId: "whole", comment: "" } };
+/** Whole and skimmed milk on the list. */
+const BOTH = { ...WHOLE, "milk~skimmed": { quantity: 1, variantId: "skimmed", comment: "" } };
+
+/**
+ * The parts of a line these tests look at.
+ * @param {any} line - Line.
+ * @returns {unknown[]} Kind of line, kind of product and quantity.
+ */
+const brief = (line) => [line.kind, line.item?.variantId, line.item?.quantity];
+
+test("two kinds in one request are two lines", () => {
+  const said = [action({ productId: "milk", variantId: "whole" }), action({ productId: "milk", variantId: "skimmed", quantity: 2 })];
+  assert.deepEqual(check(said).map(brief), [["add", "whole", 1], ["add", "skimmed", 2]]);
+  // With "Milk" on the list, the first kind says which, the second is new.
+  const any = { milk: { quantity: 1, variantId: "", comment: "" } };
+  assert.deepEqual(check(said, any).map(brief), [["change", "whole", 1], ["add", "skimmed", 2]]);
+});
+
+test("adding another kind keeps the one on the list", () => {
+  assert.deepEqual(check([action({ productId: "milk", variantId: "skimmed" })], WHOLE).map(brief), [["add", "skimmed", 1]]);
+});
+
+test("changing a kind moves its line, and joins one already there", () => {
+  const swap = action({ op: "set", productId: "milk", variantId: "skimmed", fromVariantId: "whole" });
+  const [moved] = check([swap], WHOLE);
+  assert.deepEqual(brief(moved), ["change", "skimmed", 2]);
+  assert.equal(moved.previous.variantId, "whole");
+  assert.deepEqual(check([swap], BOTH).map(brief), [["change", "skimmed", 3]]);
+  // "Change the milk to skimmed": the only milk there is.
+  assert.deepEqual(check([{ ...swap, fromVariantId: "" }], WHOLE).map(brief), [["change", "skimmed", 2]]);
+});
+
+test("removing takes off the kind said, or every kind", () => {
+  assert.deepEqual(check([action({ op: "remove", productId: "milk", variantId: "whole" })], BOTH).map(brief), [["remove", "whole", 2]]);
+  const all = check([action({ op: "remove", productId: "milk" })], BOTH);
+  assert.deepEqual(all.map(brief), [["remove", "whole", 2], ["remove", "skimmed", 1]]);
+  assert.equal(describeVoiceLine(all[1], "en", t).text, "Remove Milk, skimmed");
+  const [missing] = check([action({ op: "remove", productId: "milk", variantId: "skimmed" })], WHOLE);
+  assert.equal(describeVoiceLine(missing, "en", t).note, "Milk, skimmed is not on the list.");
+});
+
+test("with several kinds on the list, a change must say which", () => {
+  const [line] = check([action({ op: "set", productId: "milk", quantity: 4 })], BOTH);
+  assert.equal(line.kind, "unclear");
+  assert.equal(line.reason, "whichKind");
+  assert.deepEqual(check([action({ productId: "milk" })], BOTH).map((entry) => entry.kind), ["already", "already"]);
+  assert.deepEqual(check([action({ op: "set", productId: "milk", quantity: 4 })], WHOLE).map(brief), [["change", "whole", 4]]);
+});
+
+test("a product without kinds keeps both notes on one line", () => {
+  const said = [action({ productId: "bread", comment: "normal" }), action({ productId: "bread", comment: "compost", quantity: 2 })];
+  const [line, ...others] = check(said);
+  assert.equal(others.length, 0);
+  assert.deepEqual(line.item, { quantity: 3, variantId: "", comment: "1 normal, 2 compost" });
 });
 
 // Display --------------------------------------------------------------------

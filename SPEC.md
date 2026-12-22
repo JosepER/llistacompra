@@ -147,10 +147,9 @@ without an account) there is no name, so it shows only "Hello" /
 
 `[+c]` is the "Add comment" button; the comment field only appears after
 tapping it (as on the Bread row). `[=]` is the "More options" button, only
-on products that have variants (section 6.1): it opens the variant picker
-`(Any type v)` (open on the Bread row). Folded, the chosen variant shows in
-small text under the name (as on the Milk row). On a wide list the open
-picker sits on the same line as the buttons and quantity.
+on products that have variants (section 6.1): it opens the variant picker,
+drawn as `(Any type v)` on the Bread row: a button per kind, below the row.
+The chosen variant shows in small text under the name (as on the Milk row).
 
 On wide screens (≥ 900 px) the checklist and the generated list can sit side
 by side, with the generated list sticky on the right.
@@ -171,20 +170,21 @@ by side, with the generated list sticky on the right.
   the format or size when it matters (e.g. "Milk (brick)", "Coconut milk
   (200 ml)"), so "2 × Milk (brick)" means two bricks.
 - **Variant**: some products come in kinds that matter when shopping
-  (milk: whole, semi-skimmed...; yogurt: natural, 0% fat, Greek...). A
-  ticked row of such a product shows a "More options" button (sliders
-  icon) next to the quantity. Tapping it shows a pill-shaped drop-down
-  that starts on "Any type"; picking a kind fills the pill. The picker is
-  folded by default so a ticked row stays one line high; while folded, a
-  chosen kind shows in small text under the product name. Tapping the
-  button again folds it (open pickers are only remembered for the visit;
-  the chosen kind is saved). When the checklist is at least 520 px wide
-  the open picker sits on the same line as the buttons and quantity;
-  narrower (phones) it goes on its own line below the name. Only products
-  with `variants` in the catalogue (section 7.1) show the button, so rows
-  of other products do not grow. The variant names are part of the
-  catalogue, so they are translated like product names. The picker uses
-  the phone's own drop-down (a native `<select>`).
+  (milk: whole, semi-skimmed...; garbage bags: normal, compost). A ticked
+  row of such a product shows a "More options" button (sliders icon) next
+  to the quantity. Tapping it shows a row of buttons, "Any type" and one
+  per kind; chosen ones are filled. **Several kinds can be chosen**
+  (owner's request, 2026-12-22): each is a line of the list, with its own
+  row, quantity and comment, and the kind in small text under the name.
+  The first kind chosen turns the "Any type" row into that kind, keeping
+  its quantity and comment; tapping a chosen kind takes its row off, and
+  taking off the last one goes back to "Any type". Tapping "Any type"
+  replaces the kinds with one row. Unticking a row takes off only that
+  kind. The buttons are folded by default (open ones are only remembered
+  for the visit) and sit under the product's last row. Only products with
+  `variants` in the catalogue (section 7.1) show the button. The variant
+  names are part of the catalogue, so they are translated like product
+  names.
 - **Comment**: a ticked row shows a small "Add comment" button (speech-bubble
   icon) next to the quantity. Tapping it opens a one-line text field
   ("Comment (optional)…") below the row, for extra details such as
@@ -193,7 +193,7 @@ by side, with the generated list sticky on the right.
   text, and closes again if left empty and Enter is pressed. Max 80
   characters. Comments are sent exactly
   as typed (they are not translated).
-- Unticking a product resets its quantity to 1, its variant to "Any type"
+- Unticking a row resets its quantity to 1, its variant to "Any type"
   and clears its comment.
 - Ticks, quantities, variants and comments are saved in `localStorage`, so closing the
   tab does not lose the list.
@@ -257,7 +257,8 @@ Rules:
   compra" / "Lista de la compra").
 - Products grouped by category; the category name in WhatsApp bold
   (`*...*`). Only categories with ticked products appear.
-- One product per line, starting with `- `.
+- One product per line, starting with `- `. Each kind of a product is a
+  line of its own, "Any type" first and then in catalogue order.
 - Quantity: when it is more than 1, write it before the name as `N × `
   (`- 3 × Carbassons`). When it is 1, leave it out (`- Pastanagues`).
 - Variant: when one is chosen, add it after the name and a comma, in the
@@ -369,8 +370,10 @@ without an account; only where it is kept differs.
   instead of making a second one. Refused when nothing is ticked.
 - Each saved list shows its name, item count and its first five product
   names, with two buttons:
-  - **Add to my list**: ticks its items that are not ticked yet. Items
-    already on the list keep their own quantity, kind and comment.
+  - **Add to my list**: adds its lines that are not on the list yet. Lines
+    already there keep their own quantity and comment. Another kind of a
+    product on the list is added; "Any type" and a kind of the same product
+    count as the same thing, so milk is not listed next to whole milk.
   - **Replace my list**: empties the current list first, then adds it.
 
   Both close the sheet and show "3 added to your list" (", 2 were already
@@ -459,7 +462,7 @@ Field notes:
 | Key | Content |
 |---|---|
 | `llistacompra.catalogue` | The catalogue, same format as 7.1 |
-| `llistacompra.ticked` | Object keyed by ticked product id: `{ "milk-brick": { "quantity": 2, "variantId": "whole", "comment": "" } }` (`variantId` is `""` for "Any type"; older entries without it read as `""`) |
+| `llistacompra.ticked` | Lines of the list, keyed by product id, or by `productId~variantId` when a kind was chosen: `{ "milk-brick~whole": { "quantity": 2, "variantId": "whole", "comment": "" } }` (`variantId` is `""` for "Any type"; older entries, keyed by product id alone, are moved when read). Saved lists and the alpha's lists use the same keys |
 | `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
 | `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
 | `llistacompra.settings` | `{ "groupByCategory": true }` |
@@ -545,6 +548,7 @@ stays under Vegetables until the admin moves it.
 | `water` | drinks | Water | Aigua | Agua |
 | `toilet-paper` | household | Toilet paper | Paper higiènic | Papel higiénico |
 | `kitchen-roll` | household | Kitchen roll | Paper de cuina | Papel de cocina |
+| `garbage-bags` | household | Garbage bags | Bosses d'escombraries | Bolsas de basura |
 | `washing-up-liquid` | household | Washing-up liquid | Rentaplats | Lavavajillas |
 
 Products with variants (EN / CA / ES), in picker order:
@@ -559,6 +563,7 @@ Products with variants (EN / CA / ES), in picker order:
 | `coffee` | ground / molt / molido; beans / en gra / en grano; capsules / càpsules / cápsulas |
 | `water` | still / sense gas / sin gas; sparkling / amb gas / con gas |
 | `tofu` | firm / ferm / firme; silken / sedós / sedoso; smoked / fumat / ahumado |
+| `garbage-bags` | normal / normals / normales; compost / compostables / compostables |
 
 ## 9. Interface text (initial set)
 
@@ -712,9 +717,11 @@ Design notes:
 11. Importing a malformed file shows an error and changes nothing.
 12. The app works with no network access to third-party servers (only its own
     files).
-13. Ticking "Milk (brick)" shows an "Any type" picker; choosing "Whole"
+13. Ticking "Milk (brick)" and tapping "More options" shows its kinds;
+    choosing "Whole"
     and quantity 2 writes `- 2 × Milk (brick), whole`, and switching the
     list language to Catalan writes `- 2 × Llet (brick), sencera`.
+    Choosing "Skimmed" too adds a second row and `- Milk (brick), skimmed`.
     Products without variants (e.g. "Apples") show no picker.
 14. The site works at `https://joseper.github.io/llistacompra/` (relative
     paths load correctly under the `/llistacompra/` sub-path).
@@ -884,7 +891,7 @@ household is full. Only hashes of invite codes are stored.
   the real products and list: unknown products become "not sure" (or "new
   product" when Claude named one), kinds the product does not have are
   dropped, quantities are clamped to 1–99, comments cut to 80 characters,
-  and a product said twice keeps the later request. Lines, each with a
+  and a line said twice keeps the later request. Lines, each with a
   symbol: `+ Add 2 × Milk (brick), whole` (plus "From the shared
   catalogue: it would join your products too." when it is not in the
   checklist), `✎ Change 2 × Yogurt to 3 × Yogurt`, `− Remove Bread`,
@@ -894,6 +901,16 @@ household is full. Only hashes of invite codes are stored.
   the `ANTHROPIC_API_KEY` secret the text still shows, with "Suggestions
   are not set up on the server yet." Logs hold model, tokens and timing,
   never the text.
+- Kinds by voice (owner's request, 2026-12-22): each kind is a line of its
+  own. "Normal garbage bags and two compost ones" adds two. "Add skimmed
+  milk" with whole milk on the list adds a second line; "change the whole
+  milk to skimmed" turns one into the other (and joins them, adding the
+  quantities, when both are there). A kind said for a product on the list
+  as "Any type" fills it in. "Remove the skimmed milk" takes off that line,
+  "remove the milk" proposes every kind. A change that does not say which
+  of several kinds it is about becomes "not sure" ("Milk is on the list in
+  several kinds. Say which one."). For a product without kinds, two notes
+  said together stay on one line: `3 × Bread (1 normal, 2 compost)`.
 - **Voice first** (owner's request, 2026-12-12): with an account, a big
   "Use voice to add, change or remove items" button opens the page, above
   the search box. The first tap asks the browser for the microphone (its
@@ -918,8 +935,8 @@ household is full. Only hashes of invite codes are stored.
   when the message is not enough.
 - "Use voice to add, change or remove items" (the voice-first button
   above; third step of voice): the same recording, "You said: …" and suggested
-  changes, then **"Apply changes"** ("Check the changes, then tap “Apply
-  changes”…"). Applying ticks added products with the quantity, kind and
+  changes, each with a ticked checkbox to leave it out, then **"Apply
+  changes"**. Applying ticks added products with the quantity, kind and
   comment said, changes the ones already ticked and unticks removed ones.
   A product that is not in the household's checklist joins it first, the
   same way "Edit product list" adds it: one from the central catalogue

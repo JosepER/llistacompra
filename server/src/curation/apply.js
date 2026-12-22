@@ -9,6 +9,7 @@
 
 import { validateProduct } from "../../../js/catalogue.js";
 import { SUPPORTED_LANGUAGES } from "../../../js/i18n.js";
+import { clampQuantity, lineKey, productIdOfLine, rekeyLines } from "../../../js/shopping-list.js";
 import { HttpError } from "../http.js";
 import { audit } from "../log.js";
 import { col, isSafeProductId, loadCategories, toAppProduct } from "../store.js";
@@ -117,6 +118,55 @@ export async function updateProduct(db, now, doc, fields, { user, via = null }) 
 // Merge ----------------------------------------------------------------------
 
 /**
+ * Work out where a duplicate's lines go in one list. Each keeps its kind
+ * when the kept product has it too, or becomes `variantId`; otherwise it is
+ * "Any type". A line the list already has stays as it is, and two lines
+ * that end up the same become one with both quantities.
+ * @param {Record<string, Doc>} items - Items of a list.
+ * @param {string} duplicateId - Product to fold.
+ * @param {Doc} into - Product to keep.
+ * @param {string} variantId - Kind every line becomes ("" to match kinds).
+ * @returns {{ removedKeys: string[], moved: Record<string, Doc> }} Keys to
+ *   take off, and lines to add.
+ */
+function moveLines(items, duplicateId, into, variantId) {
+  const removedKeys = Object.keys(items).filter((key) => productIdOfLine(key) === duplicateId);
+  const current = rekeyLines(Object.fromEntries(Object.entries(items).filter(([, item]) => !item.removed)));
+  /** @type {Record<string, Doc>} */
+  const moved = {};
+  for (const oldKey of removedKeys) {
+    const item = items[oldKey];
+    const hasKind = (into.variants ?? []).some((/** @type {Doc} */ variant) => variant.id === item.variantId);
+    const newVariantId = variantId || (hasKind ? item.variantId : "");
+    const key = lineKey(into._id, newVariantId);
+    if (item.removed || key in current) {
+      continue;
+    }
+    const quantity = moved[key] ? clampQuantity(moved[key].quantity + item.quantity) : item.quantity;
+    moved[key] = { ...item, ...moved[key], quantity, variantId: newVariantId };
+  }
+  return { removedKeys, moved };
+}
+
+/**
+ * `$unset` of some list items.
+ * @param {string[]} keys - Line keys.
+ * @returns {Record<string, "">} Dotted paths.
+ */
+function unsetItems(keys) {
+  return Object.fromEntries(keys.map((key) => [`items.${key}`, ""]));
+}
+
+/**
+ * `$set` of some list items.
+ * @param {Record<string, Doc>} items - Items by line key.
+ * @returns {Record<string, Doc>} Dotted paths.
+ */
+function setItems(items) {
+  return Object.fromEntries(Object.entries(items).map(([key, item]) => [`items.${key}`, item]));
+}
+
+/**
  * Fold a duplicate into a public product. Every household that had the
  * duplicate gets the other product instead, and ticks move with it.
  * @param {Db} db - Database.
@@ -125,7 +175,7 @@ export async function updateProduct(db, now, doc, fields, { user, via = null }) 
  * @param {unknown} intoId - Public product to keep (untrusted).
  * @param {Actor & { variantId?: string }} actor - Who merges; with
  *   `variantId`, list items move as that kind of the target (merge as a
- *   variant), otherwise as "any type".
+ *   variant), otherwise as the same kind when it has it, or "any type".
  * @returns {Promise<{ ok: true, movedHouseholds: number }>} How many
  *   households had the duplicate.
  * @throws {HttpError} 400 for bad ids, 404 when a product is missing or
@@ -153,27 +203,27 @@ export async function mergeProducts(db, now, duplicateId, intoId, { user, via = 
     }
   }
 
-  const lists = await col(db, "lists").find({ [`items.${duplicateId}`]: { $exists: true } }).toArray();
+  // A list can hold one line per kind of the duplicate.
+  const duplicateKeys = ["", ...(duplicate.variants ?? []).map((/** @type {Doc} */ variant) => variant.id)]
+    .map((id) => lineKey(duplicateId, id));
+  const hasDuplicate = { $or: duplicateKeys.map((key) => ({ [`items.${key}`]: { $exists: true } })) };
+  const lists = await col(db, "lists").find(hasDuplicate).toArray();
   for (const list of lists) {
-    const item = list.items[duplicateId];
-    const keepTarget = list.items[intoId] && !list.items[intoId].removed;
+    const { removedKeys, moved } = moveLines(list.items, duplicateId, into, variantId);
     /** @type {Doc} */
-    const update = { $unset: { [`items.${duplicateId}`]: "" }, $inc: { version: 1 }, $set: { updatedAt: now } };
-    if (!keepTarget && !item.removed) {
-      // Variants are per product: the duplicate's variant may not exist.
-      update.$set[`items.${intoId}`] = { ...item, variantId };
-    }
+    const update = { $unset: unsetItems(removedKeys), $inc: { version: 1 }, $set: { updatedAt: now, ...setItems(moved) } };
     await col(db, "lists").updateOne({ _id: list._id }, update);
   }
 
   // Saved lists follow the merge too, so loading one ticks the product
   // the household now has.
-  const savedLists = await col(db, "savedLists").find({ [`items.${duplicateId}`]: { $exists: true } }).toArray();
+  const savedLists = await col(db, "savedLists").find(hasDuplicate).toArray();
   for (const saved of savedLists) {
+    const { removedKeys, moved } = moveLines(saved.items, duplicateId, into, variantId);
     /** @type {Doc} */
-    const update = { $unset: { [`items.${duplicateId}`]: "" } };
-    if (!saved.items[intoId]) {
-      update.$set = { [`items.${intoId}`]: { ...saved.items[duplicateId], variantId } };
+    const update = { $unset: unsetItems(removedKeys) };
+    if (Object.keys(moved).length > 0) {
+      update.$set = setItems(moved);
     }
     await col(db, "savedLists").updateOne({ _id: saved._id }, update);
   }

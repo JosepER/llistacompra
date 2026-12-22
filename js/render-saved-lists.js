@@ -6,6 +6,7 @@
  */
 
 import { savedListSize } from "./saved-lists.js";
+import { tickedProductIds } from "./shopping-list.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -109,7 +110,7 @@ export function renderSavedLists(list, emptyHint, view) {
  * @returns {HTMLElement} The heading block.
  */
 function nameRow(saved, view) {
-  const names = Object.keys(saved.items).map(view.productName).filter((name) => name !== "");
+  const names = [...tickedProductIds(saved.items)].map(view.productName).filter((name) => name !== "");
   const preview = names.slice(0, PREVIEW_NAMES).join(", ") + (names.length > PREVIEW_NAMES ? ", …" : "");
   return createElement("div", { class: "saved-list-head" }, [
     createElement("p", { class: "saved-list-name" }, [

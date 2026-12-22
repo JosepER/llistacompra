@@ -14,8 +14,10 @@ import { localizedName } from "./i18n.js";
 /** @typedef {import("./i18n.js").Language} Language */
 /** @typedef {import("./catalogue.js").Catalogue} Catalogue */
 
+/** @typedef {import("./catalogue.js").Product} Product */
+
 /**
- * Details of one ticked product.
+ * Details of one line of the list: a ticked product, or one kind of it.
  * @typedef {object} TickedItem
  * @property {number} quantity - How many, from 1 to 99.
  * @property {string} variantId - Chosen variant of the product, e.g.
@@ -24,7 +26,9 @@ import { localizedName } from "./i18n.js";
  */
 
 /**
- * Ticked products, keyed by product id. A product is ticked when it is a key.
+ * The lines of a list, by line key (see `lineKey`). A product can have one
+ * line per kind: normal and compost garbage bags are two lines, each with
+ * its own quantity and comment. It is ticked when it has at least one.
  * @typedef {Record<string, TickedItem>} TickedItems
  */
 
@@ -49,6 +53,82 @@ export const NEW_TICKED_ITEM = /** @type {Readonly<TickedItem>} */ (
   Object.freeze({ quantity: MIN_QUANTITY, variantId: "", comment: "" })
 );
 
+/** Separates the product id from the variant id in a line key. */
+const LINE_KEY_SEPARATOR = "~";
+
+// Line keys ------------------------------------------------------------------
+
+/**
+ * Key of a list line: the product id for "Any type" (`eggs`), or the
+ * product and variant ids (`milk-brick~whole`). Two people adding different
+ * kinds write different keys, so neither overwrites the other.
+ * @param {string} productId - Product id.
+ * @param {string} variantId - Variant id ("" for "Any type").
+ * @returns {string} Line key.
+ */
+export function lineKey(productId, variantId) {
+  if (variantId === "") {
+    return productId;
+  }
+  // MongoDB field names cannot hold "." (and "$" is special). The item keeps
+  // the real variant id, so the key never has to be turned back into it.
+  return `${productId}${LINE_KEY_SEPARATOR}${variantId.replace(/[.$~]/g, "_")}`;
+}
+
+/**
+ * Product id of a list line.
+ * @param {string} key - Line key.
+ * @returns {string} Product id.
+ */
+export function productIdOfLine(key) {
+  return key.split(LINE_KEY_SEPARATOR, 1)[0];
+}
+
+/**
+ * Put every line under the key its product and variant ask for. Lists saved
+ * before a product could have several lines used the product id alone, also
+ * when a variant was chosen.
+ * @template {{ variantId?: unknown }} T
+ * @param {Record<string, T>} items - Items by line key or product id.
+ * @returns {Record<string, T>} Items by line key.
+ */
+export function rekeyLines(items) {
+  /** @type {Record<string, T>} */
+  const result = {};
+  for (const [key, item] of Object.entries(items)) {
+    const variantId = typeof item?.variantId === "string" ? item.variantId : "";
+    const newKey = lineKey(productIdOfLine(key), variantId);
+    // A line already under its own key is newer than one in the old format.
+    if (newKey === key || !(newKey in items)) {
+      result[newKey] = item;
+    }
+  }
+  return result;
+}
+
+/**
+ * Ids of the products that have at least one line.
+ * @param {TickedItems} ticked - Ticked items.
+ * @returns {Set<string>} Product ids.
+ */
+export function tickedProductIds(ticked) {
+  return new Set(Object.keys(ticked).map(productIdOfLine));
+}
+
+/**
+ * The lines of one product: "Any type" first, then its kinds in catalogue
+ * order.
+ * @param {TickedItems} ticked - Ticked items.
+ * @param {Product} product - The product.
+ * @returns {[string, TickedItem][]} Line keys and items.
+ */
+export function linesOfProduct(ticked, product) {
+  const order = ["", ...(product.variants ?? []).map((variant) => variant.id)];
+  return Object.entries(ticked)
+    .filter(([key]) => productIdOfLine(key) === product.id)
+    .sort(([, a], [, b]) => order.indexOf(a.variantId) - order.indexOf(b.variantId));
+}
+
 // Ticked items ---------------------------------------------------------------
 
 /**
@@ -65,7 +145,8 @@ export function clampQuantity(value) {
 }
 
 /**
- * Clean untrusted ticked items (e.g. read from localStorage).
+ * Clean untrusted ticked items (e.g. read from localStorage), and move
+ * lines saved in the old format to their line key.
  * @param {unknown} raw - Stored value.
  * @returns {TickedItems} Valid ticked items.
  */
@@ -75,9 +156,9 @@ export function sanitizeTicked(raw) {
   }
   /** @type {TickedItems} */
   const ticked = {};
-  for (const [productId, item] of Object.entries(raw)) {
+  for (const [key, item] of Object.entries(raw)) {
     const details = typeof item === "object" && item !== null ? item : {};
-    ticked[productId] = {
+    ticked[key] = {
       quantity: clampQuantity(details.quantity),
       // Ticks saved before variants existed have none.
       variantId: typeof details.variantId === "string" ? details.variantId : "",
@@ -86,7 +167,7 @@ export function sanitizeTicked(raw) {
         : "",
     };
   }
-  return ticked;
+  return rekeyLines(ticked);
 }
 
 /**
@@ -98,20 +179,53 @@ export function sanitizeTicked(raw) {
 export function pruneTicked(ticked, catalogue) {
   const productIds = new Set(catalogue.products.map((product) => product.id));
   return Object.fromEntries(
-    Object.entries(ticked).filter(([productId]) => productIds.has(productId)),
+    Object.entries(ticked).filter(([key]) => productIds.has(productIdOfLine(key))),
   );
 }
 
 /**
- * Return ticked items with one product's details replaced or removed.
+ * Return ticked items with one line's details replaced or removed.
  * @param {TickedItems} ticked - Current ticked items.
- * @param {string} productId - Product to change.
+ * @param {string} key - Line to change.
  * @param {TickedItem | null} item - New details, or null to untick.
  * @returns {TickedItems} New ticked items.
  */
-export function setTickedItem(ticked, productId, item) {
-  const { [productId]: _previous, ...others } = ticked;
-  return item === null ? others : { ...others, [productId]: item };
+export function setTickedItem(ticked, key, item) {
+  const { [key]: _previous, ...others } = ticked;
+  return item === null ? others : { ...others, [key]: item };
+}
+
+/**
+ * Tap a kind of a ticked product: add its line, or take it off.
+ *
+ * - The first kind chosen turns the "Any type" line into that kind, keeping
+ *   its quantity and comment. Every other kind adds a line of its own.
+ * - Taking off the last kind goes back to "Any type": the product stays on
+ *   the list until it is unticked.
+ * - "Any type" ("") replaces all the kinds with one line, with the details
+ *   of the first.
+ * @param {TickedItems} ticked - Current ticked items.
+ * @param {Product} product - A ticked product.
+ * @param {string} variantId - Kind tapped ("" for "Any type").
+ * @returns {TickedItems} New ticked items.
+ */
+export function toggleVariant(ticked, product, variantId) {
+  const lines = linesOfProduct(ticked, product);
+  if (lines.length === 0) {
+    return ticked;
+  }
+  const anyKey = lineKey(product.id, "");
+  const key = lineKey(product.id, variantId);
+  if (variantId === "" || (key in ticked && lines.length === 1)) {
+    const [, first] = lines[0];
+    const others = lines.reduce((rest, [lineToDrop]) => setTickedItem(rest, lineToDrop, null), ticked);
+    return setTickedItem(others, anyKey, { ...first, variantId: "" });
+  }
+  if (key in ticked) {
+    return setTickedItem(ticked, key, null);
+  }
+  const anyItem = ticked[anyKey];
+  return setTickedItem(setTickedItem(ticked, anyKey, null), key, { ...(anyItem ?? NEW_TICKED_ITEM), variantId });
 }
 
 // Text -----------------------------------------------------------------------
@@ -144,10 +258,11 @@ export function formatItemLine(productName, item, variantName = "") {
  * @returns {string} The text, or "" when nothing is ticked.
  */
 export function buildShoppingListText({ catalogue, ticked, language, title, groupByCategory }) {
+  const tickedIds = tickedProductIds(ticked);
   const groups = groupProducts(catalogue, language)
     .map((group) => ({
       ...group,
-      products: group.products.filter((product) => product.id in ticked),
+      products: group.products.filter((product) => tickedIds.has(product.id)),
     }))
     .filter((group) => group.products.length > 0);
 
@@ -164,11 +279,12 @@ export function buildShoppingListText({ catalogue, ticked, language, title, grou
       lines.push("", `*${localizedName(group.category.name, language)}*`);
     }
     for (const product of group.products) {
-      const item = ticked[product.id];
       const name = localizedName(product.name, language, product.createdIn);
-      const variant = findVariant(product, item.variantId);
-      const variantName = variant ? localizedName(variant.name, language) : "";
-      lines.push(formatItemLine(name, item, variantName));
+      for (const [, item] of linesOfProduct(ticked, product)) {
+        const variant = findVariant(product, item.variantId);
+        const variantName = variant ? localizedName(variant.name, language) : "";
+        lines.push(formatItemLine(name, item, variantName));
+      }
     }
   }
   return lines.join("\n");

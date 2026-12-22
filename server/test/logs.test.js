@@ -91,7 +91,7 @@ test("each request writes one JSON line with the route pattern, not the path", a
   await anna.client.call("PUT", "list/items/milk-brick", { quantity: 1, updatedAt: alpha.clock.now.toISOString() });
   const line = JSON.parse(logLines.at(-1) ?? "{}");
   assert.equal(line.event, "request");
-  assert.equal(line.route, "list/items/:productId");
+  assert.equal(line.route, "list/items/:key");
   assert.equal(line.user, anna.userId.slice(0, 8));
   assert.equal(typeof line.ms, "number");
 });

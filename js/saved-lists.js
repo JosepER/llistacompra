@@ -8,7 +8,7 @@
  * @module saved-lists
  */
 
-import { sanitizeTicked, setTickedItem } from "./shopping-list.js";
+import { lineKey, productIdOfLine, sanitizeTicked, setTickedItem, tickedProductIds } from "./shopping-list.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -20,7 +20,7 @@ import { sanitizeTicked, setTickedItem } from "./shopping-list.js";
  * @property {string} id - Unique id.
  * @property {string} name - Name given by the person, e.g. "Weekly basics".
  * @property {TickedItems} items - Its items, in the shape of the current
- *   list (quantity, variant, comment), keyed by product id.
+ *   list (quantity, variant, comment), by line key.
  * @property {string} updatedAt - When it last changed (ISO 8601).
  */
 
@@ -34,9 +34,9 @@ import { sanitizeTicked, setTickedItem } from "./shopping-list.js";
  * Result of loading a saved list into the current list.
  * @typedef {object} LoadResult
  * @property {TickedItems} ticked - The new current list.
- * @property {string[]} added - Products that were ticked by the load.
- * @property {string[]} already - Products that were on the list already
- *   and kept their own quantity, variant and comment ("add" only).
+ * @property {string[]} added - Lines that were added by the load.
+ * @property {string[]} already - Lines that were on the list already and
+ *   kept their own quantity and comment ("add" only).
  * @property {string[]} missing - Products of the saved list that are not
  *   in the checklist; they were left out.
  */
@@ -220,8 +220,10 @@ export function removeSavedList(savedLists, id) {
 /**
  * Put a saved list's items on the current list.
  *
- * With "add", items already on the current list keep their quantity,
- * variant and comment: the person may have changed them on purpose today.
+ * With "add", lines already on the current list keep their quantity and
+ * comment: the person may have changed them on purpose today. Another kind
+ * of the same product is another line, so it is added; but "Any type" and a
+ * kind count as the same thing, so milk is not listed next to whole milk.
  * With "replace", the current list is emptied first. Products that are not
  * in the checklist (`knownIds`) are left out and reported as missing, so
  * the caller can add them to the checklist and load again.
@@ -232,24 +234,27 @@ export function removeSavedList(savedLists, id) {
  * @returns {LoadResult} New current list and what happened.
  */
 export function loadSavedList(ticked, saved, mode, knownIds) {
-  let result = mode === "replace" ? {} : ticked;
+  const current = mode === "replace" ? {} : ticked;
+  const currentIds = tickedProductIds(current);
+  let result = current;
   /** @type {string[]} */
   const added = [];
   /** @type {string[]} */
   const already = [];
-  /** @type {string[]} */
-  const missing = [];
-  for (const [productId, item] of Object.entries(saved.items)) {
+  /** @type {Set<string>} */
+  const missing = new Set();
+  for (const [key, item] of Object.entries(saved.items)) {
+    const productId = productIdOfLine(key);
     if (!knownIds.has(productId)) {
-      missing.push(productId);
-    } else if (productId in result) {
-      already.push(productId);
+      missing.add(productId);
+    } else if (key in current || lineKey(productId, "") in current || (item.variantId === "" && currentIds.has(productId))) {
+      already.push(key);
     } else {
-      result = setTickedItem(result, productId, { ...item });
-      added.push(productId);
+      result = setTickedItem(result, key, { ...item });
+      added.push(key);
     }
   }
-  return { ticked: result, added, already, missing };
+  return { ticked: result, added, already, missing: [...missing] };
 }
 
 /**

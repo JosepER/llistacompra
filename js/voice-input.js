@@ -138,7 +138,13 @@ export class VoiceInput {
     this.suggestStatus = byId(`${prefix}-suggest-status`);
     /** @type {HTMLButtonElement | null} */
     this.applyButton = hooks.onApply ? byId(`${prefix}-apply`) : null;
-    /** The changes the "Apply" button would make. @type {VoiceLine[]} */
+    // With every change unticked there is nothing to apply.
+    this.lines.addEventListener("change", () => {
+      if (this.applyButton) {
+        this.applyButton.disabled = !this.checkboxes().some((checkbox) => checkbox.checked);
+      }
+    });
+    /** The changes the "Apply" button can make. @type {VoiceLine[]} */
     this.pending = [];
     /** @type {MediaRecorder | null} */
     this.recorder = null;
@@ -358,7 +364,7 @@ export class VoiceInput {
     try {
       const { body } = await apiRequest("POST", "voice/interpret", { text, language });
       if (number !== this.requestNumber) return;
-      renderVoiceLines(this.lines, body.lines, language, t);
+      renderVoiceLines(this.lines, body.lines, language, t, this.applyButton !== null);
       this.suggestions.hidden = false;
       if (!this.applyButton) {
         this.suggestStatus.textContent = t("voice.notApplied");
@@ -366,6 +372,7 @@ export class VoiceInput {
       }
       this.pending = body.lines.filter(isActionLine);
       this.applyButton.hidden = this.pending.length === 0;
+      this.applyButton.disabled = false;
       this.suggestStatus.textContent = this.pending.length > 0 ? t("voice.checkThenApply") : "";
     } catch (error) {
       if (number !== this.requestNumber) return;
@@ -375,7 +382,15 @@ export class VoiceInput {
   }
 
   /**
-   * Make the suggested changes (the "Apply" button), then clear the box
+   * The checkbox of each pending change, in the same order.
+   * @returns {HTMLInputElement[]} Checkboxes.
+   */
+  checkboxes() {
+    return /** @type {HTMLInputElement[]} */ ([...this.lines.querySelectorAll(".voice-check")]);
+  }
+
+  /**
+   * Make the changes left ticked (the "Apply" button), then clear the box
    * and say how many were made.
    * @returns {Promise<void>}
    */
@@ -384,11 +399,13 @@ export class VoiceInput {
     if (!onApply || !this.applyButton || this.pending.length === 0) {
       return;
     }
+    const chosen = this.pending.filter((_line, index) => this.checkboxes()[index]?.checked);
     const number = this.requestNumber;
     this.applyButton.disabled = true;
     this.button.disabled = true;
+    this.checkboxes().forEach((checkbox) => { checkbox.disabled = true; });
     try {
-      const count = await onApply(this.pending);
+      const count = await onApply(chosen);
       if (number !== this.requestNumber) return;
       this.reset();
       this.status.textContent = t("voice.applied", { count });
@@ -396,6 +413,7 @@ export class VoiceInput {
       if (number !== this.requestNumber) return;
       this.applyButton.disabled = false;
       this.button.disabled = false;
+      this.checkboxes().forEach((checkbox) => { checkbox.disabled = false; });
       this.suggestStatus.textContent = t("voice.applyFailed");
     }
   }

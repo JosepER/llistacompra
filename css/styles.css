@@ -833,77 +833,51 @@ textarea {
   margin: 0;
 }
 
-/* Variant picker ("Any type" / "Whole"...): a pill around a native
-   drop-down, so phones open their own picker. The chevron is drawn by the
-   wrapper because a <select> cannot have ::after. */
+/* Variant picker: one pill per kind, and "Any type". Several can be on;
+   each is a row of its own. */
 .variant-picker {
   grid-column: 2 / -1;
-  justify-self: start;
-  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 10px;
-  max-width: 100%;
 }
 
-.variant-picker::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 14px;
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  color: var(--color-accent);
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
-}
-
-.variant-select {
-  max-width: 100%;
-  min-height: 36px;
-  padding: 0 36px 0 14px;
+.variant-button {
+  min-height: 40px;
+  padding: 0 14px;
   border: 1.5px solid var(--color-accent);
   border-radius: 999px;
   background: var(--color-surface);
   color: var(--color-accent);
   font-weight: 600;
   cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
   touch-action: manipulation;
 }
 
-/* Once a variant is chosen the pill is filled, like a ticked choice. */
-.variant-picker[data-chosen] .variant-select {
+/* A chosen kind is filled, like a ticked choice. */
+.variant-button[aria-pressed="true"] {
   background: var(--color-accent);
   color: var(--color-accent-text);
 }
 
-.variant-picker[data-chosen]::after {
-  color: var(--color-accent-text);
-}
-
-/* With a comment field below, the picker sits closer to it. */
-.variant-picker:has(+ .comment-input) {
-  margin-bottom: 6px;
-}
-
-/* Wide rows: the open picker sits on the same line as the buttons and
-   the quantity, instead of on a line of its own below the name. */
-@container (min-width: 520px) {
-  .product:has(> .variant-picker) {
-    grid-template-columns: auto 1fr auto auto;
+/* Phones: a row with "More options" has one button more, so its controls
+   are tighter and words such as "Garbage" are not split. */
+@container (max-width: 400px) {
+  .item-controls:has(> .options-button) {
+    gap: 0;
   }
 
-  .product > .variant-picker {
-    grid-row: 1;
-    grid-column: 3;
-    margin-bottom: 0;
+  .item-controls:has(> .options-button) :is(.options-button, .add-comment-button, .stepper-button) {
+    width: 36px;
   }
 
-  .product:has(> .variant-picker) > .item-controls {
-    grid-row: 1;
-    grid-column: 4;
+  .item-controls:has(> .options-button) :is(.options-button, .add-comment-button) {
+    height: 36px;
+  }
+
+  .item-controls:has(> .options-button) .quantity-input {
+    width: 2em;
   }
 }
 
@@ -1663,6 +1637,7 @@ textarea {
 .stepper-button,
 .add-comment-button,
 .options-button,
+.variant-button,
 .delete-button,
 .category-toggle,
 .jump-bar {
@@ -1672,6 +1647,7 @@ textarea {
 
 .button:active,
 .language-button:active,
+.variant-button:active,
 .jump-bar:active {
   transform: scale(0.97);
 }
@@ -1854,6 +1830,29 @@ textarea {
 .voice-icon.remove,
 .voice-icon.unclear {
   color: var(--color-danger);
+}
+
+/* The whole line is the checkbox's tap target. */
+.voice-choice {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.voice-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.voice-choice:has(.voice-check:not(:checked)) .voice-line-body {
+  color: var(--color-muted);
+  text-decoration: line-through;
 }
 
 .voice-line-body {

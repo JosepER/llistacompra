@@ -11,7 +11,14 @@
 
 import { findVariant } from "./catalogue.js";
 import { localizedName } from "./i18n.js";
-import { clampQuantity, formatItemLine, MAX_COMMENT_LENGTH } from "./shopping-list.js";
+import {
+  clampQuantity,
+  formatItemLine,
+  lineKey,
+  linesOfProduct,
+  MAX_COMMENT_LENGTH,
+  sanitizeTicked,
+} from "./shopping-list.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -30,6 +37,8 @@ import { clampQuantity, formatItemLine, MAX_COMMENT_LENGTH } from "./shopping-li
  *   catalogue, in the person's language ("" otherwise).
  * @property {string} categoryId - Category of that new product, or "".
  * @property {string} variantId - Variant id, or "".
+ * @property {string} fromVariantId - With `set`: the kind it has now, when
+ *   the person asks to change it into another ("" otherwise).
  * @property {number} quantity - How many, or 0 when not said.
  * @property {string} comment - Comment, or "".
  * @property {string} heard - The words this action comes from.
@@ -57,12 +66,12 @@ import { clampQuantity, formatItemLine, MAX_COMMENT_LENGTH } from "./shopping-li
  *   catalogue when `fromCatalogue`).
  * - `change`: a product already on the list gets a new quantity, kind or
  *   comment; `previous` is what it has now.
- * - `remove`: untick a product.
+ * - `remove`: take a line off (`item` says which kind).
  * - `new`: nothing in the catalogue fits; a product would have to be
  *   created (not done in this step).
  * - `already`: what was said is already on the list (information only).
  * - `unclear`: could not be placed; `reason` is a code (`notOnList`,
- *   `unknownProduct`) or Claude's short explanation.
+ *   `unknownProduct`, `whichKind`) or Claude's short explanation.
  * @typedef {object} VoiceLine
  * @property {"add" | "change" | "remove" | "new" | "already" | "unclear"} kind
  * @property {string} heard - The words it comes from.
@@ -106,13 +115,14 @@ export const PROPOSAL_SCHEMA = Object.freeze({
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["op", "productId", "newName", "categoryId", "variantId", "quantity", "comment", "heard"],
+        required: ["op", "productId", "newName", "categoryId", "variantId", "fromVariantId", "quantity", "comment", "heard"],
         properties: {
           op: { type: "string", enum: ["add", "remove", "set"] },
           productId: { type: "string" },
           newName: { type: "string" },
           categoryId: { type: "string" },
           variantId: { type: "string" },
+          fromVariantId: { type: "string" },
           quantity: { type: "integer" },
           comment: { type: "string" },
           heard: { type: "string" },
@@ -169,29 +179,88 @@ function sameItem(a, b) {
 // Checking -------------------------------------------------------------------
 
 /**
- * The line for an `add` or `set` of a known product.
+ * What an action does to the lines of its product.
+ * @typedef {object} LineTarget
+ * @property {string} variantId - Kind of the resulting line.
+ * @property {[string, ListItem] | null} source - Line on the current list
+ *   that it changes (its key and item), or null for a new line.
+ */
+
+/**
+ * Find the line an `add` or `set` of a known product is about.
+ *
+ * Adding a kind that is not on the list makes a line of its own ("add
+ * skimmed milk" keeps the whole milk), except when the product is there as
+ * "Any type": then the person is saying which one. Only `set` ("change the
+ * whole milk to skimmed") turns one kind into another.
  * @param {ProposedAction} action - Cleaned action.
  * @param {Product} product - The product.
- * @param {ListItem | undefined} current - Its item on the list, if ticked.
+ * @param {[string, ListItem][]} lines - Its lines on the current list.
+ * @param {Map<string, string>} usedBy - Lines an earlier action of the same
+ *   request already changes, with the key each one ends up as.
+ * @returns {LineTarget | null} The target, or null when the product has
+ *   several kinds on the list and it is not clear which one is meant.
+ */
+function findTarget(action, product, lines, usedBy) {
+  const { variantId } = action;
+  const from = action.op === "set"
+    ? lines.find(([, item]) => action.fromVariantId !== "" && item.variantId === action.fromVariantId)
+    : undefined;
+  if (from) {
+    return { variantId: variantId || from[1].variantId, source: from };
+  }
+  if (variantId === "") {
+    if (lines.length === 0) {
+      return { variantId: "", source: null };
+    }
+    const any = lines.find(([, item]) => item.variantId === "");
+    const source = any ?? (lines.length === 1 ? lines[0] : null);
+    return source && { variantId: source[1].variantId, source };
+  }
+
+  const same = lines.find(([, item]) => item.variantId === variantId);
+  if (same) {
+    return { variantId, source: same };
+  }
+  // "Normal and compost bags" with "Garbage bags" on the list: the first
+  // kind takes that line, the second gets its own.
+  const key = lineKey(product.id, variantId);
+  const isFree = (/** @type {[string, ListItem]} */ [lineId]) => (usedBy.get(lineId) ?? key) === key;
+  const any = lines.find((line) => line[1].variantId === "" && isFree(line));
+  if (any) {
+    return { variantId, source: any };
+  }
+  if (action.op === "set" && lines.length > 0) {
+    return lines.length === 1 && isFree(lines[0]) ? { variantId, source: lines[0] } : null;
+  }
+  return { variantId, source: null };
+}
+
+/**
+ * The confirmation-sheet line for an `add` or `set` of a known product.
+ * @param {ProposedAction} action - Cleaned action.
+ * @param {Product} product - The product.
+ * @param {LineTarget} target - What it changes.
+ * @param {ListItem | undefined} replaced - Another line on the list that
+ *   already has the resulting kind; the two become one.
  * @param {boolean} inChecklist - In the household's checklist.
  * @returns {VoiceLine} The line.
  */
-function addOrSetLine(action, product, current, inChecklist) {
-  // A kind the product does not have becomes "not said": the next step of
-  // the plan may move it into the comment, but only Claude knows its words.
-  const variantId = findVariant(product, action.variantId) ? action.variantId : "";
+function addOrSetLine(action, product, { variantId, source }, replaced, inChecklist) {
+  const current = source?.[1];
+  const saidQuantity = action.quantity > 0 ? clampQuantity(action.quantity) : 0;
   /** @type {ListItem} */
   const item = {
-    quantity: action.quantity > 0 ? clampQuantity(action.quantity) : current?.quantity ?? 1,
-    variantId: variantId || (current?.variantId ?? ""),
-    comment: action.comment || (current?.comment ?? ""),
+    quantity: saidQuantity || clampQuantity((current?.quantity ?? 1) + (replaced?.quantity ?? 0)),
+    variantId,
+    comment: action.comment || current?.comment || replaced?.comment || "",
   };
   const line = {
     heard: action.heard,
     productId: product.id,
     name: product.name,
     item,
-    variantName: variantName(product, item.variantId),
+    variantName: variantName(product, variantId),
   };
   if (!current) {
     return { kind: "add", ...line, fromCatalogue: !inChecklist };
@@ -202,8 +271,52 @@ function addOrSetLine(action, product, current, inChecklist) {
   return {
     kind: "change",
     ...line,
-    previous: { quantity: current.quantity, variantId: current.variantId ?? "", comment: current.comment ?? "" },
+    previous: { quantity: current.quantity, variantId: current.variantId, comment: current.comment },
     previousVariantName: variantName(product, current.variantId),
+  };
+}
+
+/**
+ * The lines for a `remove` of a known product: the kind said, or every
+ * line of the product when none was.
+ * @param {ProposedAction} action - Cleaned action.
+ * @param {Product} product - The product.
+ * @param {[string, ListItem][]} lines - Its lines on the current list.
+ * @returns {VoiceLine[]} One line each; `unclear` when it is not there.
+ */
+function removeLines(action, product, lines) {
+  const base = { heard: action.heard, productId: product.id, name: product.name };
+  const exact = lines.filter(([, item]) => item.variantId === action.variantId);
+  // "Remove the whole milk" also means a milk without a kind.
+  const any = lines.filter(([, item]) => item.variantId === "");
+  const wanted = action.variantId === "" ? lines : exact.length > 0 ? exact : any;
+  if (wanted.length === 0) {
+    return [{ kind: "unclear", ...base, variantName: variantName(product, action.variantId), reason: "notOnList" }];
+  }
+  return wanted.map(([, item]) => ({
+    kind: "remove",
+    ...base,
+    item: { quantity: item.quantity, variantId: item.variantId, comment: item.comment },
+    variantName: variantName(product, item.variantId),
+  }));
+}
+
+/**
+ * Join two additions of one line that differ in their comment, so neither
+ * is lost: "normal bags and two compost ones", for a product without
+ * kinds, becomes 3 × Bags (1 normal, 2 compost).
+ * @param {ProposedAction[]} actions - Additions of the same line.
+ * @returns {ProposedAction} One action for all of them.
+ */
+function joinActions(actions) {
+  const quantities = actions.map((action) => clampQuantity(action.quantity || 1));
+  const showQuantities = quantities.some((quantity) => quantity > 1);
+  const parts = actions.map((action, index) => (showQuantities ? `${quantities[index]} ${action.comment}` : action.comment));
+  return {
+    ...actions[0],
+    quantity: clampQuantity(quantities.reduce((sum, quantity) => sum + quantity, 0)),
+    comment: cleanText(parts.join(", "), MAX_COMMENT_LENGTH),
+    heard: cleanText(actions.map((action) => action.heard).filter(Boolean).join(", "), MAX_HEARD_LENGTH),
   };
 }
 
@@ -211,13 +324,15 @@ function addOrSetLine(action, product, current, inChecklist) {
  * Turn Claude's proposal into confirmation-sheet lines, trusting nothing:
  * unknown products become `unclear` (or `new` when Claude gave a name),
  * unknown kinds are dropped, quantities are clamped to 1–99 and comments
- * cut to the app's length. When one product appears twice, the later
- * action wins.
+ * cut to the app's length. Each kind of a product is a line of its own.
+ * When one line appears twice, the later action wins, unless both add it
+ * with different comments: then they are joined.
  * @param {object} input - What to check against.
  * @param {unknown} input.proposal - Claude's parsed answer (untrusted).
  * @param {Product[]} input.products - Products the household can see.
  * @param {Iterable<string>} input.checklistIds - Ids in its checklist.
- * @param {Record<string, ListItem>} input.items - Current list items.
+ * @param {Record<string, ListItem>} input.items - Current list, by line
+ *   key.
  * @param {Iterable<string>} [input.categoryIds] - Category ids, to check
  *   the category of a new product (`FALLBACK_CATEGORY_ID` otherwise).
  * @returns {VoiceLine[]} Lines, in the order they were said.
@@ -228,9 +343,26 @@ export function checkProposal({ proposal, products, checklistIds, items, categor
   const checklist = new Set(checklistIds);
   const categories = new Set(categoryIds);
   /** @type {Map<string, VoiceLine>} */
-  const byProduct = new Map();
+  const byLine = new Map();
   /** @type {(VoiceLine | string)[]} */
   const order = [];
+  /** @type {Map<string, string>} */
+  const usedBy = new Map();
+  /** @type {Map<string, ProposedAction[]>} */
+  const additions = new Map();
+  const ticked = sanitizeTicked(items);
+
+  /**
+   * Keep the line for a key, in the place where the key was first said.
+   * @param {string} key - Line key.
+   * @param {VoiceLine} line - Line.
+   */
+  const putLine = (key, line) => {
+    if (!byLine.has(key)) {
+      order.push(key);
+    }
+    byLine.set(key, line);
+  };
 
   for (const rawAction of Array.isArray(raw?.actions) ? raw.actions : []) {
     if (!rawAction || !["add", "remove", "set"].includes(rawAction.op)) {
@@ -243,6 +375,7 @@ export function checkProposal({ proposal, products, checklistIds, items, categor
       newName: cleanText(rawAction.newName, 60),
       categoryId: cleanText(rawAction.categoryId, 80),
       variantId: cleanText(rawAction.variantId, 80),
+      fromVariantId: cleanText(rawAction.fromVariantId, 80),
       quantity: Number.isFinite(rawAction.quantity) ? Number(rawAction.quantity) : 0,
       comment: cleanText(rawAction.comment, MAX_COMMENT_LENGTH),
       heard: cleanText(rawAction.heard, MAX_HEARD_LENGTH),
@@ -257,20 +390,40 @@ export function checkProposal({ proposal, products, checklistIds, items, categor
       order.push(line);
       continue;
     }
-    const current = items[product.id];
-    /** @type {VoiceLine} */
-    let line;
+    // A kind the product does not have becomes "not said".
+    action.variantId = findVariant(product, action.variantId) ? action.variantId : "";
+    const lines = linesOfProduct(ticked, product);
     if (action.op === "remove") {
-      line = current
-        ? { kind: "remove", heard: action.heard, productId: product.id, name: product.name }
-        : { kind: "unclear", heard: action.heard, productId: product.id, name: product.name, reason: "notOnList" };
-    } else {
-      line = addOrSetLine(action, product, current, checklist.has(product.id));
+      for (const line of removeLines(action, product, lines)) {
+        putLine(lineKey(product.id, line.item?.variantId ?? action.variantId), line);
+      }
+      continue;
     }
-    if (!byProduct.has(product.id)) {
-      order.push(product.id);
+
+    const target = findTarget(action, product, lines, usedBy);
+    if (!target) {
+      const isAlready = action.op === "add" && action.quantity <= 0 && action.comment === "";
+      if (!isAlready) {
+        order.push({ kind: "unclear", heard: action.heard, productId: product.id, name: product.name, reason: "whichKind" });
+        continue;
+      }
+      // "Milk", with whole and skimmed on the list: both are there.
+      for (const [key, item] of lines) {
+        putLine(key, { kind: "already", heard: action.heard, productId: product.id, name: product.name, item,
+          variantName: variantName(product, item.variantId) });
+      }
+      continue;
     }
-    byProduct.set(product.id, line);
+    const key = lineKey(product.id, target.variantId);
+    const sourceKey = target.source?.[0] ?? key;
+    usedBy.set(sourceKey, key);
+    const earlier = action.op === "add" ? additions.get(key) ?? [] : [];
+    const isJoined = earlier.length > 0 && action.comment !== "" &&
+      earlier.every((other) => other.comment !== "" && other.comment !== action.comment);
+    const joined = isJoined ? [...earlier, action] : [action];
+    additions.set(key, action.op === "add" ? joined : []);
+    const replaced = sourceKey === key ? undefined : ticked[key];
+    putLine(key, addOrSetLine(isJoined ? joinActions(joined) : action, product, target, replaced, checklist.has(product.id)));
   }
 
   for (const entry of Array.isArray(raw?.unclear) ? raw.unclear : []) {
@@ -282,7 +435,7 @@ export function checkProposal({ proposal, products, checklistIds, items, categor
   }
 
   return order
-    .map((entry) => (typeof entry === "string" ? /** @type {VoiceLine} */ (byProduct.get(entry)) : entry))
+    .map((entry) => (typeof entry === "string" ? /** @type {VoiceLine} */ (byLine.get(entry)) : entry))
     .slice(0, MAX_VOICE_LINES);
 }
 
@@ -334,6 +487,7 @@ export function describeVoiceLine(line, language, t) {
   const icon = LINE_ICONS[line.kind];
   const name = line.name ? localizedName(line.name, language) : "";
   const item = line.name && line.item ? itemText(line.name, line.item, line.variantName, language) : "";
+  const nameWithKind = line.variantName ? `${name}, ${localizedName(line.variantName, language)}` : name;
   switch (line.kind) {
     case "add":
       return { icon, text: t("voice.lineAdd", { item }), note: line.fromCatalogue ? t("voice.noteFromCatalogue") : "" };
@@ -343,7 +497,7 @@ export function describeVoiceLine(line, language, t) {
       return { icon, text: t("voice.lineChange", { before, after: item }), note: "" };
     }
     case "remove":
-      return { icon, text: t("voice.lineRemove", { name }), note: "" };
+      return { icon, text: t("voice.lineRemove", { name: nameWithKind }), note: "" };
     case "new": {
       const newItem = line.item ?? { quantity: 1, variantId: "", comment: "" };
       const text = formatItemLine(line.newName ?? "", newItem).replace(/^- /, "");
@@ -352,12 +506,12 @@ export function describeVoiceLine(line, language, t) {
     case "already":
       return { icon, text: t("voice.lineAlready", { item }), note: "" };
     default: {
-      const reasons = { notOnList: t("voice.reasonNotOnList", { name }), unknownProduct: t("voice.reasonUnknown") };
+      const reasons = { notOnList: t("voice.reasonNotOnList", { name: nameWithKind }), unknownProduct: t("voice.reasonUnknown"), whichKind: t("voice.reasonWhichKind", { name }) };
       const reason = line.reason ?? "";
       return {
         icon,
         text: t("voice.lineUnclear", { heard: line.heard }),
-        note: reason in reasons ? reasons[/** @type {"notOnList" | "unknownProduct"} */ (reason)] : reason,
+        note: reason in reasons ? reasons[/** @type {keyof typeof reasons} */ (reason)] : reason,
       };
     }
   }
