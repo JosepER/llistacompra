@@ -14,7 +14,7 @@ import { ApiError, apiRequest, detectBackend, keyFromPastedLink, NetworkError, r
 import { addProduct, findProductByName, leaveOutTagged, setCategoryChosen, toExportFile } from "./catalogue.js";
 import { memberInitials } from "./household.js";
 import { renderAccountCard, renderCategoryChooser, renderDevices, renderProductChooser } from "./render-account.js";
-import { sanitizeTicked, setTickedItem } from "./shopping-list.js";
+import { lineKey, productIdOfLine, sanitizeTicked, setTickedItem } from "./shopping-list.js";
 import {
   clearAccountCache,
   hasGuestData,
@@ -358,19 +358,19 @@ export class AccountSession {
   }
 
   /**
-   * Send a ticked item, or its unticking.
-   * @param {string} productId - Product id.
+   * Send a list line, or its removal.
+   * @param {string} key - Line key (`lineKey` in shopping-list.js).
    * @param {TickedItem | null} item - New details, or null when unticked.
    * @param {number} [delayMs] - Wait before sending (to group typing).
    * @returns {void}
    */
-  itemChanged(productId, item, delayMs = 0) {
+  itemChanged(key, item, delayMs = 0) {
     const updatedAt = new Date().toISOString();
     if (item) {
-      this.tickedBy = { ...this.tickedBy, [productId]: this.me.id };
-      this.sync.push({ op: "put", productId, item, updatedAt }, delayMs);
+      this.tickedBy = { ...this.tickedBy, [key]: this.me.id };
+      this.sync.push({ op: "put", productId: key, item, updatedAt }, delayMs);
     } else {
-      this.sync.push({ op: "delete", productId, updatedAt }, delayMs);
+      this.sync.push({ op: "delete", productId: key, updatedAt }, delayMs);
     }
   }
 
@@ -395,14 +395,14 @@ export class AccountSession {
     const remote = sanitizeTicked(list.items);
     /** @type {TickedItems} */
     const ticked = {};
-    for (const [productId, item] of Object.entries(remote)) {
-      if (productIds.has(productId) && !pending.has(productId)) {
-        ticked[productId] = item;
+    for (const [key, item] of Object.entries(remote)) {
+      if (productIds.has(productIdOfLine(key)) && !pending.has(key)) {
+        ticked[key] = item;
       }
     }
-    for (const productId of pending) {
-      if (state.ticked[productId]) {
-        ticked[productId] = state.ticked[productId];
+    for (const key of pending) {
+      if (state.ticked[key]) {
+        ticked[key] = state.ticked[key];
       }
     }
     this.tickedBy = {
@@ -417,7 +417,7 @@ export class AccountSession {
   /**
    * Who else ticked each item, for the initials next to it. Only shown
    * when the list is shared.
-   * @returns {Record<string, { initials: string, name: string }>} By product.
+   * @returns {Record<string, { initials: string, name: string }>} By line key.
    */
   tickedByOthers() {
     const members = this.me.household.members;
@@ -427,10 +427,10 @@ export class AccountSession {
     const initials = memberInitials(members);
     /** @type {Record<string, { initials: string, name: string }>} */
     const result = {};
-    for (const [productId, userId] of Object.entries(this.tickedBy)) {
+    for (const [key, userId] of Object.entries(this.tickedBy)) {
       const member = members.find((/** @type {any} */ candidate) => candidate.id === userId);
       if (member && userId !== this.me.id) {
-        result[productId] = { initials: initials[userId], name: member.displayName };
+        result[key] = { initials: initials[userId], name: member.displayName };
       }
     }
     return result;
@@ -485,19 +485,25 @@ export class AccountSession {
    * this household sees until it is reviewed.
    * @param {import("./voice.js").VoiceLine[]} lines - Lines to apply
    *   (`add`, `change`, `remove`, `new`; others are skipped).
-   * @returns {Promise<number>} How many list items changed.
+   * @returns {Promise<number>} How many of the lines were applied.
    */
   async applyVoiceLines(lines) {
     const language = this.app.getState().uiLanguage;
     let { catalogue } = this.app.getState();
     const known = new Set(catalogue.products.map((product) => product.id));
-    /** @type {[string, import("./shopping-list.js").TickedItem | null][]} */
-    const changes = [];
+    // Lines that go are applied before the ones that stay: changing the kind
+    // of a line removes one key, which another change may be writing.
+    /** @type {[string, null][]} */
+    const removals = [];
+    /** @type {[string, TickedItem][]} */
+    const additions = [];
+    let appliedCount = 0;
     // One at a time, in the order said: few lines, and a failure stops
     // before the list changes.
     for (const line of lines) {
       if (line.kind === "remove" && line.productId) {
-        changes.push([line.productId, null]);
+        removals.push([lineKey(line.productId, line.item?.variantId ?? ""), null]);
+        appliedCount += 1;
         continue;
       }
       if (!line.item) {
@@ -528,18 +534,26 @@ export class AccountSession {
         continue;
       }
       const { quantity, variantId, comment } = line.item;
-      changes.push([productId, { quantity, variantId, comment }]);
+      const key = lineKey(productId, variantId);
+      const previousKey = line.previous ? lineKey(productId, line.previous.variantId) : key;
+      if (previousKey !== key) {
+        // Changing the kind moves the line to another key.
+        removals.push([previousKey, null]);
+      }
+      additions.push([key, { quantity, variantId, comment }]);
+      appliedCount += 1;
     }
+    const changes = [...removals, ...additions];
     // Read the list again: it may have changed while products were added.
     let { ticked } = this.app.getState();
-    for (const [productId, item] of changes) {
-      ticked = setTickedItem(ticked, productId, item);
+    for (const [key, item] of changes) {
+      ticked = setTickedItem(ticked, key, item);
     }
     this.app.applyRemote({ catalogue, ticked });
-    for (const [productId, item] of changes) {
-      this.itemChanged(productId, item);
+    for (const [key, item] of changes) {
+      this.itemChanged(key, item);
     }
-    return changes.length;
+    return appliedCount;
   }
 
   /**
@@ -608,16 +622,13 @@ export class AccountSession {
       idMap = (await this.importCatalogue(stored.catalogue, mode)).idMap;
     }
     await this.refresh();
-    for (const [productId, item] of Object.entries(stored.ticked)) {
-      if (idMap[productId]) {
-        this.itemChanged(idMap[productId], item);
-      }
-    }
-    const state = this.app.getState();
-    const ticked = { ...state.ticked };
-    for (const [productId, item] of Object.entries(stored.ticked)) {
-      if (idMap[productId]) {
-        ticked[idMap[productId]] = item;
+    const ticked = { ...this.app.getState().ticked };
+    for (const [oldKey, item] of Object.entries(stored.ticked)) {
+      const productId = idMap[productIdOfLine(oldKey)];
+      if (productId) {
+        const key = lineKey(productId, item.variantId);
+        this.itemChanged(key, item);
+        ticked[key] = item;
       }
     }
     this.app.applyRemote({ ticked });
@@ -965,7 +976,7 @@ export class AccountSession {
         const { body: saved } = await this.call("POST", "checklist/choose", { productIds: [...selected] });
         const ids = new Set(saved.catalogue.products.map((/** @type {any} */ product) => product.id));
         const state = this.app.getState();
-        const ticked = Object.fromEntries(Object.entries(state.ticked).filter(([id]) => ids.has(id)));
+        const ticked = Object.fromEntries(Object.entries(state.ticked).filter(([key]) => ids.has(productIdOfLine(key))));
         this.app.applyRemote({ catalogue: saved.catalogue, ticked });
         this.app.showToast(t("choose.saved"));
       },

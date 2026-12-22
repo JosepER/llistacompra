@@ -248,6 +248,22 @@ test("merging a duplicate moves every household and its ticks", async () => {
   assert.equal(list.body.items[spuds], undefined);
 });
 
+test("merging a duplicate moves each of its kinds", async () => {
+  const alpha = await createAlpha();
+  const admin = await createPerson(alpha, "Josep", { role: "admin" });
+  const anna = await createPerson(alpha, "Anna");
+  const updatedAt = alpha.clock.now.toISOString();
+  const put = (/** @type {string} */ key, /** @type {object} */ item) =>
+    anna.client.call("PUT", `list/items/${key}`, { comment: "", updatedAt, ...item });
+  await put("skyr~natural", { quantity: 2, variantId: "natural" });
+  await put("skyr~flavoured", { quantity: 1, variantId: "flavoured" });
+  await put("yoghurt~natural", { quantity: 5, variantId: "natural" });
+  assert.equal((await admin.client.call("POST", "admin/products/skyr/merge", { intoId: "yoghurt" })).status, 200);
+  const { items } = (await anna.client.call("GET", "list")).body;
+  assert.deepEqual(Object.entries(items).map(([key, item]) => [key, /** @type {any} */ (item).quantity]).sort(),
+    [["yoghurt~flavoured", 1], ["yoghurt~natural", 5]]);
+});
+
 test("importing a device's catalogue keeps known products and suggests the rest", async () => {
   const alpha = await createAlpha();
   const anna = await createPerson(alpha, "Anna");
@@ -286,15 +302,52 @@ test("people in one household share the list and see who ticked what", async () 
   });
   assert.equal(ticked.body.applied, true);
   const list = await marc.client.call("GET", "list");
-  assert.equal(list.body.items["milk-brick"].quantity, 2);
-  assert.equal(list.body.items["milk-brick"].variantId, "whole");
-  assert.equal(list.body.items["milk-brick"].updatedBy, anna.userId);
+  assert.equal(list.body.items["milk-brick~whole"].quantity, 2);
+  assert.equal(list.body.items["milk-brick~whole"].variantId, "whole");
+  assert.equal(list.body.items["milk-brick~whole"].updatedBy, anna.userId);
 
   const notModified = await marc.client.call("GET", `list?since=${list.body.version}`);
   assert.equal(notModified.status, 304);
 
   const me = await marc.client.call("GET", "me");
   assert.deepEqual(me.body.household.members.map((/** @type {any} */ m) => m.displayName), ["Anna", "Marc"]);
+});
+
+test("two people adding different kinds of a product keep both lines", async () => {
+  const alpha = await createAlpha();
+  const anna = await createPerson(alpha, "Anna");
+  const marc = await createPerson(alpha, "Marc", { householdId: anna.householdId });
+  const updatedAt = alpha.clock.now.toISOString();
+  const bags = (/** @type {string} */ variantId, quantity = 1) => ({ quantity, variantId, comment: "", updatedAt });
+  await anna.client.call("PUT", "list/items/garbage-bags~normal", bags("normal"));
+  const both = await marc.client.call("PUT", "list/items/garbage-bags~compost", bags("compost", 2));
+  assert.deepEqual(Object.keys(both.body.items), ["garbage-bags~normal", "garbage-bags~compost"]);
+  assert.equal(both.body.items["garbage-bags~compost"].quantity, 2);
+
+  const one = await anna.client.call("DELETE", "list/items/garbage-bags~normal", { updatedAt });
+  assert.deepEqual(Object.keys(one.body.items), ["garbage-bags~compost"]);
+  await anna.client.call("DELETE", "checklist/garbage-bags");
+  assert.deepEqual((await marc.client.call("GET", "list")).body.items, {});
+});
+
+test("a list from before line keys is moved, and an app still open from then works", async () => {
+  const alpha = await createAlpha();
+  const anna = await createPerson(alpha, "Anna");
+  await anna.client.call("GET", "list");
+  const updatedAt = new Date(alpha.clock.now.getTime() - 1000);
+  await alpha.db.collection("lists").updateOne(
+    { householdId: anna.householdId, kind: "current" },
+    { $set: { "items.milk-brick": { quantity: 2, variantId: "whole", comment: "", updatedAt, updatedBy: anna.userId } } },
+  );
+  assert.equal((await anna.client.call("GET", "list")).body.items["milk-brick~whole"].quantity, 2);
+  const gone = await anna.client.call("DELETE", "list/items/milk-brick~whole", { updatedAt: alpha.clock.now.toISOString() });
+  assert.deepEqual(gone.body.items, {});
+
+  // The old app writes the kind under the product id, over its "Any type".
+  const now = alpha.clock.now.toISOString();
+  await anna.client.call("PUT", "list/items/bread", { quantity: 1, variantId: "", comment: "", updatedAt: now });
+  const old = await anna.client.call("PUT", "list/items/bread", { quantity: 1, variantId: "white", comment: "", updatedAt: now });
+  assert.deepEqual(Object.keys(old.body.items), ["bread~white"]);
 });
 
 test("the newest change of an item wins, and late offline changes do not undo it", async () => {

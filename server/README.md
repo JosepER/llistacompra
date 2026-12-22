@@ -176,6 +176,7 @@ The button only appears once the workflow file is on `main`.
 |---|---|
 | `deploy` | Publish again without a code change, e.g. after changing a secret |
 | `setup-indexes` | Once, or after an update that adds indexes; safe to run again |
+| `add-new-products` | After adding products to `data/products.json`: adds only the ones the database lacks and changes nothing else, so edits made on the admin page stay; households get "New products to look at" |
 | `seed` | After changing `data/products.json` (see step 5); safe to run again |
 | `copy-alpha` | Pre-deployment only: replace its data with the alpha's (see "Pre-deployment") |
 

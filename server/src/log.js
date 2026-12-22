@@ -174,7 +174,7 @@ export function logLine(level, event, fields = {}) {
  * The request line: one per API request.
  * @param {{ method: string, route: string, status: number, ms: number,
  *   user: string | null, error?: string }} request - What to log; `route`
- *   is the route pattern (`list/items/:productId`), never the raw path.
+ *   is the route pattern (`list/items/:key`), never the raw path.
  * @returns {void}
  */
 export function logRequest({ method, route, status, ms, user, error }) {

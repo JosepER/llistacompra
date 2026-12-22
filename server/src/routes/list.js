@@ -6,14 +6,15 @@
  * the newest change per item ("last change wins"), so two people ticking
  * different products never overwrite each other, and a change queued
  * offline does not undo a newer one when it arrives late. Unticking keeps a
- * small `removed` marker for the same reason.
+ * small `removed` marker for the same reason. An item is one line of the
+ * list: a product, or one kind of it (`lineKey` in js/shopping-list.js).
  * @module server/routes/list
  */
 
 import { findVariant } from "../../../js/catalogue.js";
-import { clampQuantity, MAX_COMMENT_LENGTH } from "../../../js/shopping-list.js";
+import { clampQuantity, lineKey, MAX_COMMENT_LENGTH, productIdOfLine } from "../../../js/shopping-list.js";
 import { HttpError, json } from "../http.js";
-import { activeItems, col, isSafeProductId, loadCurrentList, toAppProduct } from "../store.js";
+import { activeItems, col, isSafeLineKey, loadCurrentList, toAppProduct } from "../store.js";
 import { currentUser } from "./me.js";
 
 // Types ----------------------------------------------------------------------
@@ -58,12 +59,12 @@ function toAppList(list) {
  * Filter that only matches the list when the stored change to this item is
  * not newer than `time`, and the list was not emptied after it.
  * @param {string} householdId - Household id.
- * @param {string} productId - Product id.
+ * @param {string} key - Line key.
  * @param {Date} time - Time of the incoming change.
  * @returns {Doc} MongoDB filter.
  */
-function olderThanFilter(householdId, productId, time) {
-  const field = `items.${productId}`;
+function olderThanFilter(householdId, key, time) {
+  const field = `items.${key}`;
   return {
     householdId,
     kind: "current",
@@ -77,16 +78,16 @@ function olderThanFilter(householdId, productId, time) {
 /**
  * Write one item (or its "removed" marker) if the change is the newest.
  * @param {Context} ctx - Request context.
- * @param {string} productId - Product id.
+ * @param {string} key - Line key.
  * @param {Doc} item - Item to store.
  * @returns {Promise<object>} `{ applied, version, items }`.
  */
-async function writeItem(ctx, productId, item) {
+async function writeItem(ctx, key, item) {
   const user = currentUser(ctx);
   await loadCurrentList(ctx.db, user.householdId, ctx.now);
   const result = await col(ctx.db, "lists").updateOne(
-    olderThanFilter(user.householdId, productId, item.updatedAt),
-    { $set: { [`items.${productId}`]: item, updatedAt: ctx.now }, $inc: { version: 1 } },
+    olderThanFilter(user.householdId, key, item.updatedAt),
+    { $set: { [`items.${key}`]: item, updatedAt: ctx.now }, $inc: { version: 1 } },
   );
   const list = await loadCurrentList(ctx.db, user.householdId, ctx.now);
   return { applied: result.matchedCount === 1, ...toAppList(list) };
@@ -110,17 +111,21 @@ async function getList(ctx) {
 }
 
 /**
- * `PUT list/items/:productId`: tick a product or change its details.
+ * `PUT list/items/:key`: tick a product (or one kind of it) or change its
+ * details. The variant in the body decides the line it is written to; when
+ * that is not the one in the path (an app opened before lines had keys, or
+ * a variant the product lost), the line in the path goes.
  * @param {Context} ctx - Request context; body `{ quantity, variantId,
  *   comment, updatedAt }`.
  * @returns {Promise<object>} `{ applied, version, items }`.
  */
 async function putItem(ctx) {
   const user = currentUser(ctx);
-  const { productId } = ctx.params;
-  if (!isSafeProductId(productId)) {
+  const { key } = ctx.params;
+  if (!isSafeLineKey(key)) {
     throw new HttpError(400, "bad_request", "Invalid product id");
   }
+  const productId = productIdOfLine(key);
   const inChecklist = await col(ctx.db, "householdProducts").findOne({ householdId: user.householdId, productId });
   const product = inChecklist ? await col(ctx.db, "products").findOne({ _id: productId }) : null;
   if (!product) {
@@ -135,20 +140,24 @@ async function putItem(ctx) {
     updatedAt: changeTime(ctx.body.updatedAt, ctx.now),
     updatedBy: user._id,
   };
-  return writeItem(ctx, productId, item);
+  const ownKey = lineKey(productId, item.variantId);
+  if (ownKey !== key) {
+    await writeItem(ctx, key, { removed: true, updatedAt: item.updatedAt, updatedBy: item.updatedBy });
+  }
+  return writeItem(ctx, ownKey, item);
 }
 
 /**
- * `DELETE list/items/:productId`: untick a product.
+ * `DELETE list/items/:key`: untick a product, or one kind of it.
  * @param {Context} ctx - Request context; body `{ updatedAt }`.
  * @returns {Promise<object>} `{ applied, version, items }`.
  */
 async function deleteItem(ctx) {
-  const { productId } = ctx.params;
-  if (!isSafeProductId(productId)) {
+  const { key } = ctx.params;
+  if (!isSafeLineKey(key)) {
     throw new HttpError(400, "bad_request", "Invalid product id");
   }
-  return writeItem(ctx, productId, {
+  return writeItem(ctx, key, {
     removed: true,
     updatedAt: changeTime(ctx.body.updatedAt, ctx.now),
     updatedBy: currentUser(ctx)._id,
@@ -176,6 +185,6 @@ async function clearList(ctx) {
 export const listRoutes = [
   { method: "GET", path: "list", access: "user", handler: getList },
   { method: "DELETE", path: "list/items", access: "user", handler: clearList },
-  { method: "PUT", path: "list/items/:productId", access: "user", handler: putItem },
-  { method: "DELETE", path: "list/items/:productId", access: "user", handler: deleteItem },
+  { method: "PUT", path: "list/items/:key", access: "user", handler: putItem },
+  { method: "DELETE", path: "list/items/:key", access: "user", handler: deleteItem },
 ];

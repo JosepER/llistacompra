@@ -310,8 +310,8 @@ test("merging as a variant adds the kind and keeps it on the list", async () => 
   const milk = await alpha.db.collection("products").findOne({ _id: "milk-brick" });
   assert.ok(milk.variants.some((/** @type {any} */ v) => v.id === "lactose-free" && v.name.es === "sin lactosa"));
   const list = await anna.client.call("GET", "list");
-  assert.equal(list.body.items["milk-brick"].variantId, "lactose-free");
-  assert.equal(list.body.items["milk-brick"].quantity, 2);
+  assert.equal(list.body.items["milk-brick~lactose-free"].variantId, "lactose-free");
+  assert.equal(list.body.items["milk-brick~lactose-free"].quantity, 2);
   const log = await alpha.db.collection("auditLog").findOne({ productId: lactose, event: "product.merge" });
   assert.equal(log.after.asVariant, "lactose-free");
 });

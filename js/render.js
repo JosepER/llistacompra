@@ -4,7 +4,8 @@
  * Elements are built with `createElement` and `textContent`, never with
  * `innerHTML`, because product names and comments are typed by users.
  * These functions only draw; event handling lives in main.js, which finds
- * the target product through `data-product-id` and `data-action`.
+ * the target through `data-action`, `data-product-id` and, for a line of
+ * the list, `data-line-key`.
  * @module render
  */
 
@@ -15,7 +16,7 @@ import {
   LANGUAGE_LABELS,
   SUPPORTED_LANGUAGES,
 } from "./i18n.js";
-import { MAX_COMMENT_LENGTH, MAX_QUANTITY, MIN_QUANTITY } from "./shopping-list.js";
+import { linesOfProduct, MAX_COMMENT_LENGTH, MAX_QUANTITY, MIN_QUANTITY, tickedProductIds } from "./shopping-list.js";
 import { findVariant, MAX_NAME_LENGTH } from "./catalogue.js";
 
 // Types ----------------------------------------------------------------------
@@ -25,6 +26,7 @@ import { findVariant, MAX_NAME_LENGTH } from "./catalogue.js";
 /** @typedef {import("./catalogue.js").Category} Category */
 /** @typedef {import("./catalogue.js").CategoryGroup} CategoryGroup */
 /** @typedef {import("./catalogue.js").Product} Product */
+/** @typedef {import("./shopping-list.js").TickedItem} TickedItem */
 /** @typedef {import("./shopping-list.js").TickedItems} TickedItems */
 
 /**
@@ -39,7 +41,7 @@ import { findVariant, MAX_NAME_LENGTH } from "./catalogue.js";
  * @property {TickedItems} ticked - Ticked products.
  * @property {Language} language - Display language.
  * @property {boolean} editMode - Show delete buttons instead of checkboxes.
- * @property {string | null} openCommentId - Product whose (still empty)
+ * @property {string | null} openCommentId - List line whose (still empty)
  *   comment field the user has just opened with "Add comment".
  * @property {Set<string>} openOptionsIds - Products whose "More options"
  *   (the variant picker) are shown.
@@ -193,18 +195,20 @@ function createCommentIcon() {
  * The comment field is hidden until the user asks for it (or a comment
  * exists), so a ticked row stays one line high.
  * @param {Product} product - The ticked product.
- * @param {string} name - Product name in the display language.
- * @param {import("./shopping-list.js").TickedItem} item - Its details.
+ * @param {string} key - Key of the list line.
+ * @param {string} name - Product name (and kind) in the display language.
+ * @param {TickedItem} item - Its details.
  * @param {boolean} showComment - Show the comment field.
  * @param {TranslateFn} t - Interface text lookup.
  * @returns {HTMLElement[]} Controls, plus the comment field when shown.
  */
-function createItemDetails(product, name, item, showComment, t) {
+function createItemDetails(product, key, name, item, showComment, t) {
   const addCommentButton = createElement("button", {
     type: "button",
     class: "add-comment-button",
     "data-action": "add-comment",
     "data-product-id": product.id,
+    "data-line-key": key,
     "aria-label": t("item.addComment"),
     title: t("item.addComment"),
   });
@@ -218,6 +222,7 @@ function createItemDetails(product, name, item, showComment, t) {
         class: "stepper-button",
         "data-action": "decrease",
         "data-product-id": product.id,
+        "data-line-key": key,
         "aria-label": t("item.decrease", { name }),
         disabled: item.quantity <= MIN_QUANTITY,
       },
@@ -232,6 +237,7 @@ function createItemDetails(product, name, item, showComment, t) {
       value: item.quantity,
       "data-action": "quantity",
       "data-product-id": product.id,
+      "data-line-key": key,
       "aria-label": t("item.quantity", { name }),
     }),
     createElement(
@@ -241,6 +247,7 @@ function createItemDetails(product, name, item, showComment, t) {
         class: "stepper-button",
         "data-action": "increase",
         "data-product-id": product.id,
+        "data-line-key": key,
         "aria-label": t("item.increase", { name }),
         disabled: item.quantity >= MAX_QUANTITY,
       },
@@ -264,6 +271,7 @@ function createItemDetails(product, name, item, showComment, t) {
     enterkeyhint: "done",
     "data-action": "comment",
     "data-product-id": product.id,
+    "data-line-key": key,
     "aria-label": t("item.commentLabel", { name }),
   });
 
@@ -293,17 +301,19 @@ function createOptionsIcon() {
  * shows or hides the variant picker, which is hidden by default so a ticked
  * row stays one line high.
  * @param {Product} product - The ticked product (with variants).
+ * @param {string} key - Key of the list line of this row.
  * @param {string} name - Product name in the display language.
  * @param {boolean} isOpen - The picker is shown.
  * @param {TranslateFn} t - Interface text lookup.
  * @returns {HTMLButtonElement} The button.
  */
-function createOptionsButton(product, name, isOpen, t) {
+function createOptionsButton(product, key, name, isOpen, t) {
   const button = createElement("button", {
     type: "button",
     class: "options-button",
     "data-action": "options",
     "data-product-id": product.id,
+    "data-line-key": key,
     "aria-expanded": String(isOpen),
     "aria-controls": `variant-${product.id}`,
     "aria-label": t("item.moreOptions", { name }),
@@ -314,54 +324,80 @@ function createOptionsButton(product, name, isOpen, t) {
 }
 
 /**
- * Draw the variant picker of a ticked product that has variants: a pill
- * with a native drop-down, so phones show their own picker. The first
- * option, "Any type", means no variant was chosen.
+ * Draw the variant picker of a ticked product: one button per kind, and
+ * "Any type" first. Several kinds can be on at once; each one is a line of
+ * its own on the list.
  * @param {Product} product - The ticked product (with variants).
  * @param {string} name - Product name in the display language.
- * @param {import("./shopping-list.js").TickedItem} item - Its details.
+ * @param {TickedItem[]} items - Its lines on the list.
  * @param {Language} language - Display language.
  * @param {TranslateFn} t - Interface text lookup.
  * @returns {HTMLElement} The picker.
  */
-function createVariantPicker(product, name, item, language, t) {
-  const variants = product.variants ?? [];
-  const isChosen = variants.some((variant) => variant.id === item.variantId);
-  const select = createElement(
-    "select",
-    {
-      class: "variant-select",
-      "data-action": "variant",
-      "data-product-id": product.id,
-      "aria-label": t("item.variant", { name }),
-    },
-    [
-      createElement("option", { value: "", selected: !isChosen }, [t("item.variantAny")]),
-      ...variants.map((variant) =>
-        createElement(
-          "option",
-          { value: variant.id, selected: variant.id === item.variantId },
-          [capitalizeFirst(localizedName(variant.name, language), language)],
-        ),
+function createVariantPicker(product, name, items, language, t) {
+  const chosenIds = new Set(items.map((item) => item.variantId));
+  const options = [
+    { id: "", label: t("item.variantAny") },
+    ...(product.variants ?? []).map((variant) => ({
+      id: variant.id,
+      label: capitalizeFirst(localizedName(variant.name, language), language),
+    })),
+  ];
+  return createElement(
+    "div",
+    { class: "variant-picker", id: `variant-${product.id}`, role: "group", "aria-label": t("item.variant", { name }) },
+    options.map(({ id, label }) =>
+      createElement(
+        "button",
+        {
+          type: "button",
+          class: "variant-button",
+          "data-action": "variant",
+          "data-product-id": product.id,
+          "data-variant-id": id,
+          "aria-pressed": String(chosenIds.has(id)),
+        },
+        [label],
       ),
-    ],
+    ),
   );
-  return createElement("span", { class: "variant-picker", id: `variant-${product.id}`, "data-chosen": isChosen }, [
-    select,
-  ]);
+}
+
+/**
+ * Draw the rows of one product: one, or one per kind when several kinds of
+ * it are on the list. The variant picker goes under the last.
+ * @param {Product} product - Product to draw.
+ * @param {ChecklistView} view - Checklist data.
+ * @returns {HTMLLIElement[]} The rows.
+ */
+function createProductRows(product, view) {
+  const lines = view.editMode ? [] : linesOfProduct(view.ticked, product);
+  if (lines.length === 0) {
+    return [createProductRow(product, view, null, false)];
+  }
+  const rows = lines.map((line) => createProductRow(product, view, line, lines.length > 1));
+  if (product.variants?.length && view.openOptionsIds.has(product.id)) {
+    const name = localizedName(product.name, view.language, product.createdIn);
+    rows[rows.length - 1].append(
+      createVariantPicker(product, name, lines.map(([, item]) => item), view.language, view.t),
+    );
+  }
+  return rows;
 }
 
 /**
  * Draw one product row.
  * @param {Product} product - Product to draw.
  * @param {ChecklistView} view - Checklist data.
+ * @param {[string, TickedItem] | null} line - The list line it shows (key
+ *   and details), or null when the product is not ticked.
+ * @param {boolean} isOneOfSeveral - Other kinds have rows too.
  * @returns {HTMLLIElement} The row.
  */
-function createProductRow(product, view) {
-  const { ticked, language, editMode, t } = view;
+function createProductRow(product, view, line, isOneOfSeveral) {
+  const { language, editMode, t } = view;
   const name = localizedName(product.name, language, product.createdIn);
-  const item = ticked[product.id];
-  const isTicked = item !== undefined;
+  const isTicked = line !== null;
 
   const row = createElement("li", {
     class: "product",
@@ -388,17 +424,19 @@ function createProductRow(product, view) {
     return row;
   }
 
-  const checkboxId = `product-${product.id}`;
+  const key = line ? line[0] : product.id;
+  const checkboxId = `product-${key}`;
+  const label = createElement("label", { for: checkboxId, class: "product-name" }, [name]);
+  // The kind shows small, under the name, so the row tells what goes in the
+  // list. With the picker open it already does, unless there are several.
   const hasVariants = isTicked && Boolean(product.variants?.length);
   const showOptions = hasVariants && view.openOptionsIds.has(product.id);
-  const label = createElement("label", { for: checkboxId, class: "product-name" }, [name]);
-  // With the options folded, the chosen variant still shows (small, under
-  // the name), so the row tells what goes in the list without opening it.
-  const chosenVariant = hasVariants && !showOptions ? findVariant(product, item.variantId) : null;
-  if (chosenVariant) {
+  const chosenVariant = line ? findVariant(product, line[1].variantId) : null;
+  const variantName = chosenVariant ? localizedName(chosenVariant.name, language) : "";
+  if (variantName && (!showOptions || isOneOfSeveral)) {
     label.append(
       createElement("span", { class: "product-variant" }, [
-        capitalizeFirst(localizedName(chosenVariant.name, language), language),
+        capitalizeFirst(variantName, language),
       ]),
     );
   }
@@ -410,10 +448,11 @@ function createProductRow(product, view) {
       checked: isTicked,
       "data-action": "toggle",
       "data-product-id": product.id,
+      "data-line-key": key,
     }),
     label,
   );
-  const tickedBy = isTicked ? view.tickedBy?.[product.id] : undefined;
+  const tickedBy = isTicked ? view.tickedBy?.[key] : undefined;
   if (tickedBy) {
     const label = t("item.tickedBy", { name: tickedBy.name });
     row.querySelector(".product-name")?.append(
@@ -421,17 +460,15 @@ function createProductRow(product, view) {
       createElement("span", { class: "ticked-by", title: label, "aria-label": label }, [tickedBy.initials]),
     );
   }
-  if (isTicked) {
-    const showComment = item.comment !== "" || view.openCommentId === product.id;
-    const [controls, ...commentField] = createItemDetails(product, name, item, showComment, t);
+  if (line) {
+    const [, item] = line;
+    const showComment = item.comment !== "" || view.openCommentId === key;
+    const lineName = variantName ? `${name}, ${variantName}` : name;
+    const [controls, ...commentField] = createItemDetails(product, key, lineName, item, showComment, t);
     if (hasVariants) {
-      controls.prepend(createOptionsButton(product, name, showOptions, t));
+      controls.prepend(createOptionsButton(product, key, name, showOptions, t));
     }
-    row.append(controls);
-    if (showOptions) {
-      row.append(createVariantPicker(product, name, item, language, t));
-    }
-    row.append(...commentField);
+    row.append(controls, ...commentField);
   }
   return row;
 }
@@ -485,7 +522,8 @@ function createCategorySection(group, view) {
   const headingId = `category-${categoryId}`;
   const listId = `category-list-${categoryId}`;
   const isOpen = view.showAll || view.openCategoryIds.has(categoryId);
-  const tickedCount = group.products.filter((product) => product.id in view.ticked).length;
+  const tickedIds = tickedProductIds(view.ticked);
+  const tickedCount = group.products.filter((product) => tickedIds.has(product.id)).length;
 
   const toggle = createElement(
     "button",
@@ -515,7 +553,7 @@ function createCategorySection(group, view) {
     createElement(
       "ul",
       { class: "product-list", id: listId, hidden: group.products.length === 0 },
-      group.products.map((product) => createProductRow(product, view)),
+      group.products.flatMap((product) => createProductRows(product, view)),
     ),
   ]);
 }
@@ -570,7 +608,7 @@ export function renderTranslationFields(container, uiLanguage) {
  * Update the generated list panel and the buttons that act on it.
  * @param {OutputElements} elements - Panel elements.
  * @param {string} text - List text ("" when nothing is ticked).
- * @param {number} tickedCount - Number of ticked products.
+ * @param {number} tickedCount - Number of lines on the list.
  * @returns {void}
  */
 export function renderOutput(elements, text, tickedCount) {

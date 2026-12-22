@@ -89,8 +89,8 @@ test("renaming refuses a name another list has", () => {
 
 test("items can be replaced and a list removed", () => {
   const lists = saveList([], { id: "1", name: "Weekly", items: { eggs: item(12) }, now: NOW }).savedLists;
-  const updated = updateSavedListItems(lists, "1", { milk: item(2, "whole") }, NOW);
-  assert.deepEqual(updated[0].items, { milk: item(2, "whole") });
+  const updated = updateSavedListItems(lists, "1", { "milk~whole": item(2, "whole") }, NOW);
+  assert.deepEqual(updated[0].items, { "milk~whole": item(2, "whole") });
   const { savedLists, removed } = removeSavedList(updated, "1");
   assert.deepEqual(savedLists, []);
   assert.equal(removed?.name, "Weekly");
@@ -99,20 +99,29 @@ test("items can be replaced and a list removed", () => {
 // Loading --------------------------------------------------------------------
 
 test("adding a saved list keeps what is already on the list", () => {
-  const saved = { id: "1", name: "Weekly", updatedAt: NOW, items: { eggs: item(12), milk: item(6, "whole"), gone: item(1) } };
+  const saved = { id: "1", name: "Weekly", updatedAt: NOW, items: { eggs: item(12), "milk~whole": item(6, "whole"), gone: item(1) } };
   const result = loadSavedList({ milk: item(1, "", "today") }, saved, "add", new Set(["eggs", "milk", "bread"]));
   assert.deepEqual(result.ticked, { milk: item(1, "", "today"), eggs: item(12) });
   assert.deepEqual(result.added, ["eggs"]);
-  assert.deepEqual(result.already, ["milk"]);
+  assert.deepEqual(result.already, ["milk~whole"]);
   assert.deepEqual(result.missing, ["gone"]);
 });
 
+test("adding a saved list adds other kinds of a product on the list", () => {
+  const items = { "milk~whole": item(6, "whole"), "milk~skimmed": item(2, "skimmed"), bread: item(1) };
+  const saved = { id: "1", name: "Weekly", updatedAt: NOW, items };
+  const ticked = { "milk~whole": item(1, "whole"), "bread~white": item(3, "white") };
+  const result = loadSavedList(ticked, saved, "add", new Set(["milk", "bread"]));
+  assert.deepEqual(result.ticked, { ...ticked, "milk~skimmed": item(2, "skimmed") });
+  assert.deepEqual(result.already, ["milk~whole", "bread"]);
+});
+
 test("replacing empties the list first", () => {
-  const saved = { id: "1", name: "Weekly", updatedAt: NOW, items: { milk: item(6, "whole") } };
+  const saved = { id: "1", name: "Weekly", updatedAt: NOW, items: { "milk~whole": item(6, "whole") } };
   const ticked = { bread: item(1), milk: item(1) };
   const result = loadSavedList(ticked, saved, "replace", new Set(["milk", "bread"]));
-  assert.deepEqual(result.ticked, { milk: item(6, "whole") });
-  assert.deepEqual(result.added, ["milk"]);
+  assert.deepEqual(result.ticked, { "milk~whole": item(6, "whole") });
+  assert.deepEqual(result.added, ["milk~whole"]);
   // The input is not changed.
   assert.deepEqual(ticked, { bread: item(1), milk: item(1) });
 });

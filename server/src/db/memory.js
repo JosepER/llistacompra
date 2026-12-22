@@ -22,6 +22,7 @@
  * Result of an update, as the MongoDB driver reports it.
  * @typedef {object} UpdateResult
  * @property {number} matchedCount - Documents that matched the filter.
+ * @property {number} upsertedCount - Documents an upsert inserted.
  * @property {number} modifiedCount - Documents that were changed.
  * @property {string | null} upsertedId - Id of an inserted document.
  */
@@ -386,7 +387,7 @@ class MemoryCollection {
     const index = this.docs.findIndex((doc) => matches(doc, filter));
     if (index === -1) {
       if (!options.upsert) {
-        return { matchedCount: 0, modifiedCount: 0, upsertedId: null };
+        return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0, upsertedId: null };
       }
       const doc = upsertDocument(filter, update);
       if (doc._id === undefined) {
@@ -394,7 +395,7 @@ class MemoryCollection {
       }
       this.checkUnique(doc, null);
       this.docs.push(doc);
-      return { matchedCount: 0, modifiedCount: 0, upsertedId: doc._id };
+      return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1, upsertedId: doc._id };
     }
     const current = this.docs[index];
     const updated = copy(current);
@@ -402,7 +403,7 @@ class MemoryCollection {
     this.checkUnique(updated, current);
     const modified = JSON.stringify(updated) !== JSON.stringify(current);
     this.docs[index] = updated;
-    return { matchedCount: 1, modifiedCount: modified ? 1 : 0, upsertedId: null };
+    return { matchedCount: 1, modifiedCount: modified ? 1 : 0, upsertedCount: 0, upsertedId: null };
   }
 
   /**
@@ -426,7 +427,7 @@ class MemoryCollection {
       }
       this.docs[index] = updated;
     }
-    return { matchedCount, modifiedCount, upsertedId: null };
+    return { matchedCount, modifiedCount, upsertedCount: 0, upsertedId: null };
   }
 
   /**

@@ -12,7 +12,7 @@ import { createAlpha, createPerson } from "./helpers.js";
 
 const WEEKLY = {
   eggs: { quantity: 12, variantId: "", comment: "" },
-  "milk-brick": { quantity: 6, variantId: "whole", comment: "" },
+  "milk-brick~whole": { quantity: 6, variantId: "whole", comment: "" },
 };
 
 // Tests ----------------------------------------------------------------------

@@ -11,6 +11,7 @@
     "deploy": "wrangler deploy",
     "setup-indexes": "node scripts/setup-db.js indexes",
     "seed": "node scripts/setup-db.js seed",
+    "add-new-products": "node scripts/setup-db.js add-new-products",
     "create-admin": "node scripts/setup-db.js create-admin",
     "new-admin-link": "node scripts/setup-db.js new-admin-link",
     "copy-alpha": "node scripts/setup-db.js copy-alpha"

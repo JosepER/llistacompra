@@ -14,7 +14,7 @@ mean the same thing.
 | Catalogue | The one central set of all products and categories, shared by everyone: names in every language, variants and tags are kept here once, and reviewed by the admin |
 | Checklist | The products a household sees and can tick: its subset of the catalogue. The alpha plan called it the "default list"; avoid that name |
 | Current list | What is ticked now (quantity, variant, comment): the list sent on WhatsApp. One per household, shared by its members |
-| Variant | The kind of a product (milk → whole, semi-skimmed), picked under "More options"; "Any type" means none |
+| Variant | The kind of a product (milk → whole, semi-skimmed), picked under "More options"; "Any type" means none. Several can be on the current list, each a line of its own |
 | Household | One or more linked accounts sharing a checklist and a current list |
 | Personal link | The `#key=` link that logs a person in; there are no passwords |
 | Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |

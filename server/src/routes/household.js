@@ -5,6 +5,7 @@
  */
 
 import { randomId, randomKey, sha256Hex } from "../crypto.js";
+import { productIdOfLine } from "../../../js/shopping-list.js";
 import { HttpError } from "../http.js";
 import { audit } from "../log.js";
 import {
@@ -144,9 +145,9 @@ async function mergeTicks(ctx, fromId, toId) {
   const toItems = activeItems(toList);
   /** @type {Record<string, Doc>} */
   const additions = {};
-  for (const [productId, item] of Object.entries(activeItems(fromList))) {
-    if (checklist.has(productId) && !(productId in toItems)) {
-      additions[`items.${productId}`] = item;
+  for (const [key, item] of Object.entries(activeItems(fromList))) {
+    if (checklist.has(productIdOfLine(key)) && !(key in toItems)) {
+      additions[`items.${key}`] = item;
     }
   }
   if (Object.keys(additions).length > 0) {

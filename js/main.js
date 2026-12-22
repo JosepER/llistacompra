@@ -49,6 +49,10 @@ import {
   NEW_TICKED_ITEM,
   pruneTicked,
   setTickedItem,
+  linesOfProduct,
+  productIdOfLine,
+  tickedProductIds,
+  toggleVariant,
 } from "./shopping-list.js";
 import {
   fetchDefaultCatalogue,
@@ -259,7 +263,7 @@ function renderChecklistKeepingFocus() {
   const groups = showAll
     ? allGroups
     : showTickedOnly(allGroups, {
-        ticked: state.ticked,
+        tickedIds: tickedProductIds(state.ticked),
         openCategoryIds: new Set(state.openCategoryIds),
         keepShownIds: new Set(state.keepShownIds),
       });
@@ -286,17 +290,21 @@ function renderChecklistKeepingFocus() {
 
 /**
  * Build a CSS selector that finds the same control after a redraw, from
- * its `data-action` and its product or category id.
+ * its `data-action` and its list line, product or category id.
  * @param {HTMLElement} element - A checklist control.
  * @returns {string | null} Selector, or null when the element is not one.
  */
 function controlSelector(element) {
-  const { action, productId, categoryId } = element.dataset;
+  const { action, productId, lineKey, variantId, categoryId } = element.dataset;
   if (!action) {
     return null;
   }
+  if (lineKey) {
+    return `[data-action="${action}"][data-line-key="${CSS.escape(lineKey)}"]`;
+  }
   if (productId) {
-    return `[data-action="${action}"][data-product-id="${CSS.escape(productId)}"]`;
+    const variant = variantId === undefined ? "" : `[data-variant-id="${CSS.escape(variantId)}"]`;
+    return `[data-action="${action}"][data-product-id="${CSS.escape(productId)}"]${variant}`;
   }
   if (categoryId) {
     return `[data-action="${action}"][data-category-id="${CSS.escape(categoryId)}"]`;
@@ -404,21 +412,24 @@ function hideToast() {
 // Checklist actions ----------------------------------------------------------
 
 /**
- * Tick or untick a product. Unticking forgets its quantity, variant and
- * comment.
- * @param {string} productId - Product id.
+ * Tick a product, or untick one line of the list: the product, or one of
+ * its kinds. Unticking forgets its quantity, variant and comment.
+ * @param {string} key - Line key (the product id when ticking).
  * @param {boolean} isTicked - New ticked state.
  * @returns {void}
  */
-function toggleProduct(productId, isTicked) {
+function toggleProduct(key, isTicked) {
+  const productId = productIdOfLine(key);
   const item = isTicked ? { ...NEW_TICKED_ITEM } : null;
-  const openCommentId = state.openCommentId === productId ? null : state.openCommentId;
-  const openOptionsIds = state.openOptionsIds.filter((id) => id !== productId);
+  const openCommentId = state.openCommentId === key ? null : state.openCommentId;
+  const ticked = setTickedItem(state.ticked, key, item);
+  const isGone = !tickedProductIds(ticked).has(productId);
+  const openOptionsIds = isGone ? state.openOptionsIds.filter((id) => id !== productId) : state.openOptionsIds;
   // An unticked product stays on screen until the next search or category
   // change, so a slip of the finger can be put right where it happened.
   const keepShownIds = isTicked ? state.keepShownIds : [...state.keepShownIds, productId];
-  updateState({ ticked: setTickedItem(state.ticked, productId, item), openCommentId, openOptionsIds, keepShownIds });
-  account?.itemChanged(productId, item);
+  updateState({ ticked, openCommentId, openOptionsIds, keepShownIds });
+  account?.itemChanged(key, item);
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
@@ -452,20 +463,20 @@ function closeAllCategories() {
 }
 
 /**
- * Show the comment field of a ticked product and put the cursor in it.
- * @param {string} productId - Product id.
+ * Show the comment field of a list line and put the cursor in it.
+ * @param {string} key - Line key.
  * @returns {void}
  */
-function openComment(productId) {
-  state = { ...state, openCommentId: productId };
+function openComment(key) {
+  state = { ...state, openCommentId: key };
   renderChecklistKeepingFocus();
-  const selector = `[data-action="comment"][data-product-id="${CSS.escape(productId)}"]`;
+  const selector = `[data-action="comment"][data-line-key="${CSS.escape(key)}"]`;
   /** @type {HTMLInputElement | null} */ (dom.checklist.querySelector(selector))?.focus();
 }
 
 /**
  * Show or hide the "More options" (variant picker) of a ticked product.
- * Only remembered for this visit: the chosen variant itself is saved.
+ * Only remembered for this visit: the chosen variants are saved.
  * @param {string} productId - Product id.
  * @returns {void}
  */
@@ -482,11 +493,11 @@ function toggleOptions(productId) {
  * Hide the comment field again if it was left empty (after pressing Enter).
  * Only done on Enter, not on blur: redrawing on blur would move rows while
  * the user is tapping another one, and the tap could land on the wrong row.
- * @param {string} productId - Product id.
+ * @param {string} key - Line key.
  * @returns {void}
  */
-function closeCommentIfEmpty(productId) {
-  if (state.ticked[productId]?.comment.trim() !== "") {
+function closeCommentIfEmpty(key) {
+  if (state.ticked[key]?.comment.trim() !== "") {
     return;
   }
   state = { ...state, openCommentId: null };
@@ -494,62 +505,63 @@ function closeCommentIfEmpty(productId) {
 }
 
 /**
- * Set the quantity of a ticked product (clamped to 1–99).
- * @param {string} productId - Product id.
+ * Set the quantity of a list line (clamped to 1–99).
+ * @param {string} key - Line key.
  * @param {unknown} quantity - New quantity, possibly typed text.
  * @returns {void}
  */
-function setQuantity(productId, quantity) {
-  const item = state.ticked[productId];
+function setQuantity(key, quantity) {
+  const item = state.ticked[key];
   if (!item) {
     return;
   }
   const newItem = { ...item, quantity: clampQuantity(quantity) };
-  updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
-  account?.itemChanged(productId, newItem);
+  updateState({ ticked: setTickedItem(state.ticked, key, newItem) });
+  account?.itemChanged(key, newItem);
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
 
 /**
- * Set the variant of a ticked product ("" for "any type").
+ * Tap a kind of a ticked product: add it to the list or take it off
+ * (`toggleVariant` in shopping-list.js).
  * @param {string} productId - Product id.
- * @param {string} variantId - Chosen variant id.
+ * @param {string} variantId - Kind tapped ("" for "Any type").
  * @returns {void}
  */
-function setVariant(productId, variantId) {
-  const item = state.ticked[productId];
-  if (!item) {
+function tapVariant(productId, variantId) {
+  const product = state.catalogue.products.find((candidate) => candidate.id === productId);
+  if (!product) {
     return;
   }
-  const newItem = { ...item, variantId };
-  updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
-  account?.itemChanged(productId, newItem);
+  const before = state.ticked;
+  updateState({ ticked: toggleVariant(before, product, variantId) });
+  sendListDifferences(before, state.ticked);
   renderChecklistKeepingFocus();
   renderShoppingList();
 }
 
 /**
- * Set the comment of a ticked product. Only the list text is redrawn, so
+ * Set the comment of a list line. Only the list text is redrawn, so
  * the comment field keeps focus while typing.
- * @param {string} productId - Product id.
+ * @param {string} key - Line key.
  * @param {string} comment - New comment.
  * @returns {void}
  */
-function setComment(productId, comment) {
-  const item = state.ticked[productId];
+function setComment(key, comment) {
+  const item = state.ticked[key];
   if (!item) {
     return;
   }
   const newItem = { ...item, comment: comment.slice(0, MAX_COMMENT_LENGTH) };
-  updateState({ ticked: setTickedItem(state.ticked, productId, newItem) });
+  updateState({ ticked: setTickedItem(state.ticked, key, newItem) });
   // Typing sends one change after a pause, not one per letter.
-  account?.itemChanged(productId, newItem, COMMENT_SEND_DELAY_MS);
+  account?.itemChanged(key, newItem, COMMENT_SEND_DELAY_MS);
   renderShoppingList();
 }
 
 /**
- * Delete a product from the catalogue (and its tick), with undo.
+ * Delete a product from the catalogue (and its list lines), with undo.
  * @param {string} productId - Product id.
  * @returns {void}
  */
@@ -560,15 +572,15 @@ function deleteProduct(productId) {
     return;
   }
   const removedProduct = removal.removedProduct;
-  const removedTick = state.ticked[productId] ?? null;
+  const removedLines = linesOfProduct(state.ticked, removedProduct);
   updateState({
     catalogue: removal.catalogue,
-    ticked: setTickedItem(state.ticked, productId, null),
+    ticked: pruneTicked(state.ticked, removal.catalogue),
   });
   renderChecklistKeepingFocus();
   renderShoppingList();
   // With an account the product only leaves the household's checklist;
-  // it stays in the shared catalogue (the server also drops its tick).
+  // it stays in the shared catalogue (the server also drops its lines).
   account?.removeFromChecklist(productId).catch(() => {});
 
   showToast(t(account ? "edit.removed" : "edit.deleted", { name }), {
@@ -578,10 +590,10 @@ function deleteProduct(productId) {
       }
       updateState({
         catalogue: restoreProduct(state.catalogue, removedProduct, removal.removedIndex),
-        ticked: removedTick ? setTickedItem(state.ticked, productId, removedTick) : state.ticked,
+        ticked: { ...state.ticked, ...Object.fromEntries(removedLines) },
       });
-      if (removedTick) {
-        account?.itemChanged(productId, removedTick);
+      for (const [key, item] of removedLines) {
+        account?.itemChanged(key, item);
       }
       renderChecklistKeepingFocus();
       renderShoppingList();
@@ -602,8 +614,8 @@ function clearTicks() {
   showToast(t("list.cleared"), {
     onUndo: () => {
       updateState({ ticked: pruneTicked(previousTicked, state.catalogue) });
-      for (const [productId, item] of Object.entries(state.ticked)) {
-        account?.itemChanged(productId, item);
+      for (const [key, item] of Object.entries(state.ticked)) {
+        account?.itemChanged(key, item);
       }
       renderChecklistKeepingFocus();
       renderShoppingList();
@@ -873,9 +885,10 @@ async function shareListText() {
 // Event wiring ---------------------------------------------------------------
 
 /**
- * Read the product id and action of the element an event came from.
+ * Read the product, list line and action of the element an event came
+ * from. Controls that are not of one line give the product id as the key.
  * @param {Event} event - DOM event.
- * @returns {{ element: HTMLElement, productId: string, action: string } | null}
+ * @returns {{ element: HTMLElement, productId: string, key: string, action: string } | null}
  *   Target details, or null when the event is not from a product control.
  */
 function productTarget(event) {
@@ -883,7 +896,8 @@ function productTarget(event) {
   if (!(element instanceof HTMLElement) || !element.dataset.productId) {
     return null;
   }
-  return { element, productId: element.dataset.productId, action: element.dataset.action ?? "" };
+  const { productId, lineKey, action } = element.dataset;
+  return { element, productId, key: lineKey ?? productId, action: action ?? "" };
 }
 
 /**
@@ -928,18 +942,16 @@ function wireEvents() {
   dom.checklist.addEventListener("change", (event) => {
     const target = productTarget(event);
     if (target?.action === "toggle") {
-      toggleProduct(target.productId, /** @type {HTMLInputElement} */ (target.element).checked);
+      toggleProduct(target.key, /** @type {HTMLInputElement} */ (target.element).checked);
     } else if (target?.action === "quantity") {
-      setQuantity(target.productId, /** @type {HTMLInputElement} */ (target.element).value);
-    } else if (target?.action === "variant") {
-      setVariant(target.productId, /** @type {HTMLSelectElement} */ (target.element).value);
+      setQuantity(target.key, /** @type {HTMLInputElement} */ (target.element).value);
     }
   });
 
   dom.checklist.addEventListener("input", (event) => {
     const target = productTarget(event);
     if (target?.action === "comment") {
-      setComment(target.productId, /** @type {HTMLInputElement} */ (target.element).value);
+      setComment(target.key, /** @type {HTMLInputElement} */ (target.element).value);
     }
   });
 
@@ -948,7 +960,7 @@ function wireEvents() {
     const target = productTarget(event);
     if (target?.action === "comment" && event.key === "Enter") {
       target.element.blur();
-      closeCommentIfEmpty(target.productId);
+      closeCommentIfEmpty(target.key);
     }
   });
 
@@ -961,17 +973,19 @@ function wireEvents() {
       return;
     }
     const target = productTarget(event);
-    const quantity = target ? state.ticked[target.productId]?.quantity ?? 1 : 1;
+    const quantity = target ? state.ticked[target.key]?.quantity ?? 1 : 1;
     if (target?.action === "increase") {
-      setQuantity(target.productId, quantity + 1);
+      setQuantity(target.key, quantity + 1);
     } else if (target?.action === "decrease") {
-      setQuantity(target.productId, quantity - 1);
+      setQuantity(target.key, quantity - 1);
     } else if (target?.action === "delete") {
       deleteProduct(target.productId);
     } else if (target?.action === "add-comment") {
-      openComment(target.productId);
+      openComment(target.key);
     } else if (target?.action === "options") {
       toggleOptions(target.productId);
+    } else if (target?.action === "variant") {
+      tapVariant(target.productId, target.element.dataset.variantId ?? "");
     }
   });
 
@@ -1168,14 +1182,14 @@ function sendListDifferences(before, after) {
   if (!account) {
     return;
   }
-  for (const productId of Object.keys(before)) {
-    if (!(productId in after)) {
-      account.itemChanged(productId, null);
+  for (const key of Object.keys(before)) {
+    if (!(key in after)) {
+      account.itemChanged(key, null);
     }
   }
-  for (const [productId, item] of Object.entries(after)) {
-    if (JSON.stringify(before[productId]) !== JSON.stringify(item)) {
-      account.itemChanged(productId, item);
+  for (const [key, item] of Object.entries(after)) {
+    if (JSON.stringify(before[key]) !== JSON.stringify(item)) {
+      account.itemChanged(key, item);
     }
   }
 }
@@ -1196,7 +1210,7 @@ async function loadSaved(id, mode) {
   let { catalogue } = state;
   const known = new Set(catalogue.products.map((product) => product.id));
   if (account) {
-    const missing = Object.keys(saved.items).filter((productId) => !known.has(productId));
+    const missing = [...tickedProductIds(saved.items)].filter((productId) => !known.has(productId));
     const ok = await runSavedChange(async () => {
       for (const productId of missing) {
         try {

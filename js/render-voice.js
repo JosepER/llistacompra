@@ -42,15 +42,16 @@ function createElement(tagName, attributes = {}, children = []) {
 
 /**
  * Draw the suggested actions, one per line with its symbol (+ add, ✎
- * change, − remove, ✨ new product, ✓ already there, ? not sure). They
- * have no checkboxes yet: nothing can be applied in this step.
+ * change, − remove, ✨ new product, ✓ already there, ? not sure). Where
+ * they can be applied, each change has a ticked checkbox to leave it out.
  * @param {HTMLElement} list - The `<ul>`.
  * @param {VoiceLine[]} lines - Checked lines from the server.
  * @param {Language} language - Interface language.
  * @param {TranslateFn} t - Interface text lookup.
+ * @param {boolean} canApply - The changes can be applied from here.
  * @returns {void}
  */
-export function renderVoiceLines(list, lines, language, t) {
+export function renderVoiceLines(list, lines, language, t, canApply) {
   if (lines.length === 0) {
     list.replaceChildren(createElement("li", { class: "voice-line info" }, [t("voice.nothing")]));
     return;
@@ -62,9 +63,16 @@ export function renderVoiceLines(list, lines, language, t) {
       if (note) {
         body.append(createElement("span", { class: "voice-line-note" }, [note]));
       }
-      return createElement("li", { class: `voice-line ${isActionLine(line) ? "action" : "info"}` }, [
-        createElement("span", { class: `voice-icon ${line.kind}`, "aria-hidden": "true" }, [icon]),
-        body,
+      const content = [createElement("span", { class: `voice-icon ${line.kind}`, "aria-hidden": "true" }, [icon]), body];
+      if (!isActionLine(line)) {
+        return createElement("li", { class: "voice-line info" }, content);
+      }
+      if (!canApply) {
+        return createElement("li", { class: "voice-line action" }, content);
+      }
+      const checkbox = createElement("input", { type: "checkbox", class: "voice-check", checked: true });
+      return createElement("li", { class: "voice-line action" }, [
+        createElement("label", { class: "voice-choice" }, [checkbox, ...content]),
       ]);
     }),
   );
