@@ -573,7 +573,7 @@ function setComment(key, comment) {
  * @param {string} key - Line to repeat.
  * @returns {void}
  */
-function addAnother(key) {
+function repeatProduct(key) {
   if (!state.ticked[key]) {
     return;
   }
@@ -1034,8 +1034,8 @@ function wireEvents() {
       deleteProduct(target.productId);
     } else if (target?.action === "add-comment") {
       openComment(target.key);
-    } else if (target?.action === "another") {
-      addAnother(target.key);
+    } else if (target?.action === "repeat") {
+      repeatProduct(target.key);
     } else if (target?.action === "options") {
       toggleOptions(target.productId);
     } else if (target?.action === "variant") {

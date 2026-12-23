@@ -179,6 +179,7 @@ The button only appears once the workflow file is on `main`.
 | `add-new-products` | After adding products to `data/products.json`: adds only the ones the database lacks and changes nothing else, so edits made on the admin page stay; households get "New products to look at" |
 | `seed` | After changing `data/products.json` (see step 5); safe to run again |
 | `copy-alpha` | Pre-deployment only: replace its data with the alpha's (see "Pre-deployment") |
+| `voice-check` | Before merging a change to voice: says about 20 phrases to the real Claude (about $0.15) and fails when a list does not end up as expected. Reads only the shared catalogue and changes nothing |
 
 *Where* chooses the alpha or the pre-deployment (below); it starts on
 `pre-deployment`, so choose `alpha` for the tasks above.

@@ -14,7 +14,7 @@ import { ApiError, apiRequest, detectBackend, keyFromPastedLink, NetworkError, r
 import { addProduct, findProductByName, leaveOutTagged, setCategoryChosen, toExportFile } from "./catalogue.js";
 import { memberInitials } from "./household.js";
 import { renderAccountCard, renderCategoryChooser, renderDevices, renderProductChooser } from "./render-account.js";
-import { keyForItem, lineSuffix, listDifferences, productIdOfLine, sanitizeTicked, setTickedItem } from "./shopping-list.js";
+import { keyForItem, lineSuffix, listDifferences, productIdOfLine, sanitizeTicked } from "./shopping-list.js";
 import {
   clearAccountCache,
   hasGuestData,

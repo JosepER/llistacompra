@@ -36,7 +36,10 @@ Done and live:
   button per kind (e.g. milk → whole, yogurt → 0% fat). Several kinds can
   be chosen, by touch or by voice; each is a line of the list with its own
   quantity and comment, stored under `productId~variantId` (`lineKey` in
-  js/shopping-list.js; older lists are moved when read). The kind goes in the list text after a comma:
+  js/shopping-list.js; older lists are moved when read). The same product
+  can also repeat with another comment ("Repeat", or by voice), under
+  `productId~variantId~suffix`. The kind goes in the list text after a
+  comma:
   `- 2 × Milk (brick), whole`. Variants live in the catalogue
   (`variants` on a product), translated like names.
 - Generated WhatsApp text (category headings in bold, `- 3 × Courgettes`,
@@ -164,6 +167,16 @@ whether more products need variants (eggs by size, pasta by shape...).
   real iPhone.
 
 ## Plans in progress
+
+- **Garbage bags are in the shared catalogue twice**: "Bin bags" (published
+  from a suggestion, no kinds) and "Garbage bags" (normal, compost). The
+  owner decided not to merge them (2026-12-23); a list can repeat either
+  with another kind or comment instead.
+- **Voice phrases** (2026-12-23): when a voice request goes wrong, look at
+  admin.html → Logs → Voice (what was heard and what was suggested), add
+  the phrase to `server/test/phrases/phrases.js` and run `voice-check`
+  (Alpha workflow, about $0.15). Next: short Catalan words that Whisper
+  mishears ("peres", "civada", "kiwis").
 
 - **Logging** (owner's request, 2026-12-15; stage 6 of the post-alpha
   plan, which lives on branch `claude/project-thread-fr151h` as

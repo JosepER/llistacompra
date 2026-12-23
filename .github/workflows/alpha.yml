@@ -155,7 +155,7 @@ jobs:
       MONGODB_URI: ${{ secrets.MONGODB_URI }}
       # Same names as MONGODB_DB in server/wrangler.jsonc.
       MONGODB_DB: ${{ inputs.target == 'pre-deployment' && 'llistacompra-pre-deployment' || 'llistacompra' }}
-      # Only voice-check asks Claude anything (about $0.20 a run).
+      # Only voice-check asks Claude anything (about $0.15 a run).
       ANTHROPIC_API_KEY: ${{ inputs.task == 'voice-check' && secrets.ANTHROPIC_API_KEY || '' }}
     steps:
       - uses: actions/checkout@v4

@@ -18,7 +18,7 @@ flowchart LR
   subgraph Dev ["GitHub: JosepER/llistacompra"]
     BR["Branch<br/>claude/* or other"]
     MAIN["main"]
-    WF["Alpha workflow<br/>.github/workflows/alpha.yml<br/>test, guard, deploy,<br/>setup-indexes, seed,<br/>add-new-products, copy-alpha"]
+    WF["Alpha workflow<br/>.github/workflows/alpha.yml<br/>test, guard, deploy,<br/>setup-indexes, seed,<br/>add-new-products, copy-alpha,<br/>voice-check"]
     BR -- "pull request, merge" --> MAIN
   end
 
@@ -226,6 +226,7 @@ erDiagram
   }
   voiceLogs {
     string transcript
+    object[] lines "what was suggested"
     date at "TTL 14 days"
   }
   voiceDaily {

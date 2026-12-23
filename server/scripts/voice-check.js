@@ -6,7 +6,7 @@
  *
  * Reads the public products of the database in MONGODB_URI (or
  * data/products.json without one) and changes nothing. Needs
- * ANTHROPIC_API_KEY; one run costs about $0.20. Its output may be public:
+ * ANTHROPIC_API_KEY; one run costs about $0.15. Its output may be public:
  * it never reads or prints anything of a household.
  * @module server/scripts/voice-check
  */

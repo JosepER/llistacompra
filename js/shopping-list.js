@@ -206,7 +206,7 @@ export function keyForItem(ticked, productId, item, suffix = commentCode(item.co
 }
 
 /**
- * Add a ticked product again, to give it another comment ("Another").
+ * Add a ticked product again, to give it another comment ("Repeat").
  * @param {TickedItems} ticked - Ticked items.
  * @param {string} key - The line to repeat; the new one has its kind.
  * @returns {{ ticked: TickedItems, key: string }} New ticked items and the

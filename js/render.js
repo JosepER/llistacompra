@@ -201,7 +201,7 @@ function createCommentIcon() {
  * @param {boolean} showComment - Show the comment field.
  * @param {TranslateFn} t - Interface text lookup.
  * @returns {HTMLElement[]} Controls, plus the comment field when shown,
- *   with "Another": the same product again, to give it another comment.
+ *   with "Repeat": the same product again, to give it another comment.
  */
 function createItemDetails(product, key, name, item, showComment, t) {
   const addCommentButton = createElement("button", {
@@ -276,20 +276,20 @@ function createItemDetails(product, key, name, item, showComment, t) {
     "aria-label": t("item.commentLabel", { name }),
   });
 
-  const anotherButton = createElement(
+  const repeatButton = createElement(
     "button",
     {
       type: "button",
-      class: "another-button",
-      "data-action": "another",
+      class: "repeat-button",
+      "data-action": "repeat",
       "data-product-id": product.id,
       "data-line-key": key,
-      "aria-label": t("item.anotherLabel", { name }),
+      "aria-label": t("item.repeatLabel", { name }),
     },
-    [t("item.another")],
+    [t("item.repeat")],
   );
 
-  return [controls, createElement("div", { class: "comment-row" }, [comment, anotherButton])];
+  return [controls, createElement("div", { class: "comment-row" }, [comment, repeatButton])];
 }
 
 /**

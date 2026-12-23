@@ -881,7 +881,7 @@ textarea {
   }
 }
 
-/* The comment, and "Another" to add the product again with another one. */
+/* The comment, and "Repeat" to add the product again with another one. */
 .comment-row {
   grid-column: 2 / -1;
   display: flex;
@@ -889,7 +889,7 @@ textarea {
   margin-bottom: 10px;
 }
 
-.another-button {
+.repeat-button {
   min-height: 40px;
   padding: 0 14px;
   border: 1.5px solid var(--color-border);
@@ -1659,7 +1659,7 @@ textarea {
 .add-comment-button,
 .options-button,
 .variant-button,
-.another-button,
+.repeat-button,
 .delete-button,
 .category-toggle,
 .jump-bar {
@@ -1670,7 +1670,7 @@ textarea {
 .button:active,
 .language-button:active,
 .variant-button:active,
-.another-button:active,
+.repeat-button:active,
 .jump-bar:active {
   transform: scale(0.97);
 }

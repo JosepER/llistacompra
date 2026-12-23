@@ -185,7 +185,7 @@ test("with several kinds on the list, a change must say which", () => {
   assert.deepEqual(check([action({ op: "set", productId: "milk", quantity: 4 })], WHOLE).map(brief), [["change", "whole", 4]]);
 });
 
-// The same product with different comments ------------------------------------
+// The same product with different comments -----------------------------------
 
 /** Bread with a comment on the list. */
 const SLICED = { bread: { quantity: 2, variantId: "", comment: "sliced" } };

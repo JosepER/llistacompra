@@ -325,7 +325,7 @@ test("a product can be on the list again with another comment, never with the sa
   assert.deepEqual(sanitizeTicked({ [key]: { ...eggs, comment: "small" } }), { [key]: { ...eggs, comment: "small" } });
 });
 
-test("'Another' adds a line without a comment, once", () => {
+test("'Repeat' adds a line without a comment, once", () => {
   const start = { "milk-brick~whole": { quantity: 2, variantId: "whole", comment: "Pascual" } };
   const { ticked, key } = addAnotherLine(start, "milk-brick~whole");
   assert.equal(Object.keys(ticked).length, 2);

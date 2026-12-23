@@ -179,7 +179,7 @@ by side, with the generated list sticky on the right.
   The first kind chosen turns the "Any type" row into that kind, keeping
   its quantity and comment; tapping a chosen kind takes its row off, and
   taking off the last one goes back to "Any type". Tapping "Any type"
-  replaces the kinds with one row. Unticking a row takes off only that
+  replaces the kinds with one row (rows with different comments stay). Unticking a row takes off only that
   kind. The buttons are folded by default (open ones are only remembered
   for the visit) and sit under the product's last row. Only products with
   `variants` in the catalogue (section 7.1) show the button. The variant
@@ -193,6 +193,14 @@ by side, with the generated list sticky on the right.
   text, and closes again if left empty and Enter is pressed. Max 80
   characters. Comments are sent exactly
   as typed (they are not translated).
+- **The same product again** (owner's request, 2026-12-23): a product can
+  be on the list several times when the kind **or the comment** differs,
+  such as `Bin bags (organic)` and `Bin bags (normal)`; each has its own
+  row and quantity. "Repeat", next to the comment field, adds a row of the
+  same kind and puts the cursor in its comment (or goes to the row without
+  a comment, if there is one). Two rows never say the same: when a comment
+  is changed into that of another row (ignoring capitals and accents), the
+  two become one and their quantities are added.
 - Unticking a row resets its quantity to 1, its variant to "Any type"
   and clears its comment.
 - Ticks, quantities, variants and comments are saved in `localStorage`, so closing the
@@ -257,8 +265,9 @@ Rules:
   compra" / "Lista de la compra").
 - Products grouped by category; the category name in WhatsApp bold
   (`*...*`). Only categories with ticked products appear.
-- One product per line, starting with `- `. Each kind of a product is a
-  line of its own, "Any type" first and then in catalogue order.
+- One product per line, starting with `- `. Each kind and comment of a
+  product is a line of its own, "Any type" first and then in catalogue
+  order.
 - Quantity: when it is more than 1, write it before the name as `N × `
   (`- 3 × Carbassons`). When it is 1, leave it out (`- Pastanagues`).
 - Variant: when one is chosen, add it after the name and a comma, in the
@@ -371,9 +380,9 @@ without an account; only where it is kept differs.
 - Each saved list shows its name, item count and its first five product
   names, with two buttons:
   - **Add to my list**: adds its lines that are not on the list yet. Lines
-    already there keep their own quantity and comment. Another kind of a
-    product on the list is added; "Any type" and a kind of the same product
-    count as the same thing, so milk is not listed next to whole milk.
+    already there keep their own quantity. A product on the list with
+    another kind or comment is added; a saved line with neither ("milk")
+    counts as there when any line of that product is.
   - **Replace my list**: empties the current list first, then adds it.
 
   Both close the sheet and show "3 added to your list" (", 2 were already
@@ -462,7 +471,7 @@ Field notes:
 | Key | Content |
 |---|---|
 | `llistacompra.catalogue` | The catalogue, same format as 7.1 |
-| `llistacompra.ticked` | Lines of the list, keyed by product id, or by `productId~variantId` when a kind was chosen: `{ "milk-brick~whole": { "quantity": 2, "variantId": "whole", "comment": "" } }` (`variantId` is `""` for "Any type"; older entries, keyed by product id alone, are moved when read). Saved lists and the alpha's lists use the same keys |
+| `llistacompra.ticked` | Lines of the list, keyed by product id, by `productId~variantId` when a kind was chosen, and with a suffix when the same kind is there again with another comment (`bin-bags~~1x2y3z`; letters and digits made from the comment, so two phones adding the same write one line): `{ "milk-brick~whole": { "quantity": 2, "variantId": "whole", "comment": "" } }` (`variantId` is `""` for "Any type"; older entries, keyed by product id alone, are moved when read). Saved lists and the alpha's lists use the same keys |
 | `llistacompra.uiLanguage` | `"ca"`, `"es"` or `"en"` |
 | `llistacompra.listLanguage` | `"ca"`, `"es"` or `"en"` (language of the generated text) |
 | `llistacompra.settings` | `{ "groupByCategory": true }` |
@@ -594,6 +603,7 @@ same keys. Starting set:
 | `item.decrease` | Fewer | Menys | Menos |
 | `item.increase` | More | Més | Más |
 | `item.comment` | Comment (optional)… | Comentari (opcional)… | Comentario (opcional)… |
+| `item.repeat` | Repeat | Repeteix | Repetir |
 | `item.variantAny` | Any type | Qualsevol tipus | Cualquier tipo |
 | `item.variant` | Type of {name} | Tipus de {name} | Tipo de {name} |
 | `list.clear` | Clear ticks | Desmarca-ho tot | Desmarcar todo |
@@ -901,16 +911,23 @@ household is full. Only hashes of invite codes are stored.
   the `ANTHROPIC_API_KEY` secret the text still shows, with "Suggestions
   are not set up on the server yet." Logs hold model, tokens and timing,
   never the text.
-- Kinds by voice (owner's request, 2026-12-22): each kind is a line of its
-  own. "Normal garbage bags and two compost ones" adds two. "Add skimmed
+- Kinds and comments by voice (owner's requests, 2026-12-22 and
+  2026-12-23): each kind, and each comment, is a line of its own. "Normal garbage bags and two compost ones" adds two. "Add skimmed
   milk" with whole milk on the list adds a second line; "change the whole
   milk to skimmed" turns one into the other (and joins them, adding the
-  quantities, when both are there). A kind said for a product on the list
-  as "Any type" fills it in. "Remove the skimmed milk" takes off that line,
+  quantities, when both are there). **"Add" never changes a line that says
+  something else**: "add normal bin bags" with `Bin bags (organic)`, or
+  plain `Bin bags`, on the list adds a line. "Add milk" with whole milk on
+  the list is already there. Claude sees the lines of the list numbered and
+  says which one a change or a removal is about. "Remove the skimmed milk" takes off that line,
   "remove the milk" proposes every kind. A change that does not say which
-  of several kinds it is about becomes "not sure" ("Milk is on the list in
-  several kinds. Say which one."). For a product without kinds, two notes
-  said together stay on one line: `3 × Bread (1 normal, 2 compost)`.
+  of several lines it is about becomes "not sure" ("Milk is on the list
+  more than once. Say which one.").
+- Phrase check: `npm run voice-check` in `server/` (or the Alpha workflow's
+  `voice-check`) says about 20 phrases in the three languages to the real
+  Claude with the shared catalogue, and compares the list each one leaves
+  with the one expected (`server/test/phrases/phrases.js`). Run it before
+  merging a change to voice.
 - **Voice first** (owner's request, 2026-12-12): with an account, a big
   "Use voice to add, change or remove items" button opens the page, above
   the search box. The first tap asks the browser for the microphone (its
@@ -1026,7 +1043,8 @@ of `admin.html`, in three tabs:
   (`POST logs/client-error`, only with an account), and the server keeps
   at most 10 a day per person.
 - **Voice**: each speech-to-text and suggestions request with who, what
-  was said, whether it worked, time and estimated cost; at the top the
+  was said, what was suggested, whether it worked, time and estimated
+  cost; at the top the
   requests and cost today and this month. Entries are kept 14 days
   (`voiceLogs`); daily totals are kept (`voiceDaily`).
 
