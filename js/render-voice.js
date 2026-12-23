@@ -2,11 +2,11 @@
  * DOM rendering of the suggested actions of a voice request
  * (docs/NEXT_STAGES_PLAN.md, 3.1). It only draws, with `createElement` and
  * `textContent` (the lines hold words people said); events live in
- * voice-input.js.
+ * voice-input.js and voice-feedback.js.
  * @module render-voice
  */
 
-import { describeVoiceLine, isActionLine } from "./voice.js";
+import { describeVoiceLine, FEEDBACK_REASONS, isActionLine, MAX_FEEDBACK_LENGTH } from "./voice.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -76,4 +76,55 @@ export function renderVoiceLines(list, lines, language, t, canApply) {
       ]);
     }),
   );
+}
+
+// Feedback -------------------------------------------------------------------
+
+/**
+ * The parts of the "That's not what I meant" form its owner needs.
+ * @typedef {object} FeedbackForm
+ * @property {HTMLInputElement} firstReason - First choice, to focus.
+ * @property {HTMLButtonElement} send - "Send" button.
+ * @property {HTMLButtonElement} cancel - "Cancel" button.
+ * @property {HTMLElement} status - Line for an error.
+ * @property {() => { reason: string, meant: string }} read - What was
+ *   filled in ("" for what was left out).
+ */
+
+/**
+ * Draw the "That's not what I meant" form: what went wrong, and what the
+ * person meant.
+ * @param {HTMLElement} container - Where it goes; replaced.
+ * @param {string} name - Prefix for the ids and the radio group (there are
+ *   two voice boxes on the page).
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {FeedbackForm} Its parts.
+ */
+export function renderVoiceFeedbackForm(container, name, t) {
+  const radios = FEEDBACK_REASONS.map((reason) =>
+    /** @type {HTMLInputElement} */ (createElement("input", { type: "radio", name: `${name}-reason`, value: reason })));
+  const meant = /** @type {HTMLTextAreaElement} */ (createElement("textarea", {
+    id: `${name}-meant`, rows: "2", maxlength: String(MAX_FEEDBACK_LENGTH), placeholder: t("voice.feedback.placeholder"),
+  }));
+  const send = /** @type {HTMLButtonElement} */ (createElement("button", { type: "button", class: "button primary" }, [t("voice.feedback.send")]));
+  const cancel = /** @type {HTMLButtonElement} */ (createElement("button", { type: "button", class: "button text" }, [t("common.cancel")]));
+  const status = createElement("p", { class: "voice-status", role: "status", "aria-live": "polite" });
+  container.replaceChildren(
+    createElement("fieldset", { class: "voice-feedback-form" }, [
+      createElement("legend", {}, [t("voice.feedback.question")]),
+      ...radios.map((radio) => createElement("label", { class: "voice-feedback-reason" }, [radio, t(`voice.feedback.reason.${radio.value}`)])),
+      createElement("label", { for: meant.id }, [t("voice.feedback.meant")]),
+      meant,
+      createElement("p", { class: "voice-line-note" }, [t("voice.feedback.privacy")]),
+      createElement("div", { class: "voice-feedback-actions" }, [send, cancel]),
+      status,
+    ]),
+  );
+  return {
+    firstReason: radios[0],
+    send,
+    cancel,
+    status,
+    read: () => ({ reason: radios.find((radio) => radio.checked)?.value ?? "", meant: meant.value.trim() }),
+  };
 }

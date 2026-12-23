@@ -8,8 +8,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describeError, shortWhere } from "../js/error-report.js";
-import { activitySentence, formatCost, KNOWN_EVENTS } from "../js/render-logs.js";
+import { activitySentence, feedbackText, formatCost, KNOWN_EVENTS } from "../js/render-logs.js";
 import { translate } from "../js/i18n.js";
+import { FEEDBACK_REASONS } from "../js/voice.js";
 
 // Fixtures -------------------------------------------------------------------
 
@@ -51,4 +52,12 @@ test("costs below a cent keep three decimals", () => {
   assert.equal(formatCost(0.006), "$0.006");
   assert.equal(formatCost(1.5), "$1.50");
   assert.equal(formatCost(0), "$0.00");
+});
+
+test("a report says why and what was meant, when the person told", () => {
+  assert.equal(feedbackText({ reason: "misheard", meant: "2 pears" }, t), "Not what they meant · words misheard · “2 pears”");
+  assert.equal(feedbackText({ reason: "", meant: "" }, t), "Not what they meant");
+  for (const reason of FEEDBACK_REASONS) {
+    assert.ok(EN[`logs.reason.${reason}`] && EN[`voice.feedback.reason.${reason}`], `missing texts for ${reason}`);
+  }
 });

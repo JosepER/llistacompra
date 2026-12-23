@@ -650,6 +650,7 @@ llistacompra/
 │   ├── household.js     # alpha: pure helpers (member initials)
 │   ├── render-account.js # alpha: DOM of the account card and chooser
 │   ├── voice-input.js   # alpha: "Use voice" (record, text, suggestions, apply)
+│   ├── voice-feedback.js # alpha: "That's not what I meant" under a voice answer
 │   ├── voice.js         # alpha: pure checks and words of voice suggestions
 │   ├── render-voice.js  # alpha: DOM of the suggested changes
 │   ├── admin.js         # alpha: admin page (admin.html)
@@ -963,6 +964,18 @@ household is full. Only hashes of invite codes are stored.
   2." Lines that only inform ("Already on the list", "Not sure") change
   nothing. "Use voice" in "Edit product list" still only shows its
   suggestions.
+- **"That's not what I meant"** (owner's request, 2026-12-23): under every
+  answer of both voice boxes, a quiet button to say it was misunderstood.
+  It stays after "Apply changes", since a mistake is often only seen on
+  the list, and goes away with the next recording. It opens a short form,
+  all optional: what went wrong ("It did not hear my words right" or "It
+  heard me, but suggested the wrong changes") and what the person meant
+  (300 characters). `POST voice/feedback` (`{ requestId, reason, meant }`)
+  adds it to that request's entry in the voice log, only for the person
+  who made it; `requestId` comes with the answers of `voice/transcribe`
+  and `voice/interpret`. The report changes nothing on the list, and
+  nothing is learnt from it automatically: the owner reads it (Logs →
+  Voice).
 - Ticks, quantities, variants and comments are saved on the device first
   and sent to the server; changes made offline are sent when the
   connection is back. Per item the newest change wins.
@@ -1045,7 +1058,9 @@ of `admin.html`, in three tabs:
 - **Voice**: each speech-to-text and suggestions request with who, what
   was said, what was suggested, whether it worked, time and estimated
   cost; at the top the
-  requests and cost today and this month. Entries are kept 14 days
+  requests and cost today and this month. A request someone reported with
+  "That's not what I meant" shows "Not what they meant", why and what they
+  meant; "Only misunderstood" lists just those. Entries are kept 14 days
   (`voiceLogs`); daily totals are kept (`voiceDaily`).
 
 Every API request also writes one JSON line to Cloudflare Workers Logs

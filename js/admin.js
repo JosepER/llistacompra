@@ -74,6 +74,8 @@ const dom = {
   logTabs: byId("log-tabs"),
   logKindField: byId("log-kind-field"),
   logKind: /** @type {HTMLSelectElement} */ (byId("log-kind")),
+  logReportedField: byId("log-reported-field"),
+  logReported: /** @type {HTMLInputElement} */ (byId("log-reported")),
   logSummary: byId("log-summary"),
   logs: byId("logs"),
   logsMore: /** @type {HTMLButtonElement} */ (byId("logs-more")),
@@ -209,7 +211,7 @@ async function loadLogs(older = false) {
   const paths = {
     activity: `admin/logs/activity?${before}&kind=${encodeURIComponent(dom.logKind.value)}`,
     errors: "admin/logs/errors",
-    voice: `admin/logs/voice?${before}`,
+    voice: `admin/logs/voice?${before}${dom.logReported.checked ? "&reported=1" : ""}`,
   };
   const body = await call("GET", paths[tab]);
   // The admin may have switched tabs while this loaded.
@@ -277,7 +279,7 @@ function drawProposals() {
  * @returns {void}
  */
 function drawLogs(olderPage = null) {
-  renderLogTabs(dom.logTabs, dom.logKindField, page.logTab);
+  renderLogTabs(dom.logTabs, { activity: dom.logKindField, voice: dom.logReportedField }, page.logTab);
   dom.logsMore.hidden = !page.logNext || page.logTab === "errors";
   if (!page.logs) return;
   const options = { language: page.language, t, append: Boolean(olderPage) };
@@ -289,7 +291,7 @@ function drawLogs(olderPage = null) {
     dom.logSummary.textContent = t("logs.errorTotal", { count: page.logs.total });
     renderErrors(dom.logs, page.logs.groups, page.language, t);
   } else {
-    renderVoice(dom.logSummary, dom.logs, { ...shown, today: page.logs.today, month: page.logs.month }, options);
+    renderVoice(dom.logSummary, dom.logs, { ...shown, today: page.logs.today, month: page.logs.month, reported: page.logs.reported }, options);
   }
 }
 
@@ -585,6 +587,7 @@ async function start() {
     loadLogs();
   });
   dom.logKind.addEventListener("change", () => loadLogs());
+  dom.logReported.addEventListener("change", () => loadLogs());
   dom.logsMore.addEventListener("click", () => loadLogs(true));
   byId("person-link-copy").addEventListener("click", async () => {
     const input = /** @type {HTMLInputElement} */ (byId("person-link-value"));

@@ -10,6 +10,7 @@
 
 import { ApiError, apiRequest } from "./api.js";
 import { renderVoiceLines } from "./render-voice.js";
+import { VoiceFeedback } from "./voice-feedback.js";
 import { describeBrowser, isActionLine, microphoneErrorKey } from "./voice.js";
 
 // Types ----------------------------------------------------------------------
@@ -138,6 +139,8 @@ export class VoiceInput {
     this.suggestStatus = byId(`${prefix}-suggest-status`);
     /** @type {HTMLButtonElement | null} */
     this.applyButton = hooks.onApply ? byId(`${prefix}-apply`) : null;
+    /** "That's not what I meant", under the result. */
+    this.feedback = new VoiceFeedback(byId(`${prefix}-feedback`), hooks.t);
     // With every change unticked there is nothing to apply.
     this.lines.addEventListener("change", () => {
       if (this.applyButton) {
@@ -183,9 +186,12 @@ export class VoiceInput {
 
   /**
    * Back to the start: stop recording, hide the last text.
+   * @param {{ keepFeedback?: boolean }} [options] - `keepFeedback` leaves
+   *   "That's not what I meant" on screen, with anything typed in it.
    * @returns {void}
    */
-  reset() {
+  reset({ keepFeedback = false } = {}) {
+    if (!keepFeedback) this.feedback.hide();
     this.requestNumber += 1;
     this.stopRecorder(false);
     this.button.disabled = false;
@@ -270,6 +276,7 @@ export class VoiceInput {
       }
     });
     this.recorder = recorder;
+    this.feedback.hide();
     this.result.hidden = true;
     this.suggestions.hidden = true;
     this.suggestStatus.textContent = "";
@@ -340,7 +347,11 @@ export class VoiceInput {
       this.text.textContent = body.text;
       this.result.hidden = false;
       this.status.textContent = "";
-      await this.suggest(body.text, number);
+      const suggestionId = await this.suggest(body.text, number);
+      if (number !== this.requestNumber) return;
+      // Without suggestions (Claude failed), what was heard can still be
+      // wrong: report the transcription.
+      this.feedback.offer(suggestionId ?? body.requestId ?? null);
     } catch (error) {
       if (number !== this.requestNumber) return;
       const code = error instanceof ApiError ? error.code : "";
@@ -355,7 +366,8 @@ export class VoiceInput {
    * failure here keeps the text on screen, with its own message.
    * @param {string} text - What was said.
    * @param {number} number - Request number, to drop late answers.
-   * @returns {Promise<void>}
+   * @returns {Promise<string | null>} Id of the logged request, for a
+   *   report, or null when it failed.
    */
   async suggest(text, number) {
     const { t, getLanguage } = this.hooks;
@@ -363,21 +375,24 @@ export class VoiceInput {
     this.suggestStatus.textContent = t("voice.suggesting");
     try {
       const { body } = await apiRequest("POST", "voice/interpret", { text, language });
-      if (number !== this.requestNumber) return;
+      const requestId = body.requestId ?? null;
+      if (number !== this.requestNumber) return requestId;
       renderVoiceLines(this.lines, body.lines, language, t, this.applyButton !== null);
       this.suggestions.hidden = false;
       if (!this.applyButton) {
         this.suggestStatus.textContent = t("voice.notApplied");
-        return;
+        return requestId;
       }
       this.pending = body.lines.filter(isActionLine);
       this.applyButton.hidden = this.pending.length === 0;
       this.applyButton.disabled = false;
       this.suggestStatus.textContent = this.pending.length > 0 ? t("voice.checkThenApply") : "";
+      return requestId;
     } catch (error) {
-      if (number !== this.requestNumber) return;
+      if (number !== this.requestNumber) return null;
       const code = error instanceof ApiError ? error.code : "";
       this.suggestStatus.textContent = KNOWN_ERRORS.has(code) ? t(`voice.errors.${code}`) : t("errors.generic");
+      return null;
     }
   }
 
@@ -407,7 +422,8 @@ export class VoiceInput {
     try {
       const count = await onApply(chosen);
       if (number !== this.requestNumber) return;
-      this.reset();
+      // A mistake is often only seen once it is on the list.
+      this.reset({ keepFeedback: true });
       this.status.textContent = t("voice.applied", { count });
     } catch {
       if (number !== this.requestNumber) return;

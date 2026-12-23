@@ -1892,6 +1892,79 @@ textarea {
   margin-top: 8px;
 }
 
+/* "That's not what I meant": a quiet button that opens a short form. */
+.voice-feedback {
+  margin-top: 8px;
+}
+
+.voice-feedback-form {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.voice-feedback-form legend {
+  float: left;
+  padding: 0;
+  font-weight: 700;
+}
+
+.voice-feedback-form p {
+  margin: 0;
+}
+
+.voice-feedback-form .voice-status:empty {
+  display: none;
+}
+
+.voice-feedback-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  resize: vertical;
+}
+
+.voice-feedback-reason,
+.log-reported {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-size);
+  cursor: pointer;
+}
+
+.voice-feedback-reason input,
+.log-reported input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.log-reported[hidden] {
+  display: none;
+}
+
+.voice-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.log-feedback {
+  color: var(--color-danger);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
 /* Reduced motion ---------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
