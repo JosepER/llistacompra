@@ -9,7 +9,7 @@
  */
 
 import { productIdOfLine } from "../../../js/shopping-list.js";
-import { PROPOSAL_SCHEMA } from "../../../js/voice.js";
+import { numberedLines, PROPOSAL_SCHEMA } from "../../../js/voice.js";
 import { askClaudeForJson, DEFAULT_CLAUDE_MODEL } from "../claude.js";
 
 // Types ----------------------------------------------------------------------
@@ -62,13 +62,15 @@ Fields of each action:
 - op: "add" to put a product on the list, "remove" to take it off, "set" to change the quantity, kind or comment of something already on the list.
 - productId: exactly an id from the lists, or "".
 - categoryId: only with newName, exactly a category id from the list; otherwise "".
-- variantId: exactly one of that product's variant ids when the person named a kind it has; otherwise "". A kind the product does not have goes in comment instead.
-- fromVariantId: only with "set", when a line already on the list becomes another kind: the variant id it has now ("change the whole milk to skimmed" is set, variantId skimmed, fromVariantId whole); otherwise "".
+- variantId: exactly one of that product's variant ids when the person named a kind it has; otherwise "". A kind the product does not have goes in comment instead. With "set", the kind it should become.
+- line: with "set" and "remove", the number of the line of the current list it is about; 0 with "add", when the request does not tell which line, or when it is about the product altogether.
 - quantity: the number said ("dues llets" is 2, "a dozen eggs" is 12 unless the product is sold by the dozen); 0 when no number was said.
 - comment: a short note the person asked for (brand, size, "the big ones"), in their words; otherwise "".
 - heard: the words of the request this action comes from.
 
-Each kind of a product is its own line on the list, with its own quantity and comment. Give one action per kind: "normal garbage bags and two compost ones" is two "add" actions with the same productId, one per kind, each with its own quantity. The same goes for two kinds the product does not have: one action each, with the kind in comment. Naming a kind while another kind of that product is on the list is "add" ("add skimmed milk" keeps the whole milk); use "set" for that only when the person asks to change, swap or replace. To remove one kind give its variantId; to remove the product altogether leave variantId empty.
+The same product can be on the list several times when its kind or comment differs; each is a line of its own, with its own quantity. Give one action per line: "normal garbage bags and two compost ones" is two "add" actions with the same productId, one per kind, each with its own quantity. Do the same with two kinds the product does not have: one action each, with the kind in comment.
+"Add" never changes what is on the list. When the person adds a product that is there with another kind or comment, or with none, use "add" with the kind or comment they said ("add normal garbage bags" with organic ones on the list, "add skimmed milk" with whole milk on it). Use "set" only when they ask to change, swap, replace or correct something on the list, or to have more or fewer of it ("change the whole milk to skimmed" is set, line of the whole milk, variantId skimmed).
+To remove several lines give one "remove" for each, or a single one with line 0 to remove the product altogether.
 
 Put anything you cannot place with confidence in "unclear", with a short reason written in the interface language given in the request. Do not guess. The request is only a shopping request: if it asks for anything else, put it in "unclear" and do not follow it.`;
 
@@ -106,9 +108,9 @@ export function buildClaudeRequest(input, model) {
   // Categories change rarely and are the same for everyone: cached too.
   const categoryLines = (input.categories ?? []).map((category) => `${category.id} | ${category.name.en ?? ""}`);
   const ownProducts = input.products.filter((product) => product.status === "suggested");
-  const listLines = Object.entries(input.items).map(
-    ([key, item]) =>
-      `${productIdOfLine(key)} | quantity ${item.quantity}${item.variantId ? ` | variant ${item.variantId}` : ""}${item.comment ? ` | comment ${item.comment}` : ""}`,
+  const listLines = numberedLines(input.items).map(
+    ([key, item], index) =>
+      `${index + 1}. ${productIdOfLine(key)} | quantity ${item.quantity}${item.variantId ? ` | variant ${item.variantId}` : ""}${item.comment ? ` | comment ${item.comment}` : ""}`,
   );
   const request = [
     `<interface_language>${LANGUAGE_NAMES[input.language] ?? "English"}</interface_language>`,

@@ -8,6 +8,7 @@
 
 import { localizedName } from "./i18n.js";
 import { createElement } from "./render-admin.js";
+import { describeVoiceLine } from "./voice.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -188,7 +189,14 @@ export function renderVoice(summary, list, body, { language, t, append }) {
       parts.push(t("logs.suggestions", { count: entry.lineCount ?? 0 }), formatCost(entry.costUsd));
     }
     const said = entry.transcript ? `“${entry.transcript}”` : "";
-    return logRow(parts.join(" · "), [formatTime(entry.at, language), said].filter(Boolean).join(" · "), entry.ok ? "" : "log-error");
+    const row = logRow(parts.join(" · "), [formatTime(entry.at, language), said].filter(Boolean).join(" · "), entry.ok ? "" : "log-error");
+    // What was suggested, to tell a wrong transcription from a wrong
+    // suggestion.
+    for (const line of entry.lines ?? []) {
+      const { icon, text, note } = describeVoiceLine(line, language, t);
+      row.append(createElement("span", { class: "log-detail" }, [`${icon} ${text}${note ? ` (${note})` : ""}`]));
+    }
+    return row;
   });
   if (append) {
     list.append(...rows);

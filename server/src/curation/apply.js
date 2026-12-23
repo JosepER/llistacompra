@@ -9,7 +9,7 @@
 
 import { validateProduct } from "../../../js/catalogue.js";
 import { SUPPORTED_LANGUAGES } from "../../../js/i18n.js";
-import { clampQuantity, lineKey, productIdOfLine, rekeyLines } from "../../../js/shopping-list.js";
+import { clampQuantity, findSameLine, keyForItem, lineSuffix, productIdOfLine, rekeyLines } from "../../../js/shopping-list.js";
 import { HttpError } from "../http.js";
 import { audit } from "../log.js";
 import { col, isSafeProductId, loadCategories, toAppProduct } from "../store.js";
@@ -135,15 +135,17 @@ function moveLines(items, duplicateId, into, variantId) {
   /** @type {Record<string, Doc>} */
   const moved = {};
   for (const oldKey of removedKeys) {
-    const item = items[oldKey];
-    const hasKind = (into.variants ?? []).some((/** @type {Doc} */ variant) => variant.id === item.variantId);
-    const newVariantId = variantId || (hasKind ? item.variantId : "");
-    const key = lineKey(into._id, newVariantId);
-    if (item.removed || key in current) {
+    const old = items[oldKey];
+    if (old.removed) {
       continue;
     }
-    const quantity = moved[key] ? clampQuantity(moved[key].quantity + item.quantity) : item.quantity;
-    moved[key] = { ...item, ...moved[key], quantity, variantId: newVariantId };
+    const hasKind = (into.variants ?? []).some((/** @type {Doc} */ variant) => variant.id === old.variantId);
+    const item = { ...old, variantId: variantId || (hasKind ? old.variantId : "") };
+    if (findSameLine(current, into._id, item) !== null) {
+      continue;
+    }
+    const key = keyForItem({ ...current, ...moved }, into._id, item, lineSuffix(oldKey));
+    moved[key] = moved[key] ? { ...moved[key], quantity: clampQuantity(moved[key].quantity + item.quantity) } : item;
   }
   return { removedKeys, moved };
 }
@@ -203,11 +205,12 @@ export async function mergeProducts(db, now, duplicateId, intoId, { user, via = 
     }
   }
 
-  // A list can hold one line per kind of the duplicate.
-  const duplicateKeys = ["", ...(duplicate.variants ?? []).map((/** @type {Doc} */ variant) => variant.id)]
-    .map((id) => lineKey(duplicateId, id));
-  const hasDuplicate = { $or: duplicateKeys.map((key) => ({ [`items.${key}`]: { $exists: true } })) };
-  const lists = await col(db, "lists").find(hasDuplicate).toArray();
+  // A list can hold several lines of the duplicate, and a query cannot ask
+  // for keys that start with its id. There is one short list per household
+  // and merging is rare, so all of them are read.
+  const hasDuplicate = (/** @type {Doc} */ list) =>
+    Object.keys(list.items ?? {}).some((key) => productIdOfLine(key) === duplicateId);
+  const lists = (await col(db, "lists").find({}).toArray()).filter(hasDuplicate);
   for (const list of lists) {
     const { removedKeys, moved } = moveLines(list.items, duplicateId, into, variantId);
     /** @type {Doc} */
@@ -217,7 +220,7 @@ export async function mergeProducts(db, now, duplicateId, intoId, { user, via = 
 
   // Saved lists follow the merge too, so loading one ticks the product
   // the household now has.
-  const savedLists = await col(db, "savedLists").find(hasDuplicate).toArray();
+  const savedLists = (await col(db, "savedLists").find({}).toArray()).filter(hasDuplicate);
   for (const saved of savedLists) {
     const { removedKeys, moved } = moveLines(saved.items, duplicateId, into, variantId);
     /** @type {Doc} */

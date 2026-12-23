@@ -245,6 +245,7 @@ async function listVoice(ctx) {
       ms: entry.ms,
       transcript: entry.transcript,
       lineCount: entry.lineCount ?? null,
+      lines: entry.lines ?? [],
       costUsd: entry.costUsd ?? 0,
     })),
     next: entries.length === LOG_PAGE_SIZE ? entries[entries.length - 1].at : null,

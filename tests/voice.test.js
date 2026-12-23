@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkProposal, describeVoiceLine, describeBrowser, isActionLine, microphoneErrorKey } from "../js/voice.js";
+import { applyLines, checkProposal, describeVoiceLine, describeBrowser, isActionLine, microphoneErrorKey } from "../js/voice.js";
 import { translate } from "../js/i18n.js";
 
 // Fixtures -------------------------------------------------------------------
@@ -30,7 +30,7 @@ const CHECKLIST = ["milk", "bread"];
  * @returns {object} Action.
  */
 function action(fields) {
-  return { op: "add", productId: "", newName: "", categoryId: "", variantId: "", fromVariantId: "", quantity: 0, comment: "", heard: "", ...fields };
+  return { op: "add", productId: "", newName: "", categoryId: "", variantId: "", line: 0, quantity: 0, comment: "", heard: "", ...fields };
 }
 
 /**
@@ -148,9 +148,9 @@ const brief = (line) => [line.kind, line.item?.variantId, line.item?.quantity];
 test("two kinds in one request are two lines", () => {
   const said = [action({ productId: "milk", variantId: "whole" }), action({ productId: "milk", variantId: "skimmed", quantity: 2 })];
   assert.deepEqual(check(said).map(brief), [["add", "whole", 1], ["add", "skimmed", 2]]);
-  // With "Milk" on the list, the first kind says which, the second is new.
+  // "Milk" on the list stays: adding never changes what is there.
   const any = { milk: { quantity: 1, variantId: "", comment: "" } };
-  assert.deepEqual(check(said, any).map(brief), [["change", "whole", 1], ["add", "skimmed", 2]]);
+  assert.deepEqual(check(said, any).map(brief), [["add", "whole", 1], ["add", "skimmed", 2]]);
 });
 
 test("adding another kind keeps the one on the list", () => {
@@ -158,13 +158,14 @@ test("adding another kind keeps the one on the list", () => {
 });
 
 test("changing a kind moves its line, and joins one already there", () => {
-  const swap = action({ op: "set", productId: "milk", variantId: "skimmed", fromVariantId: "whole" });
+  const swap = action({ op: "set", productId: "milk", variantId: "skimmed", line: 1 });
   const [moved] = check([swap], WHOLE);
   assert.deepEqual(brief(moved), ["change", "skimmed", 2]);
   assert.equal(moved.previous.variantId, "whole");
-  assert.deepEqual(check([swap], BOTH).map(brief), [["change", "skimmed", 3]]);
+  // Lines are numbered by key: skimmed is 1, whole is 2.
+  assert.deepEqual(check([{ ...swap, line: 2 }], BOTH).map(brief), [["change", "skimmed", 3]]);
   // "Change the milk to skimmed": the only milk there is.
-  assert.deepEqual(check([{ ...swap, fromVariantId: "" }], WHOLE).map(brief), [["change", "skimmed", 2]]);
+  assert.deepEqual(check([{ ...swap, line: 0 }], WHOLE).map(brief), [["change", "skimmed", 2]]);
 });
 
 test("removing takes off the kind said, or every kind", () => {
@@ -184,11 +185,82 @@ test("with several kinds on the list, a change must say which", () => {
   assert.deepEqual(check([action({ op: "set", productId: "milk", quantity: 4 })], WHOLE).map(brief), [["change", "whole", 4]]);
 });
 
-test("a product without kinds keeps both notes on one line", () => {
+// The same product with different comments ------------------------------------
+
+/** Bread with a comment on the list. */
+const SLICED = { bread: { quantity: 2, variantId: "", comment: "sliced" } };
+
+/**
+ * What the list says after the suggestions are applied.
+ * @param {object[]} actions - Proposed actions.
+ * @param {Record<string, any>} items - Current list.
+ * @returns {string[]} "quantity product kind comment" of each line, sorted.
+ */
+function listAfter(actions, items) {
+  return Object.entries(applyLines(items, check(actions, items)))
+    .map(([key, item]) => [item.quantity, key.split("~")[0], item.variantId, item.comment].filter(Boolean).join(" ")).sort();
+}
+
+test("two comments of one product are two lines", () => {
   const said = [action({ productId: "bread", comment: "normal" }), action({ productId: "bread", comment: "compost", quantity: 2 })];
-  const [line, ...others] = check(said);
-  assert.equal(others.length, 0);
-  assert.deepEqual(line.item, { quantity: 3, variantId: "", comment: "1 normal, 2 compost" });
+  assert.deepEqual(listAfter(said, {}), ["1 bread normal", "2 bread compost"]);
+});
+
+test("adding with another comment never replaces what is on the list", () => {
+  const normal = action({ productId: "bread", comment: "normal" });
+  assert.deepEqual(check([normal], SLICED).map((line) => line.kind), ["add"]);
+  assert.deepEqual(listAfter([normal], SLICED), ["1 bread normal", "2 bread sliced"]);
+  // Said with other capitals it is the same line; without a comment, the
+  // only one there is.
+  assert.equal(check([action({ productId: "bread", comment: "Sliced" })], SLICED)[0].kind, "already");
+  assert.equal(check([action({ productId: "bread" })], SLICED)[0].kind, "already");
+  // The plain line stays next to the one with a comment.
+  const plain = { bread: { quantity: 1, variantId: "", comment: "" } };
+  assert.deepEqual(listAfter([normal], plain), ["1 bread", "1 bread normal"]);
+});
+
+test("a change and a removal go to the line with the number given", () => {
+  const items = { ...SLICED, "bread~~x": { quantity: 1, variantId: "", comment: "rye" } };
+  assert.deepEqual(listAfter([action({ op: "set", productId: "bread", line: 2, quantity: 5 })], items), ["2 bread sliced", "5 bread rye"]);
+  assert.deepEqual(listAfter([action({ op: "remove", productId: "bread", line: 1 })], items), ["1 bread rye"]);
+  assert.deepEqual(listAfter([action({ op: "remove", productId: "bread", comment: "rye" })], items), ["2 bread sliced"]);
+  assert.deepEqual(listAfter([action({ op: "remove", productId: "bread" })], items), []);
+  // A number of another product, or of no line, is not trusted.
+  assert.equal(check([action({ op: "set", productId: "bread", line: 9, quantity: 5 })], items)[0].reason, "whichKind");
+  assert.equal(check([action({ op: "set", productId: "milk", line: 1, quantity: 5 })], items)[0].kind, "add");
+  assert.equal(check([action({ op: "remove", productId: "bread", comment: "white" })], items)[0].reason, "whichKind");
+});
+
+test("changing a comment into one already there joins the lines", () => {
+  const items = { ...SLICED, "bread~~x": { quantity: 1, variantId: "", comment: "rye" } };
+  assert.deepEqual(listAfter([action({ op: "set", productId: "bread", line: 2, comment: "sliced" })], items), ["3 bread sliced"]);
+});
+
+test("one request can move a line and add another in its place", () => {
+  const said = [
+    action({ op: "set", productId: "milk", line: 1, variantId: "skimmed" }),
+    action({ productId: "milk", variantId: "whole" }),
+  ];
+  assert.deepEqual(listAfter(said, WHOLE), ["1 milk whole", "2 milk skimmed"]);
+  // Two things about one line are one suggestion.
+  const twice = [action({ op: "set", productId: "milk", line: 1, quantity: 4 }), action({ op: "set", productId: "milk", line: 1, comment: "big" })];
+  assert.equal(check(twice, WHOLE).length, 1);
+  assert.deepEqual(listAfter(twice, WHOLE), ["4 milk whole big"]);
+});
+
+test("adding and then removing in one request leaves nothing", () => {
+  assert.deepEqual(check([action({ productId: "bread" }), action({ op: "remove", productId: "bread" })]), []);
+});
+
+test("applying works when a suggestion was left out or the list changed", () => {
+  const lines = check([
+    action({ op: "set", productId: "milk", line: 1, variantId: "skimmed" }),
+    action({ productId: "milk", variantId: "whole", quantity: 3 }),
+  ], WHOLE);
+  // Without the change, the whole milk is still there: one line, not two.
+  assert.deepEqual(applyLines(WHOLE, lines.slice(1)), { "milk~whole": { quantity: 3, variantId: "whole", comment: "" } });
+  // The line to change was unticked by someone else meanwhile.
+  assert.deepEqual(applyLines({}, lines.slice(0, 1)), { "milk~skimmed": { quantity: 2, variantId: "skimmed", comment: "" } });
 });
 
 // Display --------------------------------------------------------------------

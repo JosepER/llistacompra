@@ -14,7 +14,7 @@ import { ApiError, apiRequest, detectBackend, keyFromPastedLink, NetworkError, r
 import { addProduct, findProductByName, leaveOutTagged, setCategoryChosen, toExportFile } from "./catalogue.js";
 import { memberInitials } from "./household.js";
 import { renderAccountCard, renderCategoryChooser, renderDevices, renderProductChooser } from "./render-account.js";
-import { lineKey, productIdOfLine, sanitizeTicked, setTickedItem } from "./shopping-list.js";
+import { keyForItem, lineSuffix, listDifferences, productIdOfLine, sanitizeTicked, setTickedItem } from "./shopping-list.js";
 import {
   clearAccountCache,
   hasGuestData,
@@ -26,6 +26,7 @@ import {
   wasBringOffered,
 } from "./state.js";
 import { ListSync } from "./sync.js";
+import { applyLines, isActionLine } from "./voice.js";
 import { VoiceInput } from "./voice-input.js";
 
 // Types ----------------------------------------------------------------------
@@ -491,25 +492,11 @@ export class AccountSession {
     const language = this.app.getState().uiLanguage;
     let { catalogue } = this.app.getState();
     const known = new Set(catalogue.products.map((product) => product.id));
-    // Lines that go are applied before the ones that stay: changing the kind
-    // of a line removes one key, which another change may be writing.
-    /** @type {[string, null][]} */
-    const removals = [];
-    /** @type {[string, TickedItem][]} */
-    const additions = [];
-    let appliedCount = 0;
+    /** @type {import("./voice.js").VoiceLine[]} */
+    const ready = [];
     // One at a time, in the order said: few lines, and a failure stops
     // before the list changes.
     for (const line of lines) {
-      if (line.kind === "remove" && line.productId) {
-        removals.push([lineKey(line.productId, line.item?.variantId ?? ""), null]);
-        appliedCount += 1;
-        continue;
-      }
-      if (!line.item) {
-        continue;
-      }
-      let productId = line.productId ?? "";
       if (line.kind === "new") {
         const categoryId = line.categoryId || "other";
         const name = line.newName ?? "";
@@ -519,41 +506,31 @@ export class AccountSession {
         if (!product) {
           continue;
         }
-        productId = product.id;
-        if (!known.has(productId)) {
+        if (!known.has(product.id)) {
           catalogue = addProduct(catalogue, product);
-          known.add(productId);
+          known.add(product.id);
         }
-      } else if (line.kind === "add" || line.kind === "change") {
-        if (!known.has(productId)) {
-          const { body } = await this.call("POST", `checklist/${encodeURIComponent(productId)}`);
-          catalogue = addProduct(catalogue, body.product);
-          known.add(productId);
-        }
-      } else {
+        ready.push({ ...line, kind: "add", productId: product.id });
         continue;
       }
-      const { quantity, variantId, comment } = line.item;
-      const key = lineKey(productId, variantId);
-      const previousKey = line.previous ? lineKey(productId, line.previous.variantId) : key;
-      if (previousKey !== key) {
-        // Changing the kind moves the line to another key.
-        removals.push([previousKey, null]);
+      if (!isActionLine(line) || !line.productId) {
+        continue;
       }
-      additions.push([key, { quantity, variantId, comment }]);
-      appliedCount += 1;
+      if (line.kind !== "remove" && !known.has(line.productId)) {
+        const { body } = await this.call("POST", `checklist/${encodeURIComponent(line.productId)}`);
+        catalogue = addProduct(catalogue, body.product);
+        known.add(line.productId);
+      }
+      ready.push(line);
     }
-    const changes = [...removals, ...additions];
     // Read the list again: it may have changed while products were added.
-    let { ticked } = this.app.getState();
-    for (const [key, item] of changes) {
-      ticked = setTickedItem(ticked, key, item);
-    }
+    const before = this.app.getState().ticked;
+    const ticked = applyLines(before, ready);
     this.app.applyRemote({ catalogue, ticked });
-    for (const [key, item] of changes) {
+    for (const [key, item] of listDifferences(before, ticked)) {
       this.itemChanged(key, item);
     }
-    return appliedCount;
+    return ready.length;
   }
 
   /**
@@ -626,7 +603,7 @@ export class AccountSession {
     for (const [oldKey, item] of Object.entries(stored.ticked)) {
       const productId = idMap[productIdOfLine(oldKey)];
       if (productId) {
-        const key = lineKey(productId, item.variantId);
+        const key = keyForItem(ticked, productId, item, lineSuffix(oldKey));
         this.itemChanged(key, item);
         ticked[key] = item;
       }

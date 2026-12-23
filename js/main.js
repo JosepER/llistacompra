@@ -43,13 +43,16 @@ import {
   renderTranslationFields,
 } from "./render.js";
 import {
+  addAnotherLine,
   buildShoppingListText,
   clampQuantity,
   MAX_COMMENT_LENGTH,
   NEW_TICKED_ITEM,
   pruneTicked,
   setTickedItem,
+  joinRepeatedLine,
   linesOfProduct,
+  listDifferences,
   productIdOfLine,
   tickedProductIds,
   toggleVariant,
@@ -115,6 +118,10 @@ import {
 // Constants ------------------------------------------------------------------
 
 const TOAST_DURATION_MS = 5000;
+
+/** Pause before two lines with the same comment become one: the tap that
+ * left the comment field must land before the rows move. */
+const JOIN_LINES_DELAY_MS = 400;
 
 // DOM elements ---------------------------------------------------------------
 
@@ -561,6 +568,49 @@ function setComment(key, comment) {
 }
 
 /**
+ * Put a ticked product on the list again, and open the comment of the new
+ * line to say what is different about it.
+ * @param {string} key - Line to repeat.
+ * @returns {void}
+ */
+function addAnother(key) {
+  if (!state.ticked[key]) {
+    return;
+  }
+  const before = state.ticked;
+  const result = addAnotherLine(before, key);
+  updateState({ ticked: result.ticked });
+  sendListDifferences(before, result.ticked);
+  openComment(result.key);
+  renderShoppingList();
+}
+
+/**
+ * After a comment was typed: if another line of the product says the same,
+ * make them one.
+ * @param {string} key - Line edited.
+ * @returns {void}
+ */
+function joinIfRepeated(key) {
+  window.setTimeout(() => {
+    const active = /** @type {HTMLElement | null} */ (document.activeElement);
+    // Still typing somewhere in the list: wait for the next change.
+    if (active?.dataset.action === "comment" && active.dataset.lineKey === key) {
+      return;
+    }
+    const before = state.ticked;
+    const ticked = joinRepeatedLine(before, key);
+    if (ticked === before) {
+      return;
+    }
+    updateState({ ticked });
+    sendListDifferences(before, ticked);
+    renderChecklistKeepingFocus();
+    renderShoppingList();
+  }, JOIN_LINES_DELAY_MS);
+}
+
+/**
  * Delete a product from the catalogue (and its list lines), with undo.
  * @param {string} productId - Product id.
  * @returns {void}
@@ -945,6 +995,8 @@ function wireEvents() {
       toggleProduct(target.key, /** @type {HTMLInputElement} */ (target.element).checked);
     } else if (target?.action === "quantity") {
       setQuantity(target.key, /** @type {HTMLInputElement} */ (target.element).value);
+    } else if (target?.action === "comment") {
+      joinIfRepeated(target.key);
     }
   });
 
@@ -982,6 +1034,8 @@ function wireEvents() {
       deleteProduct(target.productId);
     } else if (target?.action === "add-comment") {
       openComment(target.key);
+    } else if (target?.action === "another") {
+      addAnother(target.key);
     } else if (target?.action === "options") {
       toggleOptions(target.productId);
     } else if (target?.action === "variant") {
@@ -1182,15 +1236,8 @@ function sendListDifferences(before, after) {
   if (!account) {
     return;
   }
-  for (const key of Object.keys(before)) {
-    if (!(key in after)) {
-      account.itemChanged(key, null);
-    }
-  }
-  for (const [key, item] of Object.entries(after)) {
-    if (JSON.stringify(before[key]) !== JSON.stringify(item)) {
-      account.itemChanged(key, item);
-    }
+  for (const [key, item] of listDifferences(before, after)) {
+    account.itemChanged(key, item);
   }
 }
 

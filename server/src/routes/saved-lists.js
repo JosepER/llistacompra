@@ -20,7 +20,7 @@ import {
   savedListNameKey,
   sortSavedLists,
 } from "../../../js/saved-lists.js";
-import { lineKey, productIdOfLine } from "../../../js/shopping-list.js";
+import { lineKey, lineSuffix, productIdOfLine } from "../../../js/shopping-list.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -212,7 +212,7 @@ export async function copySavedLists(db, fromId, toId, idMap, now) {
     const items = Object.fromEntries(
       Object.entries(sanitizeSavedListItems(doc.items)).map(([key, item]) => {
         const productId = productIdOfLine(key);
-        return [lineKey(idMap[productId] ?? productId, item.variantId), item];
+        return [lineKey(idMap[productId] ?? productId, item.variantId, lineSuffix(key)), item];
       }),
     );
     await col(db, "savedLists").insertOne({ ...doc, _id: randomId(), householdId: toId, items, createdAt: now, updatedAt: now });

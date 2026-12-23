@@ -11,7 +11,7 @@
 
 import { buildHouseholdCatalogue } from "../../js/catalogue.js";
 import { SUPPORTED_LANGUAGES } from "../../js/i18n.js";
-import { lineKey, productIdOfLine, rekeyLines } from "../../js/shopping-list.js";
+import { lineKey, lineSuffix, productIdOfLine, rekeyLines } from "../../js/shopping-list.js";
 import { COLLECTIONS } from "./db/indexes.js";
 import { randomId, randomKey, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
@@ -245,14 +245,14 @@ async function moveLinesToTheirKeys(db, list, now) {
   const items = list.items ?? {};
   // "Unticked" markers have no variant: they stay under the key they are for.
   const active = Object.entries(items).filter(([, item]) => !item.removed);
-  const oldKeys = active.filter(([key, item]) => lineKey(productIdOfLine(key), item.variantId ?? "") !== key).map(([key]) => key);
+  const oldKeys = active.filter(([key, item]) => lineKey(productIdOfLine(key), item.variantId ?? "", lineSuffix(key)) !== key).map(([key]) => key);
   if (oldKeys.length === 0) {
     return list;
   }
   /** @type {Doc} */
   const update = { $unset: {}, $set: { updatedAt: now }, $inc: { version: 1 } };
   for (const key of oldKeys) {
-    const newKey = lineKey(productIdOfLine(key), items[key].variantId);
+    const newKey = lineKey(productIdOfLine(key), items[key].variantId, lineSuffix(key));
     update.$unset[`items.${key}`] = "";
     if (!(newKey in items)) {
       update.$set[`items.${newKey}`] = items[key];

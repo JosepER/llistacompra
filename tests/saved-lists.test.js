@@ -101,9 +101,9 @@ test("items can be replaced and a list removed", () => {
 test("adding a saved list keeps what is already on the list", () => {
   const saved = { id: "1", name: "Weekly", updatedAt: NOW, items: { eggs: item(12), "milk~whole": item(6, "whole"), gone: item(1) } };
   const result = loadSavedList({ milk: item(1, "", "today") }, saved, "add", new Set(["eggs", "milk", "bread"]));
-  assert.deepEqual(result.ticked, { milk: item(1, "", "today"), eggs: item(12) });
-  assert.deepEqual(result.added, ["eggs"]);
-  assert.deepEqual(result.already, ["milk~whole"]);
+  assert.deepEqual(result.ticked, { milk: item(1, "", "today"), eggs: item(12), "milk~whole": item(6, "whole") });
+  assert.deepEqual(result.added, ["eggs", "milk~whole"]);
+  assert.deepEqual(result.already, []);
   assert.deepEqual(result.missing, ["gone"]);
 });
 
@@ -114,6 +114,14 @@ test("adding a saved list adds other kinds of a product on the list", () => {
   const result = loadSavedList(ticked, saved, "add", new Set(["milk", "bread"]));
   assert.deepEqual(result.ticked, { ...ticked, "milk~skimmed": item(2, "skimmed") });
   assert.deepEqual(result.already, ["milk~whole", "bread"]);
+});
+
+test("adding a saved list repeats a product only when its comment differs", () => {
+  const items = { "bags~~a": item(1, "", "organic"), "bags~~b": item(2, "", "normal") };
+  const saved = { id: "1", name: "Weekly", updatedAt: NOW, items };
+  const result = loadSavedList({ bags: item(3, "", "Organic") }, saved, "add", new Set(["bags"]));
+  assert.deepEqual(result.ticked, { bags: item(3, "", "Organic"), "bags~~b": item(2, "", "normal") });
+  assert.deepEqual(result.already, ["bags~~a"]);
 });
 
 test("replacing empties the list first", () => {

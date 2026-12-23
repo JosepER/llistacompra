@@ -8,7 +8,7 @@
  * @module saved-lists
  */
 
-import { lineKey, productIdOfLine, sanitizeTicked, setTickedItem, tickedProductIds } from "./shopping-list.js";
+import { findSameLine, keyForItem, lineSuffix, productIdOfLine, sanitizeTicked, setTickedItem, tickedProductIds } from "./shopping-list.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -220,10 +220,10 @@ export function removeSavedList(savedLists, id) {
 /**
  * Put a saved list's items on the current list.
  *
- * With "add", lines already on the current list keep their quantity and
- * comment: the person may have changed them on purpose today. Another kind
- * of the same product is another line, so it is added; but "Any type" and a
- * kind count as the same thing, so milk is not listed next to whole milk.
+ * With "add", lines already on the current list keep their quantity: the
+ * person may have changed it on purpose today. The same product with
+ * another kind or comment is another line, so it is added; but a saved line
+ * with neither ("milk") is there already when any line of the product is.
  * With "replace", the current list is emptied first. Products that are not
  * in the checklist (`knownIds`) are left out and reported as missing, so
  * the caller can add them to the checklist and load again.
@@ -245,13 +245,15 @@ export function loadSavedList(ticked, saved, mode, knownIds) {
   const missing = new Set();
   for (const [key, item] of Object.entries(saved.items)) {
     const productId = productIdOfLine(key);
+    const isPlain = item.variantId === "" && item.comment.trim() === "";
     if (!knownIds.has(productId)) {
       missing.add(productId);
-    } else if (key in current || lineKey(productId, "") in current || (item.variantId === "" && currentIds.has(productId))) {
+    } else if (findSameLine(current, productId, item) !== null || (isPlain && currentIds.has(productId))) {
       already.push(key);
     } else {
-      result = setTickedItem(result, key, { ...item });
-      added.push(key);
+      const newKey = keyForItem(result, productId, item, lineSuffix(key));
+      result = setTickedItem(result, newKey, { ...item });
+      added.push(newKey);
     }
   }
   return { ticked: result, added, already, missing: [...missing] };

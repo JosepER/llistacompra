@@ -52,6 +52,8 @@ import { col } from "./store.js";
  * @property {string} [transcript] - What was said (or typed).
  * @property {string} [error] - Error code when it failed.
  * @property {number} [lineCount] - Suggestions returned.
+ * @property {import("../../js/voice.js").VoiceLine[]} [lines] - The
+ *   suggestions, to see which step went wrong when a request does.
  * @property {import("./claude.js").ClaudeUsage} [usage] - Claude tokens.
  * @property {number} [costUsd] - Estimated cost.
  */
@@ -251,6 +253,22 @@ export async function audit(db, now, event, data) {
 // Voice log ------------------------------------------------------------------
 
 /**
+ * A suggestion as the voice log keeps it, with the words that come from
+ * the person cleaned like the transcript.
+ * @param {import("../../js/voice.js").VoiceLine} line - Suggestion.
+ * @returns {Doc} What is stored.
+ */
+function redactVoiceLine(line) {
+  /** @type {Doc} */
+  const kept = { ...line, heard: redact(line.heard) };
+  if (line.newName) kept.newName = redact(line.newName);
+  if (line.reason) kept.reason = redact(line.reason);
+  if (line.item) kept.item = { ...line.item, comment: redact(line.item.comment) };
+  if (line.previous) kept.previous = { ...line.previous, comment: redact(line.previous.comment) };
+  return kept;
+}
+
+/**
  * Store one voice request, and add it to the day's totals (kept after the
  * entries themselves expire, so the month's cost stays visible).
  * Workers Logs get the timing and counts only: what was said stays in the
@@ -261,7 +279,7 @@ export async function audit(db, now, event, data) {
  * @returns {Promise<void>}
  */
 export async function recordVoice(db, now, entry) {
-  const { transcript, usage, ...counts } = entry;
+  const { transcript, usage, lines, ...counts } = entry;
   const user = shortUser(entry.user);
   logLine(entry.ok ? "info" : "warn", `voice.${entry.step}`, {
     ...counts,
@@ -277,6 +295,7 @@ export async function recordVoice(db, now, entry) {
       ...counts,
       user,
       transcript: redact(transcript ?? ""),
+      lines: (lines ?? []).map(redactVoiceLine),
       usage: usage ?? null,
       costUsd,
     });

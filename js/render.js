@@ -200,7 +200,8 @@ function createCommentIcon() {
  * @param {TickedItem} item - Its details.
  * @param {boolean} showComment - Show the comment field.
  * @param {TranslateFn} t - Interface text lookup.
- * @returns {HTMLElement[]} Controls, plus the comment field when shown.
+ * @returns {HTMLElement[]} Controls, plus the comment field when shown,
+ *   with "Another": the same product again, to give it another comment.
  */
 function createItemDetails(product, key, name, item, showComment, t) {
   const addCommentButton = createElement("button", {
@@ -275,7 +276,20 @@ function createItemDetails(product, key, name, item, showComment, t) {
     "aria-label": t("item.commentLabel", { name }),
   });
 
-  return [controls, comment];
+  const anotherButton = createElement(
+    "button",
+    {
+      type: "button",
+      class: "another-button",
+      "data-action": "another",
+      "data-product-id": product.id,
+      "data-line-key": key,
+      "aria-label": t("item.anotherLabel", { name }),
+    },
+    [t("item.another")],
+  );
+
+  return [controls, createElement("div", { class: "comment-row" }, [comment, anotherButton])];
 }
 
 /**
@@ -364,8 +378,8 @@ function createVariantPicker(product, name, items, language, t) {
 }
 
 /**
- * Draw the rows of one product: one, or one per kind when several kinds of
- * it are on the list. The variant picker goes under the last.
+ * Draw the rows of one product: one, or one per line when it is on the list
+ * with several kinds or comments. The variant picker goes under the last.
  * @param {Product} product - Product to draw.
  * @param {ChecklistView} view - Checklist data.
  * @returns {HTMLLIElement[]} The rows.
@@ -391,7 +405,7 @@ function createProductRows(product, view) {
  * @param {ChecklistView} view - Checklist data.
  * @param {[string, TickedItem] | null} line - The list line it shows (key
  *   and details), or null when the product is not ticked.
- * @param {boolean} isOneOfSeveral - Other kinds have rows too.
+ * @param {boolean} isOneOfSeveral - The product has other rows too.
  * @returns {HTMLLIElement} The row.
  */
 function createProductRow(product, view, line, isOneOfSeveral) {

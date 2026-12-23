@@ -7,7 +7,7 @@
  */
 
 import { findVariant, groupProducts } from "./catalogue.js";
-import { localizedName } from "./i18n.js";
+import { localizedName, normalizeForComparison } from "./i18n.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -26,9 +26,10 @@ import { localizedName } from "./i18n.js";
  */
 
 /**
- * The lines of a list, by line key (see `lineKey`). A product can have one
- * line per kind: normal and compost garbage bags are two lines, each with
- * its own quantity and comment. It is ticked when it has at least one.
+ * The lines of a list, by line key (see `lineKey`). A product can have
+ * several lines when their kind or comment differs: organic and normal bin
+ * bags are two lines, each with its own quantity. It is ticked when it has
+ * at least one.
  * @typedef {Record<string, TickedItem>} TickedItems
  */
 
@@ -53,26 +54,36 @@ export const NEW_TICKED_ITEM = /** @type {Readonly<TickedItem>} */ (
   Object.freeze({ quantity: MIN_QUANTITY, variantId: "", comment: "" })
 );
 
-/** Separates the product id from the variant id in a line key. */
+/** Separates the parts of a line key: product, variant and suffix. */
 const LINE_KEY_SEPARATOR = "~";
 
 // Line keys ------------------------------------------------------------------
 
 /**
  * Key of a list line: the product id for "Any type" (`eggs`), or the
- * product and variant ids (`milk-brick~whole`). Two people adding different
- * kinds write different keys, so neither overwrites the other.
+ * product and variant ids (`milk-brick~whole`). When the same kind is on
+ * the list again with another comment, a suffix tells the lines apart
+ * (`bin-bags~~1x2y3z`). Different lines have different keys, so two people
+ * adding them do not overwrite each other.
  * @param {string} productId - Product id.
  * @param {string} variantId - Variant id ("" for "Any type").
+ * @param {string} [suffix] - Suffix ("" for the first line).
  * @returns {string} Line key.
  */
-export function lineKey(productId, variantId) {
-  if (variantId === "") {
-    return productId;
-  }
+export function lineKey(productId, variantId, suffix = "") {
   // MongoDB field names cannot hold "." (and "$" is special). The item keeps
   // the real variant id, so the key never has to be turned back into it.
-  return `${productId}${LINE_KEY_SEPARATOR}${variantId.replace(/[.$~]/g, "_")}`;
+  const parts = [productId, variantId.replace(/[.$~]/g, "_"), suffix];
+  return parts.join(LINE_KEY_SEPARATOR).replace(/~+$/, "");
+}
+
+/**
+ * Suffix of a line key.
+ * @param {string} key - Line key.
+ * @returns {string} Suffix ("" when it has none).
+ */
+export function lineSuffix(key) {
+  return key.split(LINE_KEY_SEPARATOR)[2] ?? "";
 }
 
 /**
@@ -97,7 +108,7 @@ export function rekeyLines(items) {
   const result = {};
   for (const [key, item] of Object.entries(items)) {
     const variantId = typeof item?.variantId === "string" ? item.variantId : "";
-    const newKey = lineKey(productIdOfLine(key), variantId);
+    const newKey = lineKey(productIdOfLine(key), variantId, lineSuffix(key));
     // A line already under its own key is newer than one in the old format.
     if (newKey === key || !(newKey in items)) {
       result[newKey] = item;
@@ -117,7 +128,8 @@ export function tickedProductIds(ticked) {
 
 /**
  * The lines of one product: "Any type" first, then its kinds in catalogue
- * order.
+ * order. Lines of the same kind go by key, so changing a quantity or a
+ * comment never moves them.
  * @param {TickedItems} ticked - Ticked items.
  * @param {Product} product - The product.
  * @returns {[string, TickedItem][]} Line keys and items.
@@ -126,7 +138,104 @@ export function linesOfProduct(ticked, product) {
   const order = ["", ...(product.variants ?? []).map((variant) => variant.id)];
   return Object.entries(ticked)
     .filter(([key]) => productIdOfLine(key) === product.id)
-    .sort(([, a], [, b]) => order.indexOf(a.variantId) - order.indexOf(b.variantId));
+    .sort(([keyA, a], [keyB, b]) => order.indexOf(a.variantId) - order.indexOf(b.variantId) || (keyA < keyB ? -1 : 1));
+}
+
+// Repeated products ----------------------------------------------------------
+
+/**
+ * True when two comments say the same, ignoring case, accents and spaces.
+ * @param {string} a - Comment.
+ * @param {string} b - Comment.
+ * @returns {boolean} Same comment.
+ */
+export function isSameComment(a, b) {
+  return normalizeForComparison(a.trim()) === normalizeForComparison(b.trim());
+}
+
+/**
+ * Find the line of a product with a given kind and comment. A list never
+ * needs two of those: they are the same thing to buy.
+ * @param {TickedItems} ticked - Ticked items.
+ * @param {string} productId - Product id.
+ * @param {Pick<TickedItem, "variantId" | "comment">} item - What to find.
+ * @returns {string | null} Its line key, or null.
+ */
+export function findSameLine(ticked, productId, item) {
+  const found = Object.entries(ticked).find(([key, other]) =>
+    productIdOfLine(key) === productId && other.variantId === item.variantId && isSameComment(other.comment, item.comment));
+  return found ? found[0] : null;
+}
+
+/**
+ * A short code for a comment. The same comment gives the same code on
+ * every phone, so two people adding it write one line, not two.
+ * @param {string} comment - Comment.
+ * @returns {string} Letters and digits ("" for no comment).
+ */
+function commentCode(comment) {
+  const text = normalizeForComparison(comment.trim());
+  let hash = 5381;
+  for (const character of text) {
+    hash = (hash * 33 + (character.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return text === "" ? "" : hash.toString(36);
+}
+
+/**
+ * Key for putting an item on the list: the line that already has its kind
+ * and comment, or a key no other line uses.
+ * @param {TickedItems} ticked - Ticked items.
+ * @param {string} productId - Product id.
+ * @param {Pick<TickedItem, "variantId" | "comment">} item - The item.
+ * @param {string} [suffix] - Suffix to use if it is free (a line that
+ *   changes kind keeps its own); by default one made from the comment.
+ * @returns {string} Line key.
+ */
+export function keyForItem(ticked, productId, item, suffix = commentCode(item.comment)) {
+  const same = findSameLine(ticked, productId, item);
+  if (same !== null) {
+    return same;
+  }
+  let key = lineKey(productId, item.variantId, suffix);
+  // Taken by a line whose comment was edited since it was added.
+  for (let number = 2; key in ticked; number += 1) {
+    key = lineKey(productId, item.variantId, `${suffix}${suffix ? "-" : ""}${number}`);
+  }
+  return key;
+}
+
+/**
+ * Add a ticked product again, to give it another comment ("Another").
+ * @param {TickedItems} ticked - Ticked items.
+ * @param {string} key - The line to repeat; the new one has its kind.
+ * @returns {{ ticked: TickedItems, key: string }} New ticked items and the
+ *   line without a comment: a new one, or the one already there.
+ */
+export function addAnotherLine(ticked, key) {
+  const item = { ...NEW_TICKED_ITEM, variantId: ticked[key].variantId };
+  const newKey = keyForItem(ticked, productIdOfLine(key), item);
+  return newKey in ticked ? { ticked, key: newKey } : { ticked: setTickedItem(ticked, newKey, item), key: newKey };
+}
+
+/**
+ * After a comment was edited: if another line of the product now says the
+ * same, make them one, with both quantities.
+ * @param {TickedItems} ticked - Ticked items.
+ * @param {string} key - Line edited.
+ * @returns {TickedItems} New ticked items (the same when nothing repeats).
+ */
+export function joinRepeatedLine(ticked, key) {
+  const item = ticked[key];
+  if (!item) {
+    return ticked;
+  }
+  const others = setTickedItem(ticked, key, null);
+  const same = findSameLine(others, productIdOfLine(key), item);
+  if (same === null) {
+    return ticked;
+  }
+  return setTickedItem(others, same, { ...others[same], quantity: clampQuantity(others[same].quantity + item.quantity) });
 }
 
 // Ticked items ---------------------------------------------------------------
@@ -200,10 +309,10 @@ export function setTickedItem(ticked, key, item) {
  *
  * - The first kind chosen turns the "Any type" line into that kind, keeping
  *   its quantity and comment. Every other kind adds a line of its own.
- * - Taking off the last kind goes back to "Any type": the product stays on
- *   the list until it is unticked.
- * - "Any type" ("") replaces all the kinds with one line, with the details
- *   of the first.
+ * - Taking off a kind takes off all its lines. Taking off the last one goes
+ *   back to "Any type": the product stays until it is unticked.
+ * - "Any type" ("") takes the kind off every line. Lines with a comment
+ *   stay apart; the rest become one.
  * @param {TickedItems} ticked - Current ticked items.
  * @param {Product} product - A ticked product.
  * @param {string} variantId - Kind tapped ("" for "Any type").
@@ -214,18 +323,44 @@ export function toggleVariant(ticked, product, variantId) {
   if (lines.length === 0) {
     return ticked;
   }
-  const anyKey = lineKey(product.id, "");
-  const key = lineKey(product.id, variantId);
-  if (variantId === "" || (key in ticked && lines.length === 1)) {
-    const [, first] = lines[0];
-    const others = lines.reduce((rest, [lineToDrop]) => setTickedItem(rest, lineToDrop, null), ticked);
-    return setTickedItem(others, anyKey, { ...first, variantId: "" });
+  const chosen = lines.filter(([, item]) => item.variantId === variantId);
+  const without = (/** @type {[string, TickedItem][]} */ gone) =>
+    gone.reduce((rest, [key]) => setTickedItem(rest, key, null), ticked);
+
+  if (variantId === "" || chosen.length === lines.length) {
+    const commented = lines.filter(([, item]) => item.comment.trim() !== "");
+    return (commented.length > 0 ? commented : lines.slice(0, 1)).reduce((rest, [key, item]) => {
+      const anyItem = { ...item, variantId: "" };
+      const newKey = keyForItem(rest, product.id, anyItem, lineSuffix(key));
+      return newKey in rest ? rest : setTickedItem(rest, newKey, anyItem);
+    }, without(lines));
   }
-  if (key in ticked) {
-    return setTickedItem(ticked, key, null);
+  if (chosen.length > 0) {
+    return without(chosen);
   }
-  const anyItem = ticked[anyKey];
-  return setTickedItem(setTickedItem(ticked, anyKey, null), key, { ...(anyItem ?? NEW_TICKED_ITEM), variantId });
+  const anyLines = lines.filter(([, item]) => item.variantId === "");
+  if (anyLines.length === 1) {
+    const [[key, anyItem]] = anyLines;
+    const item = { ...anyItem, variantId };
+    return setTickedItem(without(anyLines), keyForItem(ticked, product.id, item, lineSuffix(key)), item);
+  }
+  const item = { ...NEW_TICKED_ITEM, variantId };
+  return setTickedItem(ticked, keyForItem(ticked, product.id, item), item);
+}
+
+// Differences ----------------------------------------------------------------
+
+/**
+ * What changed between two versions of a list, to send it line by line.
+ * @param {TickedItems} before - Old list.
+ * @param {TickedItems} after - New list.
+ * @returns {[string, TickedItem | null][]} Lines that went (null) first,
+ *   then the new and changed ones.
+ */
+export function listDifferences(before, after) {
+  const gone = Object.keys(before).filter((key) => !(key in after));
+  const changed = Object.entries(after).filter(([key, item]) => JSON.stringify(before[key]) !== JSON.stringify(item));
+  return [...gone.map((key) => /** @type {[string, null]} */ ([key, null])), ...changed];
 }
 
 // Text -----------------------------------------------------------------------

@@ -7,12 +7,12 @@
  * different products never overwrite each other, and a change queued
  * offline does not undo a newer one when it arrives late. Unticking keeps a
  * small `removed` marker for the same reason. An item is one line of the
- * list: a product, or one kind of it (`lineKey` in js/shopping-list.js).
+ * list: a product with a kind and a comment (`lineKey` in js/shopping-list.js).
  * @module server/routes/list
  */
 
 import { findVariant } from "../../../js/catalogue.js";
-import { clampQuantity, lineKey, MAX_COMMENT_LENGTH, productIdOfLine } from "../../../js/shopping-list.js";
+import { clampQuantity, lineKey, lineSuffix, MAX_COMMENT_LENGTH, productIdOfLine } from "../../../js/shopping-list.js";
 import { HttpError, json } from "../http.js";
 import { activeItems, col, isSafeLineKey, loadCurrentList, toAppProduct } from "../store.js";
 import { currentUser } from "./me.js";
@@ -140,7 +140,7 @@ async function putItem(ctx) {
     updatedAt: changeTime(ctx.body.updatedAt, ctx.now),
     updatedBy: user._id,
   };
-  const ownKey = lineKey(productId, item.variantId);
+  const ownKey = lineKey(productId, item.variantId, lineSuffix(key));
   if (ownKey !== key) {
     await writeItem(ctx, key, { removed: true, updatedAt: item.updatedAt, updatedBy: item.updatedBy });
   }

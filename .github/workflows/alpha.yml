@@ -5,7 +5,7 @@
 #   alpha Worker.
 # - "Run workflow" button: choose a branch, a target (pre-deployment or
 #   alpha) and a task (deploy, setup-indexes, seed, add-new-products,
-#   copy-alpha). The pre-deployment is a second Worker with its own
+#   copy-alpha, voice-check). The pre-deployment is a second Worker with its own
 #   database, for trying a branch before it is merged. The alpha only takes
 #   the main branch.
 #
@@ -49,6 +49,7 @@ on:
           - seed
           - add-new-products
           - copy-alpha
+          - voice-check
 
 permissions:
   contents: read
@@ -148,12 +149,14 @@ jobs:
   database:
     name: Database (${{ inputs.target }}, ${{ inputs.task }})
     needs: guard
-    if: inputs.task == 'setup-indexes' || inputs.task == 'seed' || inputs.task == 'add-new-products' || inputs.task == 'copy-alpha'
+    if: inputs.task == 'setup-indexes' || inputs.task == 'seed' || inputs.task == 'add-new-products' || inputs.task == 'copy-alpha' || inputs.task == 'voice-check'
     runs-on: ubuntu-latest
     env:
       MONGODB_URI: ${{ secrets.MONGODB_URI }}
       # Same names as MONGODB_DB in server/wrangler.jsonc.
       MONGODB_DB: ${{ inputs.target == 'pre-deployment' && 'llistacompra-pre-deployment' || 'llistacompra' }}
+      # Only voice-check asks Claude anything (about $0.20 a run).
+      ANTHROPIC_API_KEY: ${{ inputs.task == 'voice-check' && secrets.ANTHROPIC_API_KEY || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -166,7 +169,7 @@ jobs:
       - name: Install mongodb
         working-directory: server
         run: npm ci
-      # Only these four commands: the input is a fixed choice, so nothing
+      # Only these commands: the input is a fixed choice, so nothing
       # else (such as create-admin) can be started from here.
       - name: Run ${{ inputs.task }}
         working-directory: server

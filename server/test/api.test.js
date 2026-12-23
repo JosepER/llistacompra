@@ -330,6 +330,46 @@ test("two people adding different kinds of a product keep both lines", async () 
   assert.deepEqual((await marc.client.call("GET", "list")).body.items, {});
 });
 
+test("a product is on the list again with another comment, and merging keeps both", async () => {
+  const alpha = await createAlpha();
+  const admin = await createPerson(alpha, "Josep", { role: "admin" });
+  const anna = await createPerson(alpha, "Anna");
+  const updatedAt = alpha.clock.now.toISOString();
+  const put = (/** @type {string} */ key, /** @type {string} */ comment, variantId = "") =>
+    anna.client.call("PUT", `list/items/${key}`, { quantity: 1, variantId, comment, updatedAt });
+  await put("skyr", "for Anna");
+  await put("skyr~~1x2y", "for Marc");
+  await put("skyr~natural~3z", "big", "natural");
+  await put("yoghurt", "For Marc");
+  const { items } = (await anna.client.call("GET", "list")).body;
+  assert.deepEqual(Object.keys(items).sort(), ["skyr", "skyr~natural~3z", "skyr~~1x2y", "yoghurt"]);
+
+  // What both products had with the same comment stays one line.
+  assert.equal((await admin.client.call("POST", "admin/products/skyr/merge", { intoId: "yoghurt" })).status, 200);
+  const merged = (await anna.client.call("GET", "list")).body.items;
+  assert.deepEqual(Object.values(merged).map((/** @type {any} */ item) => [item.variantId, item.comment]).sort(),
+    [["", "For Marc"], ["", "for Anna"], ["natural", "big"]]);
+  assert.ok(Object.keys(merged).every((key) => key.startsWith("yoghurt")));
+
+  await anna.client.call("DELETE", "checklist/yoghurt");
+  assert.deepEqual((await anna.client.call("GET", "list")).body.items, {});
+});
+
+test("joining a household keeps lines with different comments", async () => {
+  const alpha = await createAlpha();
+  const anna = await createPerson(alpha, "Anna");
+  const marc = await createPerson(alpha, "Marc");
+  const updatedAt = alpha.clock.now.toISOString();
+  const bread = (/** @type {string} */ comment) => ({ quantity: 1, variantId: "", comment, updatedAt });
+  await anna.client.call("PUT", "list/items/bread", bread("sliced"));
+  await marc.client.call("PUT", "list/items/bread", bread("rye"));
+  await marc.client.call("PUT", "list/items/bread~~ab", bread("Sliced"));
+  const { body } = await anna.client.call("POST", "household/link-codes");
+  await marc.client.call("POST", "household/join", { code: new URL(body.link).hash.replace("#link=", "") });
+  const { items } = (await anna.client.call("GET", "list")).body;
+  assert.deepEqual(Object.values(items).map((/** @type {any} */ item) => item.comment).sort(), ["rye", "sliced"]);
+});
+
 test("a list from before line keys is moved, and an app still open from then works", async () => {
   const alpha = await createAlpha();
   const anna = await createPerson(alpha, "Anna");
