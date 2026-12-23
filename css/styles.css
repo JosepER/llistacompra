@@ -881,10 +881,31 @@ textarea {
   }
 }
 
-.comment-input {
+/* The comment, and "Repeat" to add the product again with another one. */
+.comment-row {
   grid-column: 2 / -1;
-  min-height: 40px;
+  display: flex;
+  gap: 8px;
   margin-bottom: 10px;
+}
+
+.repeat-button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.comment-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
   padding: 0 18px;
   border: 1.5px solid var(--color-border);
   border-radius: 999px;
@@ -1638,6 +1659,7 @@ textarea {
 .add-comment-button,
 .options-button,
 .variant-button,
+.repeat-button,
 .delete-button,
 .category-toggle,
 .jump-bar {
@@ -1648,6 +1670,7 @@ textarea {
 .button:active,
 .language-button:active,
 .variant-button:active,
+.repeat-button:active,
 .jump-bar:active {
   transform: scale(0.97);
 }

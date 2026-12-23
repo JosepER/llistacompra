@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAlpha, createPerson, logLines } from "./helpers.js";
 import { CLIENT_ERRORS_PER_DAY } from "../src/routes/logs.js";
-import { activityKind, redact } from "../src/log.js";
+import { activityKind, recordVoice, redact } from "../src/log.js";
 
 // Helpers --------------------------------------------------------------------
 
@@ -205,6 +205,7 @@ test("voice requests are logged with what was said, time and cost", async () => 
   assert.equal(interpreted.user, "Anna");
   assert.equal(interpreted.transcript, "dues llets");
   assert.equal(interpreted.lineCount, 0);
+  assert.deepEqual(interpreted.lines, []);
   // 1000 input tokens at $4 and 100 output at $20 per million.
   assert.equal(interpreted.costUsd, 0.006);
   assert.equal(voice.today.requests, 3);
@@ -214,4 +215,16 @@ test("voice requests are logged with what was said, time and cost", async () => 
   // Workers Logs get counts and timing, never the words.
   const lines = logLines.filter((line) => line.includes('"voice.'));
   assert.ok(lines.length > 0 && lines.every((line) => !line.includes("dues llets")));
+});
+
+test("the voice log keeps the suggestions, without secrets", async () => {
+  const alpha = await createAlpha();
+  const line = { kind: "add", heard: "pa, sk-ant-abc123", productId: "bread", name: { en: "Bread" },
+    item: { quantity: 2, variantId: "", comment: "#key=abc123" } };
+  await recordVoice(alpha.db, alpha.clock.now, { step: "interpret", user: "u-1", language: "ca", ok: true, ms: 5, transcript: "pa", lineCount: 1, lines: [line] });
+  const [entry] = await alpha.db.collection("voiceLogs").find({}).toArray();
+  assert.equal(entry.lines[0].productId, "bread");
+  assert.equal(entry.lines[0].item.quantity, 2);
+  assert.doesNotMatch(JSON.stringify(entry), /abc123/);
+  assert.ok(logLines.every((text) => !text.includes("Bread")));
 });

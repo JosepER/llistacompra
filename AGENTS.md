@@ -15,6 +15,7 @@ mean the same thing.
 | Checklist | The products a household sees and can tick: its subset of the catalogue. The alpha plan called it the "default list"; avoid that name |
 | Current list | What is ticked now (quantity, variant, comment): the list sent on WhatsApp. One per household, shared by its members |
 | Variant | The kind of a product (milk → whole, semi-skimmed), picked under "More options"; "Any type" means none. Several can be on the current list, each a line of its own |
+| Line | One entry of a list: a product with its kind, comment and quantity. A product can have several lines when the kind or the comment differs |
 | Household | One or more linked accounts sharing a checklist and a current list |
 | Personal link | The `#key=` link that logs a person in; there are no passwords |
 | Suggested product | A product a household created; only that household sees it until the admin makes it public or merges it |
@@ -49,11 +50,13 @@ mean the same thing.
 npm test                      # app + server tests (Node built-in runner)
 python3 -m http.server 8000   # serve locally; open http://localhost:8000
 cd server && npm run dev:local  # alpha with accounts, in-memory database
+cd server && npm run voice-check  # phrases to the real Claude (needs a key)
 ```
 
 Run `npm test` before every commit. For UI changes, also check the page in
 a browser at phone width (about 375 px) and desktop width, in light and dark
-mode.
+mode. For changes to voice (js/voice.js, server/src/voice/), also run
+`voice-check` on the branch from the Alpha workflow (about $0.15).
 
 ## Code rules
 

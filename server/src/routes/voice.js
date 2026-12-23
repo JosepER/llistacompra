@@ -201,6 +201,7 @@ async function interpret(ctx) {
     ok: true,
     ms: Date.now() - started,
     lineCount: lines.length,
+    lines,
     usage,
     costUsd: usage?.model ? estimateCostUsd(usage) : 0,
   });

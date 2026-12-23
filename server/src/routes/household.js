@@ -5,7 +5,7 @@
  */
 
 import { randomId, randomKey, sha256Hex } from "../crypto.js";
-import { productIdOfLine } from "../../../js/shopping-list.js";
+import { findSameLine, keyForItem, lineSuffix, productIdOfLine } from "../../../js/shopping-list.js";
 import { HttpError } from "../http.js";
 import { audit } from "../log.js";
 import {
@@ -129,7 +129,7 @@ async function joinHousehold(ctx) {
 
 /**
  * Add the ticked items of one household's list to another's, for products
- * the other household has and has not ticked yet.
+ * the other household has. A line it already has stays as it is.
  * @param {Context} ctx - Request context.
  * @param {string} fromId - Household leaving.
  * @param {string} toId - Household joined.
@@ -146,8 +146,11 @@ async function mergeTicks(ctx, fromId, toId) {
   /** @type {Record<string, Doc>} */
   const additions = {};
   for (const [key, item] of Object.entries(activeItems(fromList))) {
-    if (checklist.has(productIdOfLine(key)) && !(key in toItems)) {
-      additions[`items.${key}`] = item;
+    const productId = productIdOfLine(key);
+    if (checklist.has(productId) && findSameLine(toItems, productId, item) === null) {
+      const newKey = keyForItem(toItems, productId, item, lineSuffix(key));
+      toItems[newKey] = item;
+      additions[`items.${newKey}`] = item;
     }
   }
   if (Object.keys(additions).length > 0) {

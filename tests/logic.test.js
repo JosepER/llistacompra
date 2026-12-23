@@ -30,6 +30,10 @@ import {
   productIdOfLine,
   pruneTicked,
   sanitizeTicked,
+  addAnotherLine,
+  joinRepeatedLine,
+  keyForItem,
+  linesOfProduct,
   toggleVariant,
 } from "../js/shopping-list.js";
 
@@ -306,6 +310,43 @@ test("tapping kinds adds and removes lines, and the last one goes back to any ty
   assert.deepEqual(toggleVariant(one, milk, "whole"), start);
   assert.deepEqual(toggleVariant(two, milk, ""), start);
   assert.equal(toggleVariant({}, milk, "whole")["milk-brick~whole"], undefined);
+});
+
+test("a product can be on the list again with another comment, never with the same", () => {
+  const eggs = { quantity: 6, variantId: "", comment: "free range" };
+  const start = { eggs };
+  assert.equal(keyForItem(start, "eggs", { variantId: "", comment: "Free Range " }), "eggs");
+  const key = keyForItem(start, "eggs", { variantId: "", comment: "small" });
+  assert.match(key, /^eggs~~[a-z0-9]+$/);
+  // The same comment gives the same key on every phone.
+  assert.equal(keyForItem({}, "eggs", { variantId: "", comment: "SMALL" }), key);
+  // A line edited since does not lose its place to a new one.
+  assert.equal(keyForItem({ [key]: eggs }, "eggs", { variantId: "", comment: "small" }), `${key}-2`);
+  assert.deepEqual(sanitizeTicked({ [key]: { ...eggs, comment: "small" } }), { [key]: { ...eggs, comment: "small" } });
+});
+
+test("'Repeat' adds a line without a comment, once", () => {
+  const start = { "milk-brick~whole": { quantity: 2, variantId: "whole", comment: "Pascual" } };
+  const { ticked, key } = addAnotherLine(start, "milk-brick~whole");
+  assert.equal(Object.keys(ticked).length, 2);
+  assert.deepEqual(ticked[key], { quantity: 1, variantId: "whole", comment: "" });
+  assert.deepEqual(addAnotherLine(ticked, "milk-brick~whole"), { ticked, key });
+  // Left without a comment, typing the same one makes them one line.
+  const same = { ...ticked, [key]: { ...ticked[key], comment: "pascual" } };
+  assert.deepEqual(joinRepeatedLine(same, key), { "milk-brick~whole": { quantity: 3, variantId: "whole", comment: "Pascual" } });
+  assert.equal(joinRepeatedLine(ticked, key), ticked);
+});
+
+test("tapping kinds keeps lines that differ in their comment", () => {
+  const milk = catalogue.products.find((product) => product.id === "milk-brick");
+  const start = {
+    "milk-brick~whole": { quantity: 1, variantId: "whole", comment: "A" },
+    "milk-brick~whole~x": { quantity: 2, variantId: "whole", comment: "B" },
+    "milk-brick~skimmed": { quantity: 3, variantId: "skimmed", comment: "" },
+  };
+  const any = toggleVariant(start, milk, "");
+  assert.deepEqual(linesOfProduct(any, milk).map(([, item]) => [item.quantity, item.variantId, item.comment]), [[1, "", "A"], [2, "", "B"]]);
+  assert.deepEqual(Object.keys(toggleVariant(start, milk, "whole")), ["milk-brick~skimmed"]);
 });
 
 test("addProduct does not change the original catalogue", () => {

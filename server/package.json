@@ -14,7 +14,8 @@
     "add-new-products": "node scripts/setup-db.js add-new-products",
     "create-admin": "node scripts/setup-db.js create-admin",
     "new-admin-link": "node scripts/setup-db.js new-admin-link",
-    "copy-alpha": "node scripts/setup-db.js copy-alpha"
+    "copy-alpha": "node scripts/setup-db.js copy-alpha",
+    "voice-check": "node scripts/voice-check.js"
   },
   "dependencies": {
     "mongodb": "^6.22.0"
