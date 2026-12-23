@@ -104,6 +104,17 @@ export const MAX_REQUEST_TEXT_LENGTH = 500;
 /** Most lines one request can produce (a longer answer is cut). */
 export const MAX_VOICE_LINES = 30;
 
+/** Longest "what did you mean?" of a report, in characters. */
+export const MAX_FEEDBACK_LENGTH = 300;
+
+/**
+ * What went wrong, in a "That's not what I meant" report: the words were
+ * misheard, or heard well but turned into the wrong changes. It tells the
+ * admin which step to improve.
+ * @type {readonly string[]}
+ */
+export const FEEDBACK_REASONS = Object.freeze(["misheard", "wrongChanges"]);
+
 const MAX_HEARD_LENGTH = 120;
 
 /** Category of a new product when Claude names none that exists. */

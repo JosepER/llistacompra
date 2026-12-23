@@ -227,6 +227,7 @@ erDiagram
   voiceLogs {
     string transcript
     object[] lines "what was suggested"
+    object feedback "if reported as misunderstood"
     date at "TTL 14 days"
   }
   voiceDaily {

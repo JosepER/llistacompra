@@ -202,22 +202,27 @@ async function listErrors(ctx) {
 // Admin: voice ---------------------------------------------------------------
 
 /**
- * `GET admin/logs/voice?before=`: voice requests, newest first, with the
- * cost today and this month.
+ * `GET admin/logs/voice?before=&reported=`: voice requests, newest first,
+ * with the cost today and this month. `reported=1` gives only those a
+ * person said were misunderstood.
  * @param {Context} ctx - Request context.
- * @returns {Promise<object>} `{ entries, next, today, month }`.
+ * @returns {Promise<object>} `{ entries, next, today, month, reported }`;
+ *   `reported` counts every misunderstood request still kept.
  */
 async function listVoice(ctx) {
   /** @type {Doc} */
   const filter = {};
   const before = readBefore(ctx);
   if (before) filter.at = { $lt: before };
+  const isReported = { feedback: { $exists: true } };
+  if (ctx.url.searchParams.get("reported") === "1") Object.assign(filter, isReported);
   const today = ctx.now.toISOString().slice(0, 10);
   const month = today.slice(0, 7);
-  const [entries, days, names] = await Promise.all([
+  const [entries, days, names, reported] = await Promise.all([
     col(ctx.db, "voiceLogs").find(filter, { sort: { at: -1 }, limit: LOG_PAGE_SIZE }).toArray(),
     col(ctx.db, "voiceDaily").find({ _id: { $gte: `${month}-01` } }).toArray(),
     namesByShortId(ctx),
+    col(ctx.db, "voiceLogs").countDocuments(isReported),
   ]);
 
   /**
@@ -234,6 +239,7 @@ async function listVoice(ctx) {
   return {
     today: total(days.filter((/** @type {Doc} */ day) => day._id === today)),
     month: total(days),
+    reported,
     entries: entries.map((/** @type {Doc} */ entry) => ({
       id: entry._id,
       at: entry.at,
@@ -247,6 +253,7 @@ async function listVoice(ctx) {
       lineCount: entry.lineCount ?? null,
       lines: entry.lines ?? [],
       costUsd: entry.costUsd ?? 0,
+      feedback: entry.feedback ? { reason: entry.feedback.reason, meant: entry.feedback.meant } : null,
     })),
     next: entries.length === LOG_PAGE_SIZE ? entries[entries.length - 1].at : null,
   };

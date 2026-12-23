@@ -276,7 +276,8 @@ function redactVoiceLine(line) {
  * @param {{ collection: (name: string) => any }} db - Database.
  * @param {Date} now - Current time.
  * @param {VoiceEntry} entry - The request.
- * @returns {Promise<void>}
+ * @returns {Promise<string | null>} Id of the entry, for a later report
+ *   (`addVoiceFeedback`), or null when it could not be written.
  */
 export async function recordVoice(db, now, entry) {
   const { transcript, usage, lines, ...counts } = entry;
@@ -288,9 +289,10 @@ export async function recordVoice(db, now, entry) {
     ...(usage ?? {}),
   });
   const costUsd = entry.costUsd ?? 0;
+  const id = `v-${randomId()}`;
   try {
     await col(db, "voiceLogs").insertOne({
-      _id: `v-${randomId()}`,
+      _id: id,
       at: now,
       ...counts,
       user,
@@ -304,7 +306,31 @@ export async function recordVoice(db, now, entry) {
       { $inc: { [`${entry.step}Count`]: 1, failedCount: entry.ok ? 0 : 1, costUsd } },
       { upsert: true },
     );
+    return id;
   } catch {
     logLine("error", "voicelog.write_failed", { step: entry.step });
+    return null;
   }
+}
+
+/**
+ * Add a person's "That's not what I meant" to one of their own voice
+ * requests. It lives in the same entry, so it expires with it; a second
+ * report replaces the first.
+ * @param {{ collection: (name: string) => any }} db - Database.
+ * @param {Date} now - Current time.
+ * @param {{ requestId: string, user: string, reason: string, meant: string }} report
+ *   - Entry, full user id, what went wrong and what they meant.
+ * @returns {Promise<boolean>} False when this person has no such entry.
+ */
+export async function addVoiceFeedback(db, now, { requestId, user, reason, meant }) {
+  const result = await col(db, "voiceLogs").updateOne(
+    { _id: requestId, user: shortUser(user) },
+    { $set: { feedback: { at: now, reason, meant: redact(meant) } } },
+  );
+  if (result.matchedCount === 0) {
+    return false;
+  }
+  logLine("info", "voice.feedback", { user: shortUser(user), reason, chars: meant.length });
+  return true;
 }

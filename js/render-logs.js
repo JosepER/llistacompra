@@ -82,15 +82,18 @@ function logRow(main, detail, className = "") {
 /**
  * Mark the chosen tab and show only the filter that belongs to it.
  * @param {HTMLElement} tabs - The tab list.
- * @param {HTMLElement} kindFilter - The activity filter.
+ * @param {Partial<Record<LogTab, HTMLElement>>} filters - Filter of each tab
+ *   that has one.
  * @param {LogTab} tab - Chosen tab.
  * @returns {void}
  */
-export function renderLogTabs(tabs, kindFilter, tab) {
+export function renderLogTabs(tabs, filters, tab) {
   for (const button of tabs.querySelectorAll("[data-log-tab]")) {
     button.setAttribute("aria-selected", String(button.getAttribute("data-log-tab") === tab));
   }
-  kindFilter.hidden = tab !== "activity";
+  for (const [owner, filter] of Object.entries(filters)) {
+    filter.hidden = owner !== tab;
+  }
 }
 
 // Activity -------------------------------------------------------------------
@@ -166,6 +169,17 @@ export function renderErrors(list, groups, language, t) {
 // Voice ----------------------------------------------------------------------
 
 /**
+ * The words of a "That's not what I meant" report.
+ * @param {{ reason: string, meant: string }} feedback - The report.
+ * @param {TranslateFn} t - Interface text lookup.
+ * @returns {string} E.g. "Not what they meant · Misheard · “2 pears”".
+ */
+export function feedbackText({ reason, meant }, t) {
+  const why = reason ? t(`logs.reason.${reason}`) : "";
+  return [t("logs.notMeant"), why, meant ? `“${meant}”` : ""].filter(Boolean).join(" · ");
+}
+
+/**
  * Draw the voice totals and requests.
  * @param {HTMLElement} summary - Line for the totals.
  * @param {HTMLElement} list - The `<ul>`.
@@ -182,6 +196,9 @@ export function renderVoice(summary, list, body, { language, t, append }) {
     monthCost: formatCost(body.month.costUsd),
     failed: body.month.failed,
   });
+  if (body.reported > 0) {
+    summary.append(` ${t("logs.reported", { count: body.reported })}`);
+  }
   const rows = body.entries.map((/** @type {any} */ entry) => {
     const outcome = entry.ok ? t("logs.ok") : `${t("logs.failed")} (${entry.error ?? "?"})`;
     const parts = [entry.user ?? "?", t(`logs.step.${entry.step}`), outcome, `${(entry.ms / 1000).toFixed(1)} s`];
@@ -195,6 +212,9 @@ export function renderVoice(summary, list, body, { language, t, append }) {
     for (const line of entry.lines ?? []) {
       const { icon, text, note } = describeVoiceLine(line, language, t);
       row.append(createElement("span", { class: "log-detail" }, [`${icon} ${text}${note ? ` (${note})` : ""}`]));
+    }
+    if (entry.feedback) {
+      row.append(createElement("span", { class: "log-feedback" }, [feedbackText(entry.feedback, t)]));
     }
     return row;
   });

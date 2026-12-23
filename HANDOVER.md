@@ -172,8 +172,10 @@ whether more products need variants (eggs by size, pasta by shape...).
   from a suggestion, no kinds) and "Garbage bags" (normal, compost). The
   owner decided not to merge them (2026-12-23); a list can repeat either
   with another kind or comment instead.
-- **Voice phrases** (2026-12-23): when a voice request goes wrong, look at
-  admin.html → Logs → Voice (what was heard and what was suggested), add
+- **Voice phrases** (2026-12-23): when a voice request goes wrong, the
+  person can tap "That's not what I meant"; look at admin.html → Logs →
+  Voice, "Only misunderstood" (what was heard, what was suggested and what
+  they meant; kept 14 days), add
   the phrase to `server/test/phrases/phrases.js` and run `voice-check`
   (Alpha workflow, about $0.15). Next: short Catalan words that Whisper
   mishears ("peres", "civada", "kiwis").

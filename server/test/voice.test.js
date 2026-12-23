@@ -7,7 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAlpha, createPerson } from "./helpers.js";
+import { createAlpha, createPerson, logLines } from "./helpers.js";
 import { INTERPRET_REQUESTS_PER_DAY, VOICE_REQUESTS_PER_DAY } from "../src/routes/voice.js";
 import { buildClaudeRequest, interpretWithClaude } from "../src/voice/claude.js";
 import { transcribeWithWhisper, vocabularyHint, WHISPER_MODEL } from "../src/voice/whisper.js";
@@ -57,7 +57,7 @@ test("a recording comes back as text, with the checklist's names as a hint", asy
 
   const response = await anna.client.call("POST", "voice/transcribe", { audio: "AAAA", language: "es" });
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { text: "dues llets i pa" });
+  assert.equal(response.body.text, "dues llets i pa");
   const [call] = alpha.calls;
   assert.equal(call.audio, "AAAA");
   assert.equal(call.language, "es");
@@ -249,4 +249,45 @@ test("Whisper fails cleanly without the binding or when Workers AI errors", asyn
     transcribeWithWhisper(broken, { audio: "A", language: "en", vocabulary: [] }),
     { code: "voice_failed" },
   );
+});
+
+// Feedback -------------------------------------------------------------------
+
+test("a person can say a request was misunderstood, and the admin sees it", async () => {
+  const alpha = await voiceAlpha();
+  const admin = await createPerson(alpha, "Josep", { role: "admin" });
+  const anna = await createPerson(alpha, "Anna");
+  const heard = (await anna.client.call("POST", "voice/transcribe", { audio: "AAAA" })).body;
+  assert.ok(heard.requestId);
+  alpha.advance(1000);
+  const { requestId } = (await anna.client.call("POST", "voice/interpret", { text: heard.text })).body;
+  alpha.advance(1000);
+  const sent = await anna.client.call("POST", "voice/feedback", {
+    requestId, reason: "wrongChanges", meant: `  two pears #key=abc123 ${"x".repeat(400)}`,
+  });
+  assert.equal(sent.status, 200);
+
+  const all = (await admin.client.call("GET", "admin/logs/voice")).body;
+  assert.equal(all.entries.length, 2);
+  assert.equal(all.reported, 1);
+  const { entries } = (await admin.client.call("GET", "admin/logs/voice?reported=1")).body;
+  assert.deepEqual(entries.map((/** @type {any} */ entry) => entry.id), [requestId]);
+  assert.equal(entries[0].feedback.reason, "wrongChanges");
+  assert.match(entries[0].feedback.meant, /^two pears #key=\[hidden\]/);
+  assert.ok(entries[0].feedback.meant.length <= 310);
+  // What the person wrote stays out of Workers Logs.
+  assert.ok(logLines.every((line) => !line.includes("two pears")));
+});
+
+test("feedback needs a request of one's own; the reason and words are optional", async () => {
+  const alpha = await voiceAlpha();
+  const anna = await createPerson(alpha, "Anna");
+  const bob = await createPerson(alpha, "Bob");
+  const { requestId } = (await anna.client.call("POST", "voice/interpret", { text: "pa" })).body;
+  assert.equal((await bob.client.call("POST", "voice/feedback", { requestId })).status, 404);
+  assert.equal((await anna.client.call("POST", "voice/feedback", {})).status, 400);
+  assert.equal((await anna.client.call("POST", "voice/feedback", { requestId: { $ne: "" } })).status, 400);
+  assert.equal((await anna.client.call("POST", "voice/feedback", { requestId, reason: "made up" })).status, 200);
+  const entry = await alpha.db.collection("voiceLogs").findOne({ _id: requestId });
+  assert.deepEqual([entry.feedback.reason, entry.feedback.meant], ["", ""]);
 });

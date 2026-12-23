@@ -4,14 +4,16 @@
  * on Cloudflare Workers AI, and `POST voice/interpret` asks Claude what
  * that text wants changed on the list and returns checked suggestions.
  * Neither changes anything: applying the suggestions comes later.
+ * `POST voice/feedback` takes a person's word that a request was
+ * misunderstood.
  * @module server/routes/voice
  */
 
 import { isSupportedLanguage, localizedName } from "../../../js/i18n.js";
-import { checkProposal, MAX_REQUEST_TEXT_LENGTH } from "../../../js/voice.js";
+import { checkProposal, FEEDBACK_REASONS, MAX_FEEDBACK_LENGTH, MAX_REQUEST_TEXT_LENGTH } from "../../../js/voice.js";
 import { estimateCostUsd } from "../claude.js";
 import { HttpError } from "../http.js";
-import { recordVoice } from "../log.js";
+import { addVoiceFeedback, recordVoice } from "../log.js";
 import {
   activeItems,
   col,
@@ -109,7 +111,8 @@ function checkEnabled(ctx) {
  * same-origin check still applies): `{ audio, language }`, with `audio` a
  * base64 WebM/Opus or MP4/AAC file.
  * @param {Context} ctx - Request context.
- * @returns {Promise<{ text: string }>} The text.
+ * @returns {Promise<{ text: string, requestId: string | null }>} The text,
+ *   and the id to report it with.
  */
 async function transcribe(ctx) {
   checkEnabled(ctx);
@@ -146,11 +149,11 @@ async function transcribe(ctx) {
     await recordVoice(ctx.db, ctx.now, { ...base, ok: false, ms: Date.now() - started, error: errorCodeOf(error) });
     throw error;
   }
-  await recordVoice(ctx.db, ctx.now, { ...base, ok: Boolean(text), ms: Date.now() - started, transcript: text, ...(text ? {} : { error: "voice_nothing_heard" }) });
+  const requestId = await recordVoice(ctx.db, ctx.now, { ...base, ok: Boolean(text), ms: Date.now() - started, transcript: text, ...(text ? {} : { error: "voice_nothing_heard" }) });
   if (!text) {
     throw new HttpError(422, "voice_nothing_heard", "Nothing was heard");
   }
-  return { text };
+  return { text, requestId };
 }
 
 /**
@@ -159,8 +162,8 @@ async function transcribe(ctx) {
  * first and the central catalogue second; `checkProposal` then checks
  * every line against the real products and list. Changes nothing.
  * @param {Context} ctx - Request context; body `{ text, language }`.
- * @returns {Promise<{ lines: import("../../../js/voice.js").VoiceLine[] }>}
- *   Suggested actions.
+ * @returns {Promise<{ lines: import("../../../js/voice.js").VoiceLine[], requestId: string | null }>}
+ *   Suggested actions, and the id to report them with.
  */
 async function interpret(ctx) {
   checkEnabled(ctx);
@@ -196,7 +199,7 @@ async function interpret(ctx) {
   const { proposal, usage } = answer;
   const categoryIds = categories.map((category) => category.id);
   const lines = checkProposal({ proposal, products, checklistIds, items, categoryIds });
-  await recordVoice(ctx.db, ctx.now, {
+  const requestId = await recordVoice(ctx.db, ctx.now, {
     ...base,
     ok: true,
     ms: Date.now() - started,
@@ -205,11 +208,38 @@ async function interpret(ctx) {
     usage,
     costUsd: usage?.model ? estimateCostUsd(usage) : 0,
   });
-  return { lines };
+  return { lines, requestId };
+}
+
+/**
+ * `POST voice/feedback`: "That's not what I meant", about one of the
+ * person's own voice requests. It works with voice switched off too, as
+ * the request it is about was already made.
+ * @param {Context} ctx - Request context; body
+ *   `{ requestId, reason, meant }`, the last two optional.
+ * @returns {Promise<{ ok: true }>} Done.
+ */
+async function feedback(ctx) {
+  const { requestId, reason } = ctx.body;
+  if (typeof requestId !== "string" || !requestId) {
+    throw new HttpError(400, "bad_request", "Send { requestId }");
+  }
+  const meant = typeof ctx.body.meant === "string" ? ctx.body.meant.trim().slice(0, MAX_FEEDBACK_LENGTH) : "";
+  const found = await addVoiceFeedback(ctx.db, ctx.now, {
+    requestId,
+    user: currentUser(ctx)._id,
+    reason: FEEDBACK_REASONS.includes(reason) ? reason : "",
+    meant,
+  });
+  if (!found) {
+    throw new HttpError(404, "not_found", "Voice request not found");
+  }
+  return { ok: true };
 }
 
 /** @type {Route[]} */
 export const voiceRoutes = [
   { method: "POST", path: "voice/transcribe", access: "user", handler: transcribe },
   { method: "POST", path: "voice/interpret", access: "user", handler: interpret },
+  { method: "POST", path: "voice/feedback", access: "user", handler: feedback },
 ];
