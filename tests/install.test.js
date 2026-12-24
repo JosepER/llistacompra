@@ -8,6 +8,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
+import { canAddOnApple, isInstalledOnApple } from "../js/install.js";
+import { whatsappUrl } from "../js/whatsapp.js";
 import { manifestSource } from "../server/scripts/build-info.js";
 
 /**
@@ -114,6 +116,23 @@ test("only the pre-deployment's app gets another name", () => {
   const renamed = JSON.parse(manifestSource(source, "pre-deployment"));
   assert.notEqual(renamed.short_name, JSON.parse(source).short_name);
   assert.equal(renamed.start_url, "./");
+});
+
+// iPhone and iPad ------------------------------------------------------------
+
+test("the iPhone steps show in its browsers, not in the installed app", () => {
+  const system = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const safari = { userAgent: `${system} Version/18.2 Mobile/15E148 Safari/604.1`, maxTouchPoints: 5, standalone: false };
+  const installed = { userAgent: `${system} Mobile/15E148`, maxTouchPoints: 5, standalone: true };
+  const inApp = { userAgent: `${system} GSA/349.0.0 Mobile/15E148 Safari/604.1`, maxTouchPoints: 5 };
+  const android = { userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/131.0.0.0 Mobile Safari/537.36", maxTouchPoints: 5 };
+  assert.deepEqual([safari, installed, inApp, android].map(canAddOnApple), [true, false, false, false]);
+  assert.deepEqual([safari, installed, inApp, android].map(isInstalledOnApple), [false, true, false, false]);
+});
+
+test("WhatsApp opens directly from an iPhone's home screen, else through wa.me", () => {
+  assert.equal(whatsappUrl("2 × Pa & ous", true), "whatsapp://send?text=2%20%C3%97%20Pa%20%26%20ous");
+  assert.equal(whatsappUrl("a\nb", false), "https://wa.me/?text=a%0Ab");
 });
 
 // Service worker -------------------------------------------------------------

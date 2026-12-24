@@ -78,7 +78,7 @@ import {
 import { renderSavedLists } from "./render-saved-lists.js";
 import { BUILD_INFO } from "./build-info.js";
 import { installErrorReporting } from "./error-report.js";
-import { setUpInstall } from "./install.js";
+import { isInstalledOnApple, setUpInstall } from "./install.js";
 import { versionTag, versionText } from "./version.js";
 import {
   AccountSession,
@@ -378,6 +378,9 @@ function renderAll() {
   dom.output.shareButton.hidden = typeof navigator.share !== "function";
   // With an account, "Edit product list" replaces "Restore defaults".
   dom.restoreButton.hidden = account !== null;
+  // The iPhone's installed app gets a copy of the login, not of the list.
+  byId("install-note-account").hidden = account === null;
+  byId("install-note-guest").hidden = account !== null;
   account?.renderCard();
   renderEditControls();
   renderChecklistKeepingFocus();
@@ -1062,6 +1065,15 @@ function wireEvents() {
     }
   });
   dom.restoreButton.addEventListener("click", confirmRestoreDefaults);
+  if (isInstalledOnApple(navigator)) {
+    // Scroll without changing the address: installed on an iPhone, a new
+    // "#output" makes the system forget the microphone permission
+    // (WebKit bug 215884).
+    dom.output.jumpBar.addEventListener("click", (event) => {
+      event.preventDefault();
+      byId("output").scrollIntoView();
+    });
+  }
   dom.howtoOpen.addEventListener("click", () => dom.howtoDialog.showModal());
   wireSavedLists();
 
@@ -1645,7 +1657,7 @@ function hideJumpBarWhileListIsVisible() {
   observer.observe(outputCard);
 }
 
-setUpInstall(byId("install-card"), byId("install-button"));
+setUpInstall(byId("install-card"), byId("install-button"), byId("install-dialog"));
 start().catch((error) => {
   console.error("[llistacompra] Start-up failed", error);
   dom.loadError.hidden = false;

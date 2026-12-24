@@ -28,6 +28,7 @@ import { renderActivity, renderErrors, renderLogTabs, renderVoice } from "./rend
 import { BUILD_INFO } from "./build-info.js";
 import { installErrorReporting } from "./error-report.js";
 import { versionText } from "./version.js";
+import { setWhatsappLink } from "./whatsapp.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -323,8 +324,7 @@ function showPersonalLink(name, link) {
   byId("person-link-title").textContent = t("admin.linkFor", { name });
   byId("person-link-help").textContent = t("admin.linkHelp", { name });
   /** @type {HTMLInputElement} */ (byId("person-link-value")).value = link;
-  /** @type {HTMLAnchorElement} */ (byId("person-link-whatsapp")).href =
-    `https://wa.me/?text=${encodeURIComponent(t("admin.linkMessage", { link }))}`;
+  setWhatsappLink(byId("person-link-whatsapp"), t("admin.linkMessage", { link }));
   dom.personLink.scrollIntoView({ block: "nearest" });
 }
 

@@ -308,6 +308,10 @@ test("microphoneErrorKey gives each refusal its own advice", () => {
   assert.equal(microphoneErrorKey("NotAllowedError", "denied", iphone), "voice.micDeniedApple");
   assert.equal(microphoneErrorKey("NotAllowedError", "prompt", inApp), "voice.micInApp");
   assert.equal(microphoneErrorKey("NotAllowedError", "prompt", describeBrowser(IPHONE_CHROME, 5)), "voice.micDeniedAppleApp");
+  // The home screen app looks like an in-app browser, but must not be told
+  // to open Safari's settings.
+  assert.equal(microphoneErrorKey("NotAllowedError", "prompt", inApp, true), "voice.micDeniedAppleHome");
+  assert.equal(microphoneErrorKey("NotReadableError", "prompt", inApp, true), "voice.micBusy");
   assert.equal(microphoneErrorKey("NotFoundError", "granted", iphone), "voice.micMissing");
   assert.equal(microphoneErrorKey("NotReadableError", "granted", android), "voice.micBusy");
   assert.equal(microphoneErrorKey("", "unknown", android), "voice.micFailed");

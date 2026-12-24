@@ -9,6 +9,7 @@
  */
 
 import { ApiError, apiRequest } from "./api.js";
+import { isInstalledOnApple } from "./install.js";
 import { renderVoiceLines } from "./render-voice.js";
 import { VoiceFeedback } from "./voice-feedback.js";
 import { describeBrowser, isActionLine, microphoneErrorKey } from "./voice.js";
@@ -243,9 +244,10 @@ export class VoiceInput {
       const browser = describeBrowser(navigator.userAgent, navigator.maxTouchPoints);
       // A second line with what the browser said, so the person can pass
       // it on when the message alone does not explain it.
-      const homeScreen = /** @type {any} */ (navigator).standalone === true ? " · home screen" : "";
+      const inAppleApp = isInstalledOnApple(navigator);
+      const homeScreen = inAppleApp ? " · home screen" : "";
       const details = `${name} · ${permission} · ${browser.label}${homeScreen}`;
-      this.status.textContent = `${t(microphoneErrorKey(name, permission, browser), { app: browser.app })}\n${t("voice.details", { details })}`;
+      this.status.textContent = `${t(microphoneErrorKey(name, permission, browser, inAppleApp), { app: browser.app })}\n${t("voice.details", { details })}`;
       return;
     }
     this.starting = false;

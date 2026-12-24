@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <!-- Bump ?v= when the CSS changes so open browsers fetch the new file. -->
-  <link rel="stylesheet" href="css/styles.css?v=5">
+  <link rel="stylesheet" href="css/styles.css?v=6">
   <script>
     // Pre-production themes: "?theme=<name>" adds css/themes/<name>.css on
     // top of the default look (SPEC.md, 15). Without the parameter
@@ -264,6 +264,24 @@
   <!-- How to build the list. The voice step is alpha only: account.js shows
        it with the voice button and switches the other lines to their
        "with voice" text -->
+  <!-- iPhone and iPad: no install prompt there, so the steps -->
+  <dialog id="install-dialog" class="dialog howto-dialog" aria-labelledby="install-dialog-heading">
+    <form method="dialog">
+      <h2 id="install-dialog-heading" data-i18n="install.apple.heading"></h2>
+      <ol class="install-steps">
+        <li><span data-i18n="install.apple.share"></span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M8 10H5.5v11h13V10H16"/></svg></li>
+        <li data-i18n="install.apple.add"></li>
+        <li data-i18n="install.apple.confirm"></li>
+      </ol>
+      <p id="install-note-account" class="hint" hidden data-i18n="install.apple.account"></p>
+      <p id="install-note-guest" class="hint" data-i18n="install.apple.guest"></p>
+      <div class="dialog-actions">
+        <button value="close" class="button primary" data-i18n="common.close"></button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="howto-dialog" class="dialog howto-dialog" aria-labelledby="howto-heading">
     <form method="dialog">
       <h2 id="howto-heading" data-i18n="howto.heading"></h2>
