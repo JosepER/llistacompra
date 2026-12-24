@@ -684,10 +684,15 @@ export function describeBrowser(userAgent, maxTouchPoints) {
  * @param {PermissionState | "unknown"} permission - Microphone permission
  *   after the error ("unknown" when the browser cannot tell).
  * @param {BrowserInfo} browser - From `describeBrowser`.
+ * @param {boolean} [inAppleApp] - Opened from an iPhone's home screen,
+ *   where there is no address bar and no site settings to go to.
  * @returns {string} Message id under `voice.`.
  */
-export function microphoneErrorKey(errorName, permission, browser) {
+export function microphoneErrorKey(errorName, permission, browser, inAppleApp = false) {
   if (errorName === "NotAllowedError" || errorName === "SecurityError") {
+    if (inAppleApp) {
+      return "voice.micDeniedAppleHome";
+    }
     if (browser.apple) {
       if (!browser.app) {
         return "voice.micInApp";

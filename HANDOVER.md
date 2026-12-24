@@ -65,12 +65,15 @@ Done and live:
   callouts on controls, the keyboard resizes the layout on Android, tighter
   rows under 360 px.
 - Light and dark mode.
-- **Installable on Android** (owner's request, 2026-12-24, SPEC.md 6.6):
+- **Installable on Android and iPhone** (owner's requests, 2026-12-24,
+  SPEC.md 6.6):
   `manifest.webmanifest`, `icons/`, `js/install.js` ("Install app" card)
   and `sw.js` (opens offline, network first). A new module must be added
   to `APP_FILES` in `sw.js` (a test checks it). Not tried on a real phone
   yet. A Play Store version would need a developer account and an
-  Android package that wraps this same site.
+  Android package that wraps this same site. On iPhone the card shows the
+  steps to add it by hand; voice, WhatsApp and staying logged in there
+  still need a check on a real iPhone.
 - The **Market** look (deep green, lime, orange and raspberry on cream,
   serif logo, "stamp" category badges, green list card), chosen by the
   owner from the two pre-prod candidates. It is now plain

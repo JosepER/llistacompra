@@ -18,6 +18,7 @@ import {
 } from "./i18n.js";
 import { linesOfProduct, MAX_COMMENT_LENGTH, MAX_QUANTITY, MIN_QUANTITY, tickedProductIds } from "./shopping-list.js";
 import { findVariant, MAX_NAME_LENGTH } from "./catalogue.js";
+import { setWhatsappLink } from "./whatsapp.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -643,7 +644,6 @@ export function renderOutput(elements, text, tickedCount) {
   if (isEmpty) {
     elements.whatsappLink.removeAttribute("href");
   } else {
-    // wa.me opens WhatsApp (app or web) with the text ready to send.
-    elements.whatsappLink.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    setWhatsappLink(elements.whatsappLink, text);
   }
 }

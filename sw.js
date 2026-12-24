@@ -49,6 +49,7 @@ const APP_FILES = [
   "js/voice-feedback.js",
   "js/voice-input.js",
   "js/voice.js",
+  "js/whatsapp.js",
 ];
 
 /** Folder the app is served from: "/" or "/llistacompra/". */

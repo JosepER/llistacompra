@@ -28,6 +28,7 @@ import {
 import { ListSync } from "./sync.js";
 import { applyLines, isActionLine } from "./voice.js";
 import { VoiceInput } from "./voice-input.js";
+import { setWhatsappLink } from "./whatsapp.js";
 
 // Types ----------------------------------------------------------------------
 
@@ -811,8 +812,7 @@ export class AccountSession {
     const dialog = /** @type {HTMLDialogElement} */ (byId("share-dialog"));
     const input = /** @type {HTMLInputElement} */ (byId("share-link"));
     input.value = body.link;
-    const whatsapp = /** @type {HTMLAnchorElement} */ (byId("share-whatsapp"));
-    whatsapp.href = `https://wa.me/?text=${encodeURIComponent(t("share.message", { link: body.link }))}`;
+    setWhatsappLink(byId("share-whatsapp"), t("share.message", { link: body.link }));
     byId("share-copy").onclick = async () => {
       try {
         await navigator.clipboard.writeText(body.link);
@@ -833,8 +833,7 @@ export class AccountSession {
     const { body } = await this.call("POST", "guests/invite");
     const input = /** @type {HTMLInputElement} */ (byId("invite-link"));
     input.value = body.link;
-    /** @type {HTMLAnchorElement} */ (byId("invite-whatsapp")).href =
-      `https://wa.me/?text=${encodeURIComponent(t("invite.message", { link: body.link }))}`;
+    setWhatsappLink(byId("invite-whatsapp"), t("invite.message", { link: body.link }));
     byId("invite-copy").onclick = async () => {
       try {
         await navigator.clipboard.writeText(body.link);

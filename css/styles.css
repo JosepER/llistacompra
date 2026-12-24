@@ -68,6 +68,9 @@
 }
 
 html {
+  /* With this here too, the clip on body really cuts the header stamps;
+     alone it moves to the window, and phones widen the page to fit them. */
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   /* No grey flash over tapped controls; each control has its own :active. */
@@ -1137,6 +1140,18 @@ textarea {
 
 .howto-dialog p + p {
   margin-top: 12px;
+}
+
+/* Steps to install on an iPhone (js/install.js) */
+.install-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding-left: 1.5em;
+}
+
+.install-steps .icon {
+  vertical-align: -0.25em;
 }
 
 .dialog::backdrop {

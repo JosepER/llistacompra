@@ -411,14 +411,25 @@ other phones.
 
 ### 6.6 Installing on a phone
 
-The site is also an app for Android phones (an installable web app): the
-same code, accounts and updates, with its own icon and no browser bars.
-There is no separate Android project and no Play Store entry.
+The site is also an app for Android phones and iPhones (an installable web
+app): the same code, accounts and updates, with its own icon and no browser
+bars. There is no separate project and no Play Store or App Store entry.
 
 - **Get the app**: a card under "Your list" with "Install app", shown only
   when the browser can install it (Chrome, Edge, Samsung Internet; also on
   computers). It opens the browser's own prompt and disappears afterwards.
   Chrome's menu, "Add to Home screen", does the same.
+- **iPhone and iPad** never offer to install a site, so in Safari, Chrome,
+  Firefox and Edge there the card always shows and "Install app" opens the
+  steps (Share, "Add to Home Screen", "Add"). The installed app differs:
+  - iOS copies the login cookie once, when the app is added (iOS 17.2 or
+    later), so an account stays logged in; it is the same session, so
+    logging out of one logs out the other. Older versions ask for the
+    personal link. A list without an account is not copied.
+  - WhatsApp opens directly (`whatsapp://send`): `wa.me` would open as a
+    web page over the app. "Share" and "Copy text" work without WhatsApp.
+  - iOS may ask for the microphone again each time the app is opened. A
+    refusal gets its own advice, as there are no site settings to go to.
 - **Without a connection** the app opens from a copy of its files
   (`sw.js`), with the list saved on the device; changes with an account are
   sent when the connection returns. Voice, saved lists of an account, the
@@ -666,6 +677,7 @@ llistacompra/
 │   ├── i18n.js          # language detection, string lookup, name fallback
 │   ├── render.js        # DOM rendering of checklist, list and forms
 │   ├── install.js       # "Install app" card, registers sw.js
+│   ├── whatsapp.js      # links that open WhatsApp with a text
 │   ├── version.js       # pure: version tag (stage, calendar version, commit)
 │   ├── build-info.js    # deploy facts, rewritten by the workflow before a deploy
 │   ├── api.js           # alpha: API client, start-up detection, link parsing
