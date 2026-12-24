@@ -25,6 +25,9 @@ on:
       - "i18n/**"
       - "data/**"
       - "*.html"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "icons/**"
       - ".assetsignore"
       - ".github/workflows/alpha.yml"
   workflow_dispatch:
@@ -122,7 +125,8 @@ jobs:
         working-directory: server
         run: npm ci
       # The version tag at the top right of the app: target, commit date
-      # and commit (js/version.js). Written on this machine only.
+      # and commit (js/version.js), and the installed app's name on the
+      # pre-deployment. Written on this machine only.
       - name: Write the version tag
         run: node server/scripts/build-info.js "$TARGET" "$GITHUB_SHA" "$(git log -1 --format=%cs)"
       # The connection string (and the Claude key, when set) go to the

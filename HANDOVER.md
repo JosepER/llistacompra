@@ -65,6 +65,12 @@ Done and live:
   callouts on controls, the keyboard resizes the layout on Android, tighter
   rows under 360 px.
 - Light and dark mode.
+- **Installable on Android** (owner's request, 2026-12-24, SPEC.md 6.6):
+  `manifest.webmanifest`, `icons/`, `js/install.js` ("Install app" card)
+  and `sw.js` (opens offline, network first). A new module must be added
+  to `APP_FILES` in `sw.js` (a test checks it). Not tried on a real phone
+  yet. A Play Store version would need a developer account and an
+  Android package that wraps this same site.
 - The **Market** look (deep green, lime, orange and raspberry on cream,
   serif logo, "stamp" category badges, green list card), chosen by the
   owner from the two pre-prod candidates. It is now plain
@@ -73,8 +79,7 @@ Done and live:
 In pre-production: nothing. The `?theme=` mechanism and the
 [preprod page](preprod/index.html) are kept for future candidates.
 
-Not done (deliberately out of scope for version 1): offline mode,
-real-time sharing between phones, user-defined categories, reordering.
+Not done (deliberately out of scope for version 1): real-time sharing between phones, user-defined categories, reordering.
 
 ## How it works (one minute tour)
 

@@ -27,6 +27,10 @@
 
 const API_BASE = "api/v1/";
 
+/** With a copy of the account on this device, wait this long for the server
+ * at start-up before opening the copy (weak signal in a supermarket). */
+const START_TIMEOUT_MS = 8000;
+
 // Errors ---------------------------------------------------------------------
 
 /**
@@ -64,14 +68,15 @@ export class NoBackendError extends Error {}
  * @param {string} method - HTTP method.
  * @param {string} path - Path after `api/v1/`, e.g. `list?since=3`.
  * @param {unknown} [body] - JSON body for writes.
+ * @param {AbortSignal} [signal] - Gives up waiting for the server.
  * @returns {Promise<ApiResponse>} The answer (2xx or 304).
  * @throws {ApiError} For error answers of the API.
  * @throws {NetworkError} When the server could not be reached.
  * @throws {NoBackendError} When what answered is not the API.
  */
-export async function apiRequest(method, path, body) {
+export async function apiRequest(method, path, body, signal) {
   /** @type {RequestInit} */
-  const init = { method, credentials: "same-origin", headers: {} };
+  const init = { method, credentials: "same-origin", headers: {}, signal };
   if (method !== "GET") {
     // JSON content type on every write: the server refuses writes without
     // it, which protects against cross-site forms.
@@ -113,7 +118,7 @@ export async function detectBackend(hasAccountCache) {
     return { mode: "guest" };
   }
   try {
-    const { body } = await apiRequest("GET", "me");
+    const { body } = await apiRequest("GET", "me", undefined, hasAccountCache ? AbortSignal.timeout(START_TIMEOUT_MS) : undefined);
     return { mode: "account", me: body };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
