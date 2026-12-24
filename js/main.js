@@ -78,6 +78,7 @@ import {
 import { renderSavedLists } from "./render-saved-lists.js";
 import { BUILD_INFO } from "./build-info.js";
 import { installErrorReporting } from "./error-report.js";
+import { setUpInstall } from "./install.js";
 import { versionTag, versionText } from "./version.js";
 import {
   AccountSession,
@@ -1644,6 +1645,7 @@ function hideJumpBarWhileListIsVisible() {
   observer.observe(outputCard);
 }
 
+setUpInstall(byId("install-card"), byId("install-button"));
 start().catch((error) => {
   console.error("[llistacompra] Start-up failed", error);
   dom.loadError.hidden = false;

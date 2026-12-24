@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#142418" media="(prefers-color-scheme: dark)">
   <title>llistacompra</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
+  <!-- Installable app (js/install.js, sw.js) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <!-- Bump ?v= when the CSS changes so open browsers fetch the new file. -->
   <link rel="stylesheet" href="css/styles.css?v=5">
   <script>
@@ -158,6 +161,15 @@
           <!-- Marks the feature as new; remove when it is no longer new -->
           <span class="badge" data-i18n="saved.newBadge"></span>
         </button>
+      </section>
+
+      <!-- Shown when the browser can install the app (js/install.js) -->
+      <section class="tools-card" id="install-card" hidden aria-labelledby="install-heading">
+        <h2 id="install-heading" data-i18n="install.heading"></h2>
+        <p class="hint" data-i18n="install.help"></p>
+        <div class="tool-buttons">
+          <button type="button" id="install-button" class="button primary" data-i18n="install.button"></button>
+        </div>
       </section>
 
       <section class="tools-card" aria-labelledby="tools-heading">

@@ -39,7 +39,7 @@ the browser.
 - No real-time sharing between two phones (the list is sent as text).
 - No prices, shops or stock tracking.
 - No backend of any kind.
-- No offline mode (no service worker or installable app).
+- No offline mode (added later: section 6.6).
 
 ## 3. Technical constraints
 
@@ -409,6 +409,26 @@ data" includes them. Loading a list in account mode ticks items one by
 one, exactly as ticking by hand, so it works offline and syncs to the
 other phones.
 
+### 6.6 Installing on a phone
+
+The site is also an app for Android phones (an installable web app): the
+same code, accounts and updates, with its own icon and no browser bars.
+There is no separate Android project and no Play Store entry.
+
+- **Get the app**: a card under "Your list" with "Install app", shown only
+  when the browser can install it (Chrome, Edge, Samsung Internet; also on
+  computers). It opens the browser's own prompt and disappears afterwards.
+  Chrome's menu, "Add to Home screen", does the same.
+- **Without a connection** the app opens from a copy of its files
+  (`sw.js`), with the list saved on the device; changes with an account are
+  sent when the connection returns. Voice, saved lists of an account, the
+  admin page and logging in need a connection.
+- **Updates**: with a connection the network always wins, so a deploy
+  arrives on the next opening. If the page takes over 4 seconds, the copy
+  opens instead; the account check gives up after 8 seconds.
+- Each address (GitHub Pages, alpha, pre-deployment) installs as its own
+  app. The pre-deployment's is called "Test llista".
+
 ## 7. Data model
 
 ### 7.1 Catalogue file (default data and export/import format)
@@ -629,6 +649,9 @@ Catalan and Spanish wording to be reviewed by a native speaker.
 llistacompra/
 ├── index.html
 ├── admin.html          # alpha only: owner's admin page (section 16)
+├── manifest.webmanifest # name and icons of the installed app (section 6.6)
+├── sw.js               # service worker: opens the app without a connection
+├── icons/              # app icon: SVG source and PNG sizes
 ├── .assetsignore       # alpha only: files the Worker must not serve
 ├── css/
 │   ├── styles.css
@@ -642,6 +665,7 @@ llistacompra/
 │   ├── render-saved-lists.js # DOM of the "Saved lists" sheet
 │   ├── i18n.js          # language detection, string lookup, name fallback
 │   ├── render.js        # DOM rendering of checklist, list and forms
+│   ├── install.js       # "Install app" card, registers sw.js
 │   ├── version.js       # pure: version tag (stage, calendar version, commit)
 │   ├── build-info.js    # deploy facts, rewritten by the workflow before a deploy
 │   ├── api.js           # alpha: API client, start-up detection, link parsing
@@ -666,6 +690,7 @@ llistacompra/
 ├── tests/
 │   ├── logic.test.js    # unit tests of the pure functions (`npm test`)
 │   ├── alpha.test.js    # unit tests of the alpha's pure helpers
+│   ├── install.test.js  # manifest, icons and sw.js
 │   ├── saved-lists.test.js # unit tests of js/saved-lists.js
 │   └── voice.test.js    # unit tests of js/voice.js
 ├── server/              # alpha backend: Cloudflare Worker + MongoDB (own README)
@@ -739,7 +764,6 @@ Design notes:
 
 ## 13. Possible later additions
 
-- Offline support (service worker) and "Add to home screen".
 - Free-text extra items for the current list only, without adding them to the
   catalogue.
 - User-defined categories and ordering (e.g. in the order of the supermarket
@@ -750,7 +774,8 @@ Design notes:
 ## 14. Open questions
 
 Resolved in version 0.2: quantities and comments are in version 1; English
-is the default language; hosting on GitHub Pages; no offline mode;
+is the default language; hosting on GitHub Pages; no offline mode
+(changed on 2026-12-24, section 6.6);
 "Pan no pan" is just bread (merged into "Bread").
 
 Resolved in version 0.3:

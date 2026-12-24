@@ -5,11 +5,13 @@
  *
  *   node server/scripts/build-info.js <alpha | pre-deployment> <commit> <date>
  *
- * The file is only changed on the workflow's machine, never committed.
+ * On the pre-deployment it also renames the installable app
+ * (manifest.webmanifest), so a phone with both can tell them apart. The
+ * files are only changed on the workflow's machine, never committed.
  * @module server/scripts/build-info
  */
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 // Source ---------------------------------------------------------------------
@@ -48,12 +50,29 @@ export function buildInfoSource(info) {
   ].join("\n");
 }
 
+/**
+ * The app manifest for one deploy: the pre-deployment gets its own name.
+ * @param {string} source - manifest.webmanifest as committed.
+ * @param {string} stage - Stage being deployed.
+ * @returns {string} Manifest JSON.
+ */
+export function manifestSource(source, stage) {
+  if (stage !== "pre-deployment") {
+    return source;
+  }
+  // Launchers cut long names, so the short one starts with what differs.
+  const manifest = { ...JSON.parse(source), name: "llistacompra (pre-deployment)", short_name: "Test llista" };
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
 // Main -----------------------------------------------------------------------
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [stage = "", commit = "", date = ""] = process.argv.slice(2);
   try {
     writeFileSync(new URL("../../js/build-info.js", import.meta.url), buildInfoSource({ stage, commit, date }));
+    const manifestUrl = new URL("../../manifest.webmanifest", import.meta.url);
+    writeFileSync(manifestUrl, manifestSource(readFileSync(manifestUrl, "utf8"), stage));
     console.log(`Version tag: ${stage}, ${date}, ${commit.slice(0, 7)}.`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
