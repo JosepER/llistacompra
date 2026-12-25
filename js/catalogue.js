@@ -405,6 +405,18 @@ export function showTickedOnly(groups, { tickedIds, openCategoryIds, keepShownId
   });
 }
 
+/**
+ * Put some categories before the others, each part keeping its order: the
+ * ones with ticked products go first, so what was just said is in view.
+ * @param {CategoryGroup[]} groups - Categories and their products.
+ * @param {Set<string>} firstIds - Ids of the categories to put first.
+ * @returns {CategoryGroup[]} New array; the input is not changed.
+ */
+export function categoriesFirst(groups, firstIds) {
+  const isFirst = (/** @type {CategoryGroup} */ group) => firstIds.has(group.category.id);
+  return [...groups.filter(isFirst), ...groups.filter((group) => !isFirst(group))];
+}
+
 // Editing --------------------------------------------------------------------
 
 /**

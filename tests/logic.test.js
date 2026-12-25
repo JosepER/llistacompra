@@ -13,6 +13,7 @@ import {
   exportFileName,
   groupProducts,
   showTickedOnly,
+  categoriesFirst,
   isDuplicateName,
   mergeCatalogues,
   removeProduct,
@@ -371,4 +372,13 @@ test("showTickedOnly keeps ticked products and whole open categories", () => {
   // Pure: the input groups are unchanged.
   assert.equal(groups[0].products.length, 3);
   assert.equal("hiddenCount" in groups[0], false);
+});
+
+test("categoriesFirst moves the given categories up and keeps both orders", () => {
+  const groups = ["fruit", "dairy", "bakery", "drinks"].map((id) => ({ category: { id }, products: [] }));
+  const idsOf = (/** @type {any[]} */ list) => list.map((group) => group.category.id);
+  assert.deepEqual(idsOf(categoriesFirst(groups, new Set(["drinks", "dairy"]))), ["dairy", "drinks", "fruit", "bakery"]);
+  assert.deepEqual(idsOf(categoriesFirst(groups, new Set())), idsOf(groups));
+  // Pure: the input is unchanged.
+  assert.deepEqual(idsOf(groups), ["fruit", "dairy", "bakery", "drinks"]);
 });

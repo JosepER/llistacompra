@@ -424,7 +424,6 @@ status; the app translates `error` codes through the i18n files.
 |---|---|---|
 | `GET catalogue` | | The household's checklist (its subset of the shared catalogue), in the catalogue file format, schema version 2 |
 | `GET products/search` | `?q=llet` | Searches the shared catalogue (public products plus the household's suggested ones), in all three languages; marks which are already in the checklist |
-| `GET products/new` | `?since=<date>` | Public products added since a date that the household does not have, for "new products – have a look" |
 | `GET tags` | | The tag vocabulary, translated |
 | `POST checklist/:productId` | | Adds an existing product to the household's checklist |
 | `DELETE checklist/:productId` | | Removes it from the checklist (the product stays in the shared catalogue) |
@@ -579,7 +578,7 @@ relative URLs.
   undo). "Add product" searches the shared catalogue first and only then
   offers "Create new product". A "Browse all products" screen shows the
   public products not in the checklist, by category, with an "Add" button
-  each, and a "New" badge on recently added ones.
+  each (its "New" badge was removed on 2026-12-25).
 - **Share my list** (account menu): shows who is linked, creates a link to
   send by WhatsApp, and "Stop sharing".
 - **Who ticked it**: in a shared list, a small initial next to items ticked
@@ -729,8 +728,7 @@ Differences from the plan above:
 - **Sharing link**: `…/#link=<code>` instead of `?link=`, so the code never
   reaches server logs (like the personal link). Codes work once.
 - **Search and browse**: one route, `GET products?q=`, lists everything a
-  household can add (with `inChecklist`, `isNew` and tags); `POST
-  products/new/seen` marks the new products as looked at.
+  household can add (with `inChecklist` and tags).
 - **Adding a product** that exists in the shared catalogue with the same
   name (any language, accents ignored) adds the shared one instead of
   creating a copy; the admin merges near-duplicates ("Leche" vs "Milk
