@@ -158,7 +158,8 @@ by side, with the generated list sticky on the right.
 
 ### 6.1 Checklist
 
-- Products are grouped by category, in the category order defined in the data.
+- Products are grouped by category, in the category order defined in the data
+  (categories with ticked products first, see below).
 - Within a category, products are sorted alphabetically in the current
   language (using `Intl.Collator` so accents sort correctly).
 - Each product is a checkbox with a large tap target (at least 44 × 44 px).
@@ -218,6 +219,12 @@ by side, with the generated list sticky on the right.
   screen until the next search or category change, so a slip of the
   finger can be undone in place. Headings show how many of their products
   are ticked.
+- **Categories with ticked products come first** (owner's request,
+  2026-12-25: say the products and see them ticked, without scrolling),
+  then the others, each part in the catalogue's order. The order stays
+  still while a category is open or a product was just unticked, so rows
+  do not move under the finger. A search, edit mode and the generated
+  list keep the catalogue's order.
 - **Search box**: filters products by name in the current language, ignoring
   case and accents ("platan" finds "Plàtan"). Ticked products stay ticked
   when hidden by the filter.
@@ -903,8 +910,8 @@ household is full. Only hashes of invite codes are stored.
   household sees until the admin reviews it ("Only you see it until it is
   reviewed"). The product is added at once and shows ticked in the
   dialog, so "Save" keeps it.
-- The dialog lists every product the household can have, by category,
-  with a "New" badge on recently published ones. Each category heading
+- The dialog lists every product the household can have, by category.
+  Each category heading
   folds or unfolds it and shows how many of its products are chosen ("6
   of 12"); "Fold all" / "Show all" does every category at once. It opens
   with everything unfolded, and a search shows every match unfolded. Its "Select categories
@@ -912,9 +919,11 @@ household is full. Only hashes of invite codes are stored.
   and fish" / "Leave out animal products" (by product tags) and one
   checkbox per category ("6 of 12"; half-ticked when only some are
   chosen) that ticks or unticks the whole category. Those changes show at
-  once in the chooser and are only stored with its "Save". When new
-  products were published, a message offers "Have a look"; they are never
-  added on their own.
+  once in the chooser and are only stored with its "Save".
+- Newly published products are **not highlighted** (owner's request,
+  2026-12-25): no message when the app opens and no "New" badge. Nobody
+  should have to look through the catalogue; saying a product is enough
+  to find it there, add it to the checklist and see it ticked.
 - "Use voice to add or delete products from the list" in "Edit product
   list" (speech to text, first step of voice in docs/NEXT_STAGES_PLAN.md): tap to record, tap "End message" (or the small red trash can, "Discard message", to throw the recording away: "Message discarded.") (it
   also stops after 30 seconds); "Listening… (25 s left)", then "Turning it
@@ -993,6 +1002,8 @@ household is full. Only hashes of invite codes are stored.
   changes, each with a ticked checkbox to leave it out, then **"Apply
   changes"**. Applying ticks added products with the quantity, kind and
   comment said, changes the ones already ticked and unticks removed ones.
+  It also clears the search and closes the open categories, so the ticked
+  products are what shows.
   A product that is not in the household's checklist joins it first, the
   same way "Edit product list" adds it: one from the central catalogue
   with `POST checklist/:productId`, a new one with `POST products` (a

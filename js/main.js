@@ -15,6 +15,7 @@ import {
   FALLBACK_CATEGORY_ID,
   groupProducts,
   showTickedOnly,
+  categoriesFirst,
   isDuplicateName,
   MAX_IMPORT_BYTES,
   mergeCatalogues,
@@ -106,6 +107,7 @@ import {
  *   openOptionsIds: string[],
  *   openCategoryIds: string[],
  *   keepShownIds: string[],
+ *   firstCategoryIds: string[],
  * }} AppState
  */
 
@@ -268,13 +270,26 @@ function renderChecklistKeepingFocus() {
   // ones, plus whole categories the person opened.
   const showAll = isSearching || state.editMode;
   const allGroups = groupProducts(state.catalogue, state.uiLanguage, state.search);
+  const tickedIds = tickedProductIds(state.ticked);
+  // Categories with ticked products come first. While someone has a
+  // category open or has just unticked something, the order stays as it
+  // was: a row must not move away from under the finger.
+  if (!showAll && state.openCategoryIds.length === 0 && state.keepShownIds.length === 0) {
+    const firstCategoryIds = allGroups
+      .filter((group) => group.products.some((product) => tickedIds.has(product.id)))
+      .map((group) => group.category.id);
+    state = { ...state, firstCategoryIds };
+  }
   const groups = showAll
     ? allGroups
-    : showTickedOnly(allGroups, {
-        tickedIds: tickedProductIds(state.ticked),
-        openCategoryIds: new Set(state.openCategoryIds),
-        keepShownIds: new Set(state.keepShownIds),
-      });
+    : categoriesFirst(
+        showTickedOnly(allGroups, {
+          tickedIds,
+          openCategoryIds: new Set(state.openCategoryIds),
+          keepShownIds: new Set(state.keepShownIds),
+        }),
+        new Set(state.firstCategoryIds),
+      );
 
   renderChecklist(dom.checklist, {
     groups,
@@ -1517,6 +1532,7 @@ async function startAsGuest(stored, fallbackLanguage) {
     openOptionsIds: [],
     openCategoryIds: [],
     keepShownIds: [],
+    firstCategoryIds: [],
   };
   saveState(state);
   savedLists = loadStoredSavedLists();
@@ -1568,6 +1584,7 @@ async function startWithAccount(data, fallbackLanguage) {
     openOptionsIds: [],
     openCategoryIds: [],
     keepShownIds: [],
+    firstCategoryIds: [],
   };
   account = new AccountSession(data, {
     getState: () => state,
@@ -1575,12 +1592,17 @@ async function startWithAccount(data, fallbackLanguage) {
       updateState(changes);
       renderAll();
     },
+    showTicked: () => {
+      dom.search.value = "";
+      state = { ...state, search: "", openCategoryIds: [], keepShownIds: [] };
+      renderChecklistKeepingFocus();
+    },
     t,
     showToast,
   });
   account.persist(state);
   showApp();
-  await account.start(data.newProductCount);
+  await account.start();
 }
 
 /**

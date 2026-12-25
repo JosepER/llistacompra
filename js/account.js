@@ -56,7 +56,6 @@ import { setWhatsappLink } from "./whatsapp.js";
  * @property {Record<string, string>} tickedBy - User id of the last change
  *   of each ticked item.
  * @property {number} version - List version.
- * @property {number} newProductCount - Shared products to look at.
  */
 
 /**
@@ -65,6 +64,8 @@ import { setWhatsappLink } from "./whatsapp.js";
  * @property {() => PersistedState} getState - Current state.
  * @property {(changes: Partial<PersistedState>) => void} applyRemote -
  *   Replace parts of the state with what came from the server and redraw.
+ * @property {() => void} showTicked - Clear the search and close the open
+ *   categories, so the checklist shows just the ticked products.
  * @property {(key: string, params?: Record<string, string | number>) => string} t
  *   - Interface text lookup.
  * @property {(message: string, action?: { label?: string, onUndo: () => void }) => void} showToast
@@ -234,7 +235,6 @@ export async function loadAccountData(me) {
     ticked: sanitizeTicked(items),
     tickedBy: Object.fromEntries(Object.entries(items).map(([id, item]) => [id, /** @type {any} */ (item).updatedBy])),
     version,
-    newProductCount: catalogueResponse.body.newProductCount,
   };
 }
 
@@ -243,8 +243,7 @@ export async function loadAccountData(me) {
  * @returns {AccountData | null} Cached data, or null.
  */
 export function cachedAccountData() {
-  const cache = loadAccountCache();
-  return cache ? { ...cache, newProductCount: 0 } : null;
+  return loadAccountCache();
 }
 
 // Account session ------------------------------------------------------------
@@ -288,10 +287,9 @@ export class AccountSession {
   /**
    * Start syncing, wire the account controls, draw the card and handle a
    * pending sharing link or the "bring your data" offer.
-   * @param {number} newProductCount - Shared products to look at.
    * @returns {Promise<void>}
    */
-  async start(newProductCount) {
+  async start() {
     this.sync.start();
     this.wireCard();
     this.renderCard();
@@ -299,16 +297,7 @@ export class AccountSession {
     if (await this.joinPendingHousehold()) {
       return;
     }
-    if (await this.offerToBringDeviceData()) {
-      return;
-    }
-    if (newProductCount > 0) {
-      const { t } = this.app;
-      this.app.showToast(t("account.newProducts", { count: newProductCount }), {
-        label: t("account.haveALook"),
-        onUndo: () => this.openChooser(),
-      });
-    }
+    await this.offerToBringDeviceData();
   }
 
   /**
@@ -528,6 +517,7 @@ export class AccountSession {
     const before = this.app.getState().ticked;
     const ticked = applyLines(before, ready);
     this.app.applyRemote({ catalogue, ticked });
+    this.app.showTicked();
     for (const [key, item] of listDifferences(before, ticked)) {
       this.itemChanged(key, item);
     }
@@ -908,7 +898,7 @@ export class AccountSession {
     // ticked; otherwise "Save" would drop it from the checklist again.
     this.chooserAdded = (/** @type {any} */ product) => {
       if (!body.products.some((/** @type {any} */ offered) => offered.id === product.id)) {
-        body.products = [...body.products, { ...product, tags: product.tags ?? [], inChecklist: true, isNew: false }];
+        body.products = [...body.products, { ...product, tags: product.tags ?? [], inChecklist: true }];
       }
       selected = new Set(selected).add(product.id);
       draw();
@@ -946,7 +936,6 @@ export class AccountSession {
         this.chooserAdded = null;
         /** @type {HTMLDetailsElement} */ (byId("choose-add")).open = false;
         if (dialog.returnValue !== "save") {
-          await apiRequest("POST", "products/new/seen").catch(() => {});
           return;
         }
         const { body: saved } = await this.call("POST", "checklist/choose", { productIds: [...selected] });

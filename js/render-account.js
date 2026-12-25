@@ -17,7 +17,7 @@ import { countChosenInCategory, productMatches } from "./catalogue.js";
 /**
  * A product offered in "Choose your products".
  * @typedef {import("./catalogue.js").Product & {
- *   tags: string[], inChecklist: boolean, isNew: boolean
+ *   tags: string[], inChecklist: boolean
  * }} OfferedProduct
  */
 
@@ -144,11 +144,10 @@ function createChevronIcon() {
 
 /**
  * Draw every product the household can have, by category, each with a
- * checkbox (ticked when it is in the checklist) and a "New" badge on
- * recently published ones. Each category heading is a button that folds or
- * unfolds it and shows how many of its products are chosen ("6 of 12"), so
- * a folded category still tells what it holds. While searching, every
- * category is shown unfolded so no match is hidden.
+ * checkbox (ticked when it is in the checklist). Each category heading is a
+ * button that folds or unfolds it and shows how many of its products are
+ * chosen ("6 of 12"), so a folded category still tells what it holds. While
+ * searching, every category is shown unfolded so no match is hidden.
  * @param {HTMLElement} container - Where to draw.
  * @param {object} view - What to show.
  * @param {Category[]} view.categories - Categories in display order.
@@ -198,9 +197,6 @@ export function renderProductChooser(container, { categories, products, selected
           inCategory.map((product) => {
             const id = `choose-${product.id}`;
             const label = createElement("label", { for: id }, [capitalizeFirst(nameOf(product), language)]);
-            if (product.isNew) {
-              label.append(" ", createElement("span", { class: "badge" }, [t("choose.new")]));
-            }
             return createElement("li", { class: "choose-item" }, [
               createElement("input", {
                 type: "checkbox",

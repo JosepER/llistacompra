@@ -307,6 +307,14 @@ whether more products need variants (eggs by size, pasta by shape...).
   **To do after merging:** run `copy-alpha`, then `deploy`, both with
   Where `pre-deployment`.
 
+- **New products are not highlighted** (owner's request, 2026-12-25). The
+  "New products to look at" message and the "New" badge in "Edit product
+  list" are gone, with `GET products/new` and `POST products/new/seen`.
+  People say what they need and see it ticked: categories with ticked
+  products now come first in the checklist (section 6.1), and applying
+  voice changes clears the search and closes open categories. Households in the database
+  may still hold an unused `productsSeenAt`. SPEC.md section 16.
+
 - **Guest accounts and invite links** (owner's request, 2026-12-15). The
   admin creates `guest1`, `guest2`… in one click; the guest types a name
   on first open and can send one invite link (`#invite=`, once, 7 days)

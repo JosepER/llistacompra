@@ -294,7 +294,6 @@ export async function createHousehold(db, { userId, name, productIds, now }) {
     _id: householdId,
     name,
     memberIds: [userId],
-    productsSeenAt: now,
     createdAt: now,
   });
   const ids = productIds ?? (await col(db, "products").find({ status: "public", starter: true }).toArray())

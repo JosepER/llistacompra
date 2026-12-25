@@ -113,7 +113,6 @@ test("a new household starts with the starter products, as a catalogue file", as
   assert.ok(body.catalogue.products.some((/** @type {any} */ product) => product.id === "milk-brick"));
   const milk = body.catalogue.products.find((/** @type {any} */ product) => product.id === "milk-brick");
   assert.ok(milk.variants.length > 0);
-  assert.equal(body.newProductCount, 0);
 });
 
 test("removing a product hides it only for that household", async () => {
@@ -190,14 +189,11 @@ test("a suggested product is private to its household until the admin publishes 
   });
   assert.equal(published.status, 200);
 
-  // Marc is offered it as a new product, but it is not added on its own.
+  // Marc can find it, but it is not added or announced on its own.
   const marcCatalogue = await marc.client.call("GET", "catalogue");
-  assert.equal(marcCatalogue.body.newProductCount, 1);
   assert.ok(!marcCatalogue.body.catalogue.products.some((/** @type {any} */ p) => p.id === id));
-  const fresh = await marc.client.call("GET", "products/new");
-  assert.deepEqual(fresh.body.products.map((/** @type {any} */ p) => p.id), [id]);
-  await marc.client.call("POST", "products/new/seen");
-  assert.equal((await marc.client.call("GET", "catalogue")).body.newProductCount, 0);
+  const found = await marc.client.call("GET", "products?q=civada");
+  assert.deepEqual(found.body.products.map((/** @type {any} */ p) => p.id), [id]);
 
   // Anna's checklist now shows the admin's translations (fixes reach her).
   const annaProduct = (await anna.client.call("GET", "catalogue")).body.catalogue.products.find(

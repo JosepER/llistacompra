@@ -46,31 +46,15 @@ export const MAX_PRIVATE_PRODUCTS = 200;
  * the app needs to offer it.
  * @param {Doc} doc - Stored product.
  * @param {Set<string>} checklistIds - Ids in the household's checklist.
- * @param {Date} seenAt - When the household last looked at new products.
  * @returns {object} Listed product.
  */
-function toListedProduct(doc, checklistIds, seenAt) {
+function toListedProduct(doc, checklistIds) {
   return {
     ...toAppProduct(doc),
     tags: doc.tags ?? [],
     status: doc.status,
     inChecklist: checklistIds.has(doc._id),
-    isNew: doc.status === "public" && doc.publishedAt > seenAt,
   };
-}
-
-/**
- * Public products published since the household last looked, that it does
- * not have yet.
- * @param {Doc[]} products - Visible products.
- * @param {Set<string>} checklistIds - Ids in the checklist.
- * @param {Date} seenAt - Last look.
- * @returns {Doc[]} New products.
- */
-function newProducts(products, checklistIds, seenAt) {
-  return products.filter(
-    (product) => product.status === "public" && product.publishedAt > seenAt && !checklistIds.has(product._id),
-  );
 }
 
 /**
@@ -128,22 +112,13 @@ async function createSuggestedProduct(ctx, product, createdIn) {
 // Checklist ------------------------------------------------------------------
 
 /**
- * `GET catalogue`: the household's checklist in the catalogue file format,
- * plus how many new shared products it could look at.
+ * `GET catalogue`: the household's checklist in the catalogue file format.
  * @param {Context} ctx - Request context.
- * @returns {Promise<object>} `{ catalogue, newProductCount }`.
+ * @returns {Promise<object>} `{ catalogue }`.
  */
 async function getCatalogue(ctx) {
   const household = await currentHousehold(ctx);
-  const [catalogue, products, checklistIds] = await Promise.all([
-    loadHouseholdCatalogue(ctx.db, household._id),
-    loadVisibleProducts(ctx.db, household._id),
-    loadChecklistIds(ctx.db, household._id),
-  ]);
-  return {
-    catalogue,
-    newProductCount: newProducts(products, checklistIds, household.productsSeenAt).length,
-  };
+  return { catalogue: await loadHouseholdCatalogue(ctx.db, household._id) };
 }
 
 /**
@@ -166,38 +141,8 @@ async function listProducts(ctx) {
     tags: tags.map((/** @type {Doc} */ tag) => ({ id: tag._id, kind: tag.kind, name: tag.name })),
     products: products
       .filter((product) => productMatches(toAppProduct(product), query))
-      .map((product) => toListedProduct(product, checklistIds, household.productsSeenAt)),
+      .map((product) => toListedProduct(product, checklistIds)),
   };
-}
-
-/**
- * `GET products/new`: shared products published since the household last
- * looked. New products are only offered, never added on their own.
- * @param {Context} ctx - Request context.
- * @returns {Promise<object>} `{ products }`.
- */
-async function listNewProducts(ctx) {
-  const household = await currentHousehold(ctx);
-  const [products, checklistIds] = await Promise.all([
-    loadVisibleProducts(ctx.db, household._id),
-    loadChecklistIds(ctx.db, household._id),
-  ]);
-  return {
-    products: newProducts(products, checklistIds, household.productsSeenAt).map((product) =>
-      toListedProduct(product, checklistIds, household.productsSeenAt),
-    ),
-  };
-}
-
-/**
- * `POST products/new/seen`: the household has looked at the new products.
- * @param {Context} ctx - Request context.
- * @returns {Promise<{ ok: true }>} Done.
- */
-async function markNewProductsSeen(ctx) {
-  const household = await currentHousehold(ctx);
-  await col(ctx.db, "households").updateOne({ _id: household._id }, { $set: { productsSeenAt: ctx.now } });
-  return { ok: true };
 }
 
 /**
@@ -259,7 +204,6 @@ async function chooseProducts(ctx) {
     await col(ctx.db, "householdProducts").deleteMany({ householdId: user.householdId, productId: { $in: removed } });
   }
   await addToChecklist(ctx.db, user.householdId, wanted, user._id, ctx.now);
-  await col(ctx.db, "households").updateOne({ _id: user.householdId }, { $set: { productsSeenAt: ctx.now } });
   return { catalogue: await loadHouseholdCatalogue(ctx.db, user.householdId) };
 }
 
@@ -416,8 +360,6 @@ export const catalogueRoutes = [
   { method: "GET", path: "catalogue", access: "user", handler: getCatalogue },
   { method: "POST", path: "catalogue/import", access: "user", handler: importCatalogue },
   { method: "GET", path: "products", access: "user", handler: listProducts },
-  { method: "GET", path: "products/new", access: "user", handler: listNewProducts },
-  { method: "POST", path: "products/new/seen", access: "user", handler: markNewProductsSeen },
   { method: "POST", path: "products", access: "user", handler: createProduct },
   { method: "PATCH", path: "products/:productId", access: "user", handler: editSuggestedProduct },
   { method: "POST", path: "checklist/choose", access: "user", handler: chooseProducts },
